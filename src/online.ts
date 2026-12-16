@@ -1,0 +1,119 @@
+import { tr } from './i18n';
+import { createClient, FunctionsHttpError } from '@supabase/supabase-js';
+import type { Mode, RoomState } from '../supabase/functions/game/logic';
+import type { Action } from './custom/engine';
+import { loadPrefs } from './prefs';
+import type { BotMove } from './bot';
+
+export type { RoomState };
+
+export interface LobbyHandle {
+  start(msg: { room: string; mode: Mode; hostColor: 'w' | 'b' }): Promise<unknown>;
+  leave(): void;
+}
+
+const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
+const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+
+// Server mengirim pesan dalam bahasa Indonesia; terjemahkan di sini supaya fungsi tidak perlu dipasang ulang.
+const SERVER_TEXT: Record<string, string> = {
+  'Token tidak valid.': 'Invalid token.',
+  'Ruangan tidak ditemukan.': 'Room not found.',
+  'Ruangan sudah penuh.': 'The room is full.',
+  'Ruangan baru saja berubah, coba lagi.': 'The room just changed, try again.',
+  'Anda bukan pemain di ruangan ini.': 'You are not a player in this room.',
+  'Menunggu teman bergabung.': 'Waiting for your friend to join.',
+  'Permainan sudah selesai.': 'The game is over.',
+  'Bukan giliran Anda.': 'It is not your turn.',
+  'Langkah tidak valid.': 'Invalid move.',
+  'Langkah tidak sah.': 'Illegal move.',
+  'Langkah keduluan, coba lagi.': 'Another move got there first, try again.',
+  'Perintah tidak dikenal.': 'Unknown command.',
+  'Server bermasalah.': 'Server error.',
+};
+const serverText = (message?: string) => message && tr(SERVER_TEXT[message] ?? message, message);
+
+/** null kalau Supabase belum diatur di .env.local. */
+export const online = url && key ? createOnline(url, key) : null;
+
+function createOnline(url: string, key: string) {
+  const client = createClient(url, key, { auth: { persistSession: false } });
+
+  async function call(body: Record<string, unknown>): Promise<RoomState> {
+    const { data, error } = await client.functions.invoke('game', { body });
+    if (!error) return data as RoomState;
+    const detail = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
+    throw new Error(serverText(detail?.error) ?? tr('Cannot reach the server.', 'Tidak bisa menghubungi server.'));
+  }
+
+  // Token kursi disimpan per ruangan, jadi muat ulang halaman tetap di kursi yang sama.
+  const tokenFor = (id: string) => {
+    let token = localStorage.getItem(`room:${id}`);
+    if (!token) localStorage.setItem(`room:${id}`, (token = crypto.randomUUID()));
+    return token;
+  };
+
+  return {
+    async create(color: 'w' | 'b', mode: Mode = 'normal') {
+      const token = crypto.randomUUID();
+      const state = await call({ action: 'create', color, mode, heroes: loadPrefs().heroes, token });
+      // Server lama mengabaikan mode dan membuat ruangan Normal.
+      if (mode === 'custom' && state.mode !== 'custom') {
+        throw new Error(tr('The server does not support Custom rooms yet.', 'Server belum mendukung ruangan Custom.'));
+      }
+      localStorage.setItem(`room:${state.id}`, token);
+      return state;
+    },
+    join: (id: string) => call({ action: 'join', id, token: tokenFor(id), heroes: loadPrefs().heroes }),
+    get: (id: string) => call({ action: 'get', id, token: tokenFor(id) }),
+    move: (id: string, move: BotMove) => call({ action: 'move', id, token: tokenFor(id), ...move }),
+
+    resign: (id: string) => call({ action: 'resign', id, token: tokenFor(id) }),
+
+    moveCustom: (id: string, move: Action) => call({ action: 'move', id, token: tokenFor(id), move }),
+
+    /**
+     * Lobi sebelum ruangan dibuat: tuan rumah dan tamu saling melihat lewat presence,
+     * lalu tuan rumah mengirim nomor ruangan setelah memilih sisi.
+     */
+    lobby(
+      code: string,
+      role: 'host' | 'guest',
+      on: { onPeers(peers: { host: boolean; guest: boolean }): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b' }): void },
+    ): LobbyHandle {
+      const channel = client.channel(`lobby:${code}`, { config: { presence: { key: crypto.randomUUID() }, broadcast: { self: false } } });
+      channel
+        .on('presence', { event: 'sync' }, () => {
+          const roles = Object.values(channel.presenceState<{ role: string }>()).flat().map((p) => p.role);
+          on.onPeers({ host: roles.includes('host'), guest: roles.includes('guest') });
+        })
+        .on('broadcast', { event: 'start' }, ({ payload }) => on.onStart(payload))
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') void channel.track({ role });
+        });
+      return {
+        start: (msg) => channel.send({ type: 'broadcast', event: 'start', payload: msg }),
+        leave: () => void client.removeChannel(channel),
+      };
+    },
+
+    /** Memanggil onChange saat ada kabar dari server. Mengembalikan fungsi untuk berhenti. */
+    watch(id: string, onChange: () => void) {
+      const channel = client
+        .channel(`game:${id}`)
+        .on('broadcast', { event: 'changed' }, onChange)
+        .subscribe((status) => {
+          if (status === 'SUBSCRIBED') onChange(); // kejar langkah yang terlewat saat tersambung ulang
+        });
+      // Cadangan kalau pesan realtime tidak sampai.
+      const timer = setInterval(() => !document.hidden && onChange(), 8000);
+      const onVisible = () => !document.hidden && onChange();
+      document.addEventListener('visibilitychange', onVisible);
+      return () => {
+        clearInterval(timer);
+        document.removeEventListener('visibilitychange', onVisible);
+        void client.removeChannel(channel);
+      };
+    },
+  };
+}

@@ -1,0 +1,282 @@
+// Aturan Kuda, Gajah, Benteng, dan Ratu roster. Gerak dasar: Kuda lompat L, Gajah diagonal + 1 petak lurus,
+// Benteng lurus maks 4 petak, Ratu segala arah maks 3 petak. Efek yang belum bisa dibuat persis disederhanakan ("Disederhanakan").
+import {
+  AROUND, DIAGONAL, DOUBLE_KNIGHT, KNIGHT, STRAIGHT, WITHIN_2, WITHIN_3,
+  type Attack, type Effect, type Hit, type Passive, type Pattern, type PieceRule, type Step,
+} from './spec.ts';
+
+const step = (dirs: readonly Step[], range: Pattern['range'] = 1, more: Partial<Pattern> = {}): Pattern => ({ dirs, range, ...more });
+const knight = step(KNIGHT, 1, { leap: true });
+const bishop = [step(DIAGONAL, 7), step(STRAIGHT, 1)];
+const queen = step(AROUND, 3);
+const rook = (range: Pattern['range'] = 4, dirs: readonly Step[] = STRAIGHT) => step(dirs, range);
+
+const capture: Hit = { kind: 'capture' };
+const shoot = (dirs: readonly Step[], range: number, more: { pierce?: number; over?: number; kill?: false } = {}): Hit => ({ kind: 'shoot', dirs, range, ...more });
+/** Tembak sejauh lompatan Kuda. */
+const knightShot = (kill?: false): Hit => shoot(KNIGHT, 1, kill === false ? { kill } : {});
+const self: Hit = { kind: 'self' };
+const atk = (hit: Hit, ...effects: Effect[]): Attack => (effects.length ? { hit, effects } : { hit });
+const plain = atk(capture);
+const ALL = 7; // tembus/melewati semua bidak di garis
+
+const immune = (...to: Extract<Passive, { p: 'immune' }>['to']): Passive => ({ p: 'immune', to });
+const evade = (n = 1, more: Partial<Extract<Passive, { p: 'evade' }>> = {}): Passive => ({ p: 'evade', n, ...more });
+const rule = (move: Pattern[], attacks: PieceRule['attacks'], ...passives: Passive[]): PieceRule => ({ move, attacks, passives });
+
+/** Karakter wanita di roster, untuk pasif Gentleman Sanji. */
+const WOMEN = ['anya', 'hinata', 'sakura', 'rem', 'yor', 'nezuko', 'mikasa', 'yoruichi', 'shinobu', 'frieren', 'rukia', 'megumin', 'tatsumaki', 'robin', 'makima', 'erza', 'yumeko'];
+
+export const PIECE_RULES: Record<string, PieceRule> = {
+  // ----- Kuda -----
+  levi: rule(
+    [knight],
+    [atk(capture, { e: 'again', as: knight }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }, { e: 'again', as: knight })],
+    immune('freeze', 'push'),
+  ),
+  killua: rule(
+    [knight, step(AROUND, 1)],
+    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'return' }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }, { e: 'again', as: knight })],
+    evade(),
+  ),
+  zoro: rule(
+    [knight, step(DOUBLE_KNIGHT, 1, { leap: true, once: 'buta' })],
+    [plain, atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+    evade(),
+  ),
+  mikasa: rule(
+    // Disederhanakan: "lompat L lalu 1 lurus" → lompat L atau 1 petak lurus.
+    [knight, step(STRAIGHT, 1)],
+    [plain, atk(capture, { e: 'return' }), atk(knightShot())],
+    { p: 'avenge', every: 3 },
+  ),
+  minato: rule(
+    // Disederhanakan: petak bertanda → teleport ke petak mana pun dalam 2 petak, sekali tiap 3 giliran.
+    [knight, step(WITHIN_2, 1, { leap: true, mode: 'move', once: 'hiraishin', every: 3 })],
+    [plain, atk(capture, { e: 'return' }), { hit: { kind: 'dash', dirs: AROUND, range: 4, over: ALL } }],
+    evade(),
+  ),
+  sanji: rule(
+    [knight, step(STRAIGHT, 2, { over: ALL })],
+    [plain, atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 })],
+    { p: 'spare', ids: WOMEN, label: 'women' },
+  ),
+  yoruichi: rule(
+    [knight, step(STRAIGHT, 3)],
+    [plain, atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 })],
+    // Disederhanakan: Wujud Kucing → Mengelak 1×.
+    evade(),
+  ),
+  toji: rule(
+    [knight, step(DIAGONAL, 2)],
+    [plain, atk(capture, { e: 'cleanse', who: 'nearTarget' }), atk(capture, { e: 'push', who: 'nearTarget', dist: 2 })],
+    immune('mind', 'illusion'),
+  ),
+  hisoka: rule(
+    [knight],
+    // Disederhanakan: Bungee Gum → target Beku 2 giliran; Pesulap → Mengelak 1×.
+    [atk(knightShot()), atk(knightShot(false), { e: 'freeze', who: 'target', turns: 2 }), atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1, n: 1, illusion: true })],
+    evade(),
+  ),
+  shinobu: rule(
+    [knight, step(DIAGONAL, 1)],
+    [atk(knightShot(false), { e: 'burn', who: 'target' }), atk(capture, { e: 'return' }), atk(knightShot(), { e: 'burn', who: 'nearTarget', n: 1 })],
+    // Tubuh Beracun: yang membunuhnya terkena racun (Bakar).
+    { p: 'burnAttacker' },
+  ),
+
+  // ----- Gajah -----
+  gojo: rule(
+    bishop,
+    [atk({ kind: 'pull', range: 3 }), atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(shoot(DIAGONAL, 4, { pierce: ALL }))],
+    evade(1, { every: 6 }),
+  ),
+  frieren: rule(
+    bishop,
+    [atk(shoot(DIAGONAL, 4)), atk(capture, { e: 'shield', who: 'ally', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 })],
+    // Disederhanakan: Mana Tersembunyi → tidak bisa ditembak dari jauh.
+    { p: 'hidden', range: 2 },
+  ),
+  rukia: rule(
+    bishop,
+    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(shoot(DIAGONAL, 3)), atk(capture, { e: 'freeze', who: 'area3Target', turns: 2 })],
+    // Disederhanakan: Suhu Absolut → kebal Beku.
+    immune('freeze'),
+  ),
+  megumin: rule(
+    [step(DIAGONAL, 7, { mode: 'move' }), step(STRAIGHT, 1, { mode: 'move' })],
+    [
+      atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
+      atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
+      atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
+    ],
+    { p: 'cooldown', turns: 5 },
+  ),
+  itachi: rule(
+    [...bishop, step(STRAIGHT, 2)],
+    [
+      atk(shoot(DIAGONAL, 3), { e: 'burn', who: 'nearTarget', n: 1 }),
+      atk(shoot(DIAGONAL, 7, { kill: false }), { e: 'freeze', who: 'target', turns: 3, illusion: true }),
+      atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'burn', who: 'target' }, { e: 'burn', who: 'nearTarget' }),
+    ],
+    evade(),
+  ),
+  kakashi: rule(
+    bishop,
+    // Disederhanakan: Kamui → Tembak diagonal; Peniru → hapus pasif musuh di sebelah target; Sharingan → Mengelak 1×.
+    [plain, atk(shoot(DIAGONAL, 7)), atk(capture, { e: 'strip', who: 'nearTarget' })],
+    evade(),
+  ),
+  mustang: rule(
+    bishop,
+    [atk(shoot(DIAGONAL, 3)), atk(capture, { e: 'burn', who: 'nearTarget', n: 2 }), atk(capture, { e: 'burn', who: 'area3Target' })],
+    // Disederhanakan: Hujan (lempar koin) → kebal Bakar.
+    immune('burn'),
+  ),
+  tatsumaki: rule(
+    [step(DIAGONAL, 7, { over: ALL }), step(STRAIGHT, 1)],
+    [
+      atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'push', who: 'target', dist: 3 }),
+      atk(self, { e: 'pull', range: 4 }, { e: 'pull', range: 4 }),
+      atk(self, { e: 'push', who: 'area3Self', dist: 2 }),
+    ],
+    { p: 'shotProof' },
+  ),
+  kurapika: rule(
+    [...bishop, step(AROUND, 3, { once: 'emperor', every: 6 })],
+    [plain, atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'disarm', who: 'target' })],
+    immune('mind'),
+  ),
+  robin: rule(
+    bishop,
+    [atk(shoot(DIAGONAL, 7)), atk({ kind: 'zone', dirs: AROUND, range: 4 }, { e: 'freeze', who: 'area3Target', turns: 2, n: 2 }), atk(capture, { e: 'push', who: 'area3Target', dist: 1 })],
+    // Disederhanakan: Arkeolog → kebal Kontrol Pikiran dan Ilusi.
+    immune('mind', 'illusion'),
+  ),
+
+  // ----- Benteng -----
+  saitama: rule(
+    [rook()],
+    [plain, atk(capture, { e: 'push', who: 'nearTarget', dist: 2 }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
+    immune('push', 'pull'),
+    { p: 'spare', ids: 'pawns', label: 'pawns' },
+  ),
+  goku: rule(
+    // Disederhanakan: Spirit Bomb tanpa persiapan; Saiyan → jarak bertambah tiap tangkapan + Mengelak 1×.
+    [rook({ base: 4, per: 'captures', max: 6 }), step(AROUND, 1, { toAllies: true, mode: 'move', once: 'instant', every: 5 })],
+    [atk(shoot(STRAIGHT, 3)), atk(shoot(STRAIGHT, 5, { over: 1 })), atk({ kind: 'zone', dirs: AROUND, range: 6 }, { e: 'kill', who: 'area3Target' })],
+    evade(),
+  ),
+  eren: rule(
+    [rook()],
+    [plain, atk(capture, { e: 'shield', who: 'nearSelf', turns: 1 }), atk(shoot(STRAIGHT, 4, { pierce: ALL }), { e: 'selfFreeze', turns: 2 })],
+    evade(1, { every: 6 }),
+  ),
+  vegeta: rule(
+    [rook()],
+    [atk(shoot(STRAIGHT, 4)), atk(capture, { e: 'kill', who: 'area3Target', n: 1 }), atk(shoot(STRAIGHT, 7, { pierce: 2 }), { e: 'selfFreeze', turns: 1 })],
+    { p: 'freeStep', ally: 'goku', on: 'capture' },
+  ),
+  allmight: rule(
+    [rook(), step(AROUND, 1, { toAllies: true, mode: 'move', once: 'rescue', every: 3 })],
+    [plain, atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 }, { e: 'selfFreeze', turns: 2 })],
+    { p: 'aura', to: 'freeze' },
+  ),
+  whitebeard: rule(
+    [rook(3)],
+    [atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(shoot(STRAIGHT, 5)), atk(self, { e: 'push', who: 'area5Self', dist: ALL })],
+    // Disederhanakan: Ayah → Perisai 1 giliran saat sekutu di sebelahnya gugur.
+    { p: 'grief' },
+  ),
+  kenpachi: rule(
+    [rook(4, [[1, 0], [-1, 0], [0, 1]])],
+    [plain, atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }), atk(shoot(STRAIGHT, 5, { pierce: ALL }))],
+    // Disederhanakan: Penutup Mata → bertahan 1×.
+    evade(),
+  ),
+  escanor: rule(
+    [rook({ day: 4, night: 1 })],
+    [plain, atk(shoot(STRAIGHT, 4), { e: 'burn', who: 'nearTarget', n: 1 }), atk(shoot(STRAIGHT, 3, { pierce: ALL }))],
+    immune('mind'),
+  ),
+  reiner: rule(
+    [rook(3)],
+    [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(self, { e: 'shield', who: 'ally', turns: 2 }), atk(shoot(STRAIGHT, 3, { pierce: ALL }))],
+    { p: 'pawnProof' },
+  ),
+  guy: rule(
+    [rook()],
+    [plain, atk(shoot(STRAIGHT, 3, { pierce: 1 })), atk(shoot(STRAIGHT, 5, { pierce: ALL }), { e: 'die' })],
+    // Disederhanakan: Guru Lee → langkah gratis saat Rock Lee sekutu menangkap.
+    { p: 'freeStep', ally: 'lee', on: 'capture' },
+  ),
+
+  // ----- Ratu -----
+  sasuke: rule(
+    // Disederhanakan: Amenotejikara (tukar posisi) → lompat ke petak kosong dalam 3 petak, 1× tiap 4 giliran.
+    [queen, step(WITHIN_3, 1, { leap: true, mode: 'move', once: 'amenotejikara', every: 4 })],
+    // Disederhanakan: Kirin tanpa giliran persiapan.
+    [plain, atk(shoot(AROUND, 3), { e: 'burn', who: 'nearTarget', n: 1 }), atk(shoot(STRAIGHT, 4, { pierce: ALL }))],
+    evade(1, { every: 6 }),
+  ),
+  subaru: rule(
+    [queen],
+    [plain, plain, plain],
+    // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat), maks 2×.
+    evade(2),
+  ),
+  luffy: rule(
+    [queen, step(STRAIGHT, 5, { mode: 'capture' })],
+    [atk(shoot(STRAIGHT, 3)), atk(capture, { e: 'again', as: step(AROUND, 2) }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+    // Disederhanakan: Tubuh Karet → kebal semua Tembak.
+    { p: 'shotProof' },
+  ),
+  sukuna: rule(
+    [queen],
+    // Disederhanakan: Malevolent Shrine tanpa cooldown (tetap butuh 3 energi).
+    [atk(shoot(STRAIGHT, 4)), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }), atk(self, { e: 'kill', who: 'area5Self' })],
+    immune('burn', 'freeze'),
+  ),
+  madara: rule(
+    [queen],
+    [
+      atk(capture, { e: 'push', who: 'behind', dist: 2 }),
+      atk(shoot(AROUND, 1, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }),
+      atk({ kind: 'zone', dirs: AROUND, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }),
+    ],
+    immune('illusion'),
+  ),
+  meliodas: rule(
+    [queen],
+    // Disederhanakan: Full Counter → Perisai untuk diri sendiri sampai giliran berikutnya.
+    [plain, atk(self, { e: 'shield', who: 'self', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+    evade(),
+  ),
+  anos: rule(
+    [queen],
+    // Disederhanakan: Venuzdonoa → Tembak musuh mana pun dalam garis tanpa batas.
+    [atk(shoot(STRAIGHT, 4)), atk(self, { e: 'revive', what: 'piece' }), atk(shoot(AROUND, 7))],
+    { p: 'revive' },
+  ),
+  makima: rule(
+    [queen],
+    // Disederhanakan: Kendali → Tarik 1 musuh dalam 3 petak ke sebelah Makima.
+    [atk(shoot(AROUND, 4)), atk({ kind: 'pull', range: 3, kill: false }), atk(shoot(AROUND, 1, { kill: false }), { e: 'convert', who: 'target' })],
+    { p: 'scapegoat' },
+  ),
+  erza: rule(
+    [queen, knight],
+    [atk(shoot(AROUND, 3, { pierce: 1 })), atk(shoot(STRAIGHT, 5)), atk(capture, { e: 'kill', who: 'behind' }, { e: 'push', who: 'nearTarget', dist: 1 })],
+    // Disederhanakan: Armor Adamantine → Mengelak 1× tiap 5 giliran.
+    evade(1, { every: 5 }),
+  ),
+  gilgamesh: rule(
+    [queen],
+    [atk(shoot(AROUND, 4, { pierce: 1 })), atk(shoot(AROUND, 4, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
+    immune('mind'),
+  ),
+
+  // ----- Panggilan -----
+  /** Death Knight panggilan Ainz: 1 petak segala arah, tanpa jurus khusus. */
+  deathknight: rule([step(AROUND, 1)], [plain, plain, plain]),
+};

@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Anime Chess</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <meta name="theme-color" content="#2a37c9" />
+  </head>
+  <body>
+    <main class="game">
+      <div id="board" role="group" aria-label="Chess board"></div>
+      <aside>
+        <h1 class="mode" data-id="Mode Normal">Normal Mode</h1>
+        <p id="summary"></p>
+        <a href="/#level/normal" data-id="Ganti level / lawan">Change level / opponent</a>
+        <div class="end-row">
+          <button id="resign" type="button" class="danger" data-id="Menyerah">Resign</button>
+          <button id="new-game" type="button" data-id="Permainan baru">New game</button>
+        </div>
+        <div id="share" hidden>
+          <label><span data-id="Link undangan">Invite link</span> <input id="link" readonly /></label>
+          <button id="copy" type="button" data-id="Salin link">Copy link</button>
+        </div>
+        <p id="status" role="status" aria-live="polite"></p>
+        <ol id="history"></ol>
+        <p class="credit">Bot: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a> (<a href="/engine/Copying.txt">GPLv3</a>)</p>
+      </aside>
+    </main>
+    <dialog id="promotion">
+      <p data-id="Pion naik pangkat jadi:">Promote pawn to:</p>
+      <div id="promotion-choices"></div>
+    </dialog>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

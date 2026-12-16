@@ -1,0 +1,1295 @@
+// Aturan mode Custom. Murni (state masuk, state baru keluar) supaya bisa dipakai bot dan server.
+// Bidak bawaan memakai jurus lama (characterOf). Pion roster memakai aturan dari rules/pawns.ts:
+// gerak sendiri, tiga serangan bergiliran (biaya 0/1/3 energi), pasif, dan wujud evolusi.
+import { characterOf, heroAt, type Hero, type Lineup, type PieceType } from './characters.ts';
+import { PAWN_RULES } from './rules/pawns.ts';
+import { PIECE_RULES } from './rules/pieces.ts';
+import { DEATH_NOTE_TURNS, KING_RULES, SUMMON_TURNS, WALL_TURNS, type KingRule } from './rules/kings.ts';
+import {
+  AROUND, ATTACK_COST, BACK, DIAGONAL, KNIGHT, STRAIGHT,
+  type Attack, type Effect, type Form, type Passive, type Pattern, type Status, type Step, type Who,
+} from './rules/spec.ts';
+
+export type Color = 'w' | 'b';
+
+export interface Piece {
+  id: number;
+  type: PieceType;
+  color: Color;
+  square: string;
+  home: string;
+  shielded: boolean;
+  frozen: boolean;
+  revived: boolean;
+  /** Pion yang sudah sampai ujung (Benteng, atau wujud evolusi untuk Pion roster); untuk tampilan. */
+  promoted?: boolean;
+  /** Id karakter roster ('' atau kosong = bawaan). Untuk Ratu bisa juga id Hero. */
+  hero?: string;
+  /** Serangan berikutnya: 0, 1, atau 2 (Serangan 1–3). */
+  tier?: number;
+  evolved?: boolean;
+  /** Sisa giliran pemiliknya untuk Beku, Perisai, Kebal, dan Bakar (mati saat habis). */
+  freezeLeft?: number;
+  shieldLeft?: number;
+  immuneLeft?: number;
+  burnLeft?: number;
+  /** Penghitung pemakaian pasif dan gerak sekali pakai. */
+  used?: Record<string, number>;
+  captures?: number;
+  /** Jumlah sekutu gugur saat bidak ini berevolusi (untuk jarak yang bertambah). */
+  mark?: number;
+  evolvedPly?: number;
+  /** Giliran (ply) terakhir bidak ini bertindak. */
+  actedPly?: number;
+  /** Pasif sudah dihapus musuh. */
+  stripped?: boolean;
+  /** Tidak bisa menangkap lagi (Judgment Chain). */
+  disarmed?: boolean;
+  /** Tidak bisa berevolusi lagi. */
+  noEvolve?: boolean;
+  evolveNow?: boolean;
+  /** Tembok Edward: hilang saat ply mencapai nilai ini. Tidak bisa bergerak, ditangkap, atau dilewati. */
+  wall?: number;
+  /** Panggilan (Death Knight): hilang saat ply mencapai nilai ini. */
+  summonEnd?: number;
+  /** Death Note: mati saat hitungan ini habis (giliran pemiliknya). */
+  doomLeft?: number;
+  /** Sudah pernah kena Geass. */
+  geassed?: boolean;
+  /** Pasif tambahan dari Predator Rimuru. */
+  gifts?: Passive[];
+}
+
+export interface State {
+  pieces: Piece[];
+  turn: Color;
+  energy: Record<Color, number>;
+  fallenPawns: Record<Color, number>;
+  heroes: Record<Color, Hero>;
+  ply: number;
+  winner: Color | 'draw' | null;
+  /** Jumlah sekutu yang gugur per tim. */
+  lost: Record<Color, number>;
+  /** Bidak gugur yang masih bisa dihidupkan kembali, terbaru di akhir. */
+  fallen: Piece[];
+  /** Gerak tambahan yang sedang berlangsung: salah satu bidak ini boleh gerak sekali lagi (tanpa menangkap). */
+  bonus?: { ids: number[]; as?: Pattern };
+  /** Tim yang tidak boleh memakai Kemampuan Raja pada gilirannya kali ini (dipakai saat Kemampuan Raja aktif). */
+  jammed?: Color;
+  /** Tim yang kehilangan giliran berikutnya (dadu Yumeko, The World Dio). */
+  skipNext?: Color;
+  /** Aksi barusan tidak menghabiskan giliran (The World). */
+  free?: boolean;
+  /** Hasil dadu Yumeko terakhir, untuk riwayat. */
+  roll?: number[];
+}
+
+/**
+ * Pilihan jurus roster: 0–2 = Serangan 1–3, dan -1 = tangkapan biasa tanpa serangan.
+ * Tanpa `tier`, tangkapan memakai serangan giliran berikutnya kalau energinya cukup (perilaku lama).
+ */
+export type Action =
+  | { kind: 'move'; from: string; to: string; tier?: number }
+  | { kind: 'skill'; from: string; targets: string[] }
+  /** Serangan roster yang bukan tangkapan biasa (tembak, tarik, area, ...). */
+  | { kind: 'attack'; from: string; targets: string[]; tier?: number }
+  /** Melewatkan gerak tambahan. */
+  | { kind: 'pass'; from: string };
+
+export const MAX_ENERGY = 10;
+export const MAX_PLY = 300;
+const IMMORTAL_REWARD = 3;
+const BURN_TURNS = 2;
+
+const FILES = 'abcdefgh';
+
+const other = (c: Color): Color => (c === 'w' ? 'b' : 'w');
+const forward = (c: Color) => (c === 'w' ? 1 : -1);
+const coords = (s: string): [number, number] => [FILES.indexOf(s[0]), Number(s[1]) - 1];
+const lastRank = (c: Color) => (c === 'w' ? '8' : '1');
+/** Arah relatif pemilik (maju = ke arah lawan) menjadi arah papan. */
+const rel = (c: Color, [dx, dy]: Step): Step => [dx, dy * forward(c)];
+const distance = (a: string, b: string) => {
+  const [ax, ay] = coords(a);
+  const [bx, by] = coords(b);
+  return Math.max(Math.abs(ax - bx), Math.abs(ay - by));
+};
+/** Arah satuan dari a ke b. */
+const toward = (a: string, b: string): Step => {
+  const [ax, ay] = coords(a);
+  const [bx, by] = coords(b);
+  return [Math.sign(bx - ax), Math.sign(by - ay)];
+};
+
+export const ALL_SQUARES = [...FILES].flatMap((f) => [1, 2, 3, 4, 5, 6, 7, 8].map((r) => `${f}${r}`));
+
+export function offset(square: string, [dx, dy]: Step): string | null {
+  const [x, y] = coords(square);
+  return x + dx >= 0 && x + dx < 8 && y + dy >= 0 && y + dy < 8 ? `${FILES[x + dx]}${y + dy + 1}` : null;
+}
+
+export const pieceAt = (state: State, square: string) => state.pieces.find((p) => p.square === square);
+
+export function newGame(heroes: Record<Color, Hero> = { w: 'penyihir', b: 'penyihir' }, lineups?: Record<Color, Lineup>): State {
+  const back: PieceType[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+  const pieces: Piece[] = [];
+  const add = (type: PieceType, color: Color, square: string) => {
+    const piece: Piece = { id: pieces.length, type, color, square, home: square, shielded: false, frozen: false, revived: false };
+    const hero = lineups ? heroAt(lineups[color], type, square) : '';
+    if (hero) piece.hero = hero;
+    pieces.push(piece);
+  };
+  [...FILES].forEach((f, i) => {
+    add(back[i], 'w', `${f}1`);
+    add('p', 'w', `${f}2`);
+    add('p', 'b', `${f}7`);
+    add(back[i], 'b', `${f}8`);
+  });
+  return {
+    pieces, turn: 'w', energy: { w: 1, b: 0 }, fallenPawns: { w: 0, b: 0 }, heroes, ply: 0, winner: null,
+    lost: { w: 0, b: 0 }, fallen: [],
+  };
+}
+
+// ----- Aturan roster -----
+
+/** Aturan roster bidak ini, atau undefined untuk bidak bawaan. */
+export function formOf(piece: Piece): Form | undefined {
+  if (!piece.hero) return undefined;
+  if (piece.type === 'p') {
+    const rule = PAWN_RULES[piece.hero];
+    return rule && (piece.evolved ? rule.evolution : rule);
+  }
+  return piece.type === 'k' ? undefined : PIECE_RULES[piece.hero];
+}
+
+/** Aturan Raja roster, atau undefined. */
+export const kingRuleOf = (piece: Piece): KingRule | undefined => (piece.type === 'k' && piece.hero ? KING_RULES[piece.hero] : undefined);
+
+const passivesOf = (piece: Piece): Passive[] =>
+  piece.stripped ? [] : [...(formOf(piece)?.passives ?? kingRuleOf(piece)?.passives ?? []), ...(piece.gifts ?? [])];
+const has = <K extends Passive['p']>(piece: Piece, kind: K) =>
+  passivesOf(piece).find((p): p is Extract<Passive, { p: K }> => p.p === kind);
+
+/** Serangan berikutnya sebuah bidak roster, dan apakah energinya cukup. */
+export function nextAttack(state: State, piece: Piece) {
+  return attackInfo(state, piece, piece.tier ?? 0);
+}
+
+export interface AttackInfo { tier: number; attack: Attack; cost: number; ready: boolean }
+
+/** Ketiga serangan sebuah bidak roster beserta biaya dan kesiapannya (energi cukup, tidak dibungkam). */
+export const attackOptions = (state: State, piece: Piece): AttackInfo[] =>
+  (formOf(piece)?.attacks ?? []).map((_, tier) => attackInfo(state, piece, tier)!);
+
+/** Salinan state dengan serangan yang dipilih untuk bidak di `from`. */
+export function withTier(state: State, from: string, tier: number): State {
+  const next = clone(state);
+  const piece = pieceAt(next, from);
+  if (piece) piece.tier = tier;
+  return next;
+}
+
+function attackInfo(state: State, piece: Piece, tier: number): AttackInfo | null {
+  const form = formOf(piece);
+  if (!form || !form.attacks[tier]) return null;
+  const cost = ATTACK_COST[tier];
+  const hushed = tier === 2 && state.pieces.some((p) => p.color !== piece.color && distance(p.square, piece.square) === 1 && has(p, 'hush'));
+  return { tier, attack: form.attacks[tier], cost, ready: state.energy[piece.color] >= cost && !hushed };
+}
+
+const VALUE: Record<PieceType, number> = { p: 100, n: 320, b: 340, r: 380, q: 800, k: 2000 };
+export const valueOf = (piece: Piece) => (piece.wall ? 0 : piece.summonEnd ? 250 : piece.evolved ? 650 : VALUE[piece.type]);
+const byValue = (a: Piece, b: Piece) => valueOf(b) - valueOf(a) || a.square.localeCompare(b.square);
+
+const neighbors = (square: string) => AROUND.map((s) => offset(square, s)).filter((s): s is string => !!s);
+const alliesOf = (state: State, piece: Piece) => state.pieces.filter((p) => p.color === piece.color && p.id !== piece.id);
+
+/** Perisai, termasuk perisai dari pasif (Hinata dekat Naruto). */
+export function isShielded(state: State, piece: Piece): boolean {
+  if (piece.shielded) return true;
+  const near = has(piece, 'shieldNear');
+  return !!near && alliesOf(state, piece).some((a) => a.hero === near.ally && distance(a.square, piece.square) <= near.range);
+}
+
+/** Benar kalau efek `status` (null = efek musuh apa pun) dari tim `source` ditolak `target`. */
+function resists(state: State, target: Piece, status: Status | null, source: Color): boolean {
+  if (target.color === source) return !!has(target, 'loner');
+  if ((target.immuneLeft ?? 0) > 0) return true;
+  const immune = has(target, 'immune');
+  if (immune && (immune.to.includes('effects') || (status && immune.to.includes(status)))) return true;
+  return !!status && alliesOf(state, target).some((a) => distance(a.square, target.square) === 1 && has(a, 'aura')?.to === status);
+}
+
+const unevolvedPawn = (p: Piece) => p.type === 'p' && !p.evolved;
+
+/** Bisakah `attacker` menyerang (membunuh) `target` dari petaknya sekarang. `range` = jarak untuk serangan jarak jauh. */
+function canStrike(state: State, attacker: Piece, target: Piece | undefined, ranged = false): target is Piece {
+  if (!target || target.wall || target.color === attacker.color || isShielded(state, target) || attacker.disarmed) return false;
+  const spare = has(attacker, 'spare');
+  if (spare && (spare.ids === 'pawns' ? unevolvedPawn(target) : !!target.hero && spare.ids.includes(target.hero))) return false;
+  if (ranged && has(target, 'shotProof')) return false;
+  if (has(attacker, 'sleepFighter') && attacker.actedPly !== undefined && state.ply - attacker.actedPly === 2) return false;
+  if (unevolvedPawn(attacker)) {
+    const proof = has(target, 'pawnProof');
+    const [dx, dy] = toward(attacker.square, target.square);
+    if (proof && (!proof.diagonal || (dx && dy))) return false;
+    if (alliesOf(state, target).some((a) => distance(a.square, target.square) === 1 && has(a, 'guard')?.ally === target.hero && !!target.hero)) return false;
+  }
+  const hidden = has(target, 'hidden');
+  return !(ranged && hidden && distance(attacker.square, target.square) > hidden.range);
+}
+
+function rangeOf(state: State, piece: Piece, range: Pattern['range']): number {
+  if (typeof range === 'number') return range;
+  // Giliran ke-1, 3, 5, ... pemiliknya adalah siang.
+  if ('day' in range) return Math.floor(state.ply / 2) % 2 === 0 ? range.day : range.night;
+  const count = range.per === 'captures' ? (piece.captures ?? 0) : state.lost[piece.color] - (piece.mark ?? 0);
+  return Math.min(range.max, range.base + Math.floor(count / (range.step ?? 1)));
+}
+
+/** Petak yang bisa dicapai lewat satu pola gerak. */
+function patternTargets(state: State, piece: Piece, pattern: Pattern, out: Set<string>) {
+  if (pattern.toAllies) {
+    for (const ally of alliesOf(state, piece)) neighbors(ally.square).filter((s) => !pieceAt(state, s)).forEach((s) => out.add(s));
+    return;
+  }
+  const range = rangeOf(state, piece, pattern.range);
+  const consider = (square: string, there: Piece | undefined) => {
+    if (!there) {
+      if (pattern.mode !== 'capture') out.add(square);
+    } else if (pattern.mode !== 'move' && canStrike(state, piece, there)) out.add(square);
+  };
+  for (const dir of pattern.dirs) {
+    const [dx, dy] = rel(piece.color, dir);
+    if (pattern.leap) {
+      const square = offset(piece.square, [dx * range, dy * range]);
+      if (square) consider(square, pieceAt(state, square));
+      continue;
+    }
+    let over = pattern.over ?? 0;
+    for (let i = 1; i <= range; i++) {
+      const square = offset(piece.square, [dx * i, dy * i]);
+      if (!square) break;
+      const there = pieceAt(state, square);
+      consider(square, there);
+      if (there && over-- <= 0) break;
+    }
+  }
+}
+
+/** Pola sekali pakai (atau sekali tiap `every` giliran) yang masih bisa dipakai. Pemakaian disimpan sebagai ply + 1. */
+function patternReady(state: State, piece: Piece, pattern: Pattern): boolean {
+  const last = pattern.once ? piece.used?.[pattern.once] : undefined;
+  return !last || (!!pattern.every && state.ply + 1 - last >= pattern.every * 2);
+}
+
+function formTargets(state: State, piece: Piece, form: Form, withOnce = true): string[] {
+  const out = new Set<string>();
+  for (const pattern of form.move) {
+    if (pattern.once && (!withOnce || !patternReady(state, piece, pattern))) continue;
+    patternTargets(state, piece, pattern, out);
+  }
+  return [...out];
+}
+
+// ----- Daftar aksi -----
+
+const isEnemy = (state: State, piece: Piece, target: Piece | undefined): target is Piece =>
+  !!target && !target.wall && target.color !== piece.color && !isShielded(state, target);
+
+/** Petak tujuan gerakan biasa sebuah bidak. */
+export function moveTargets(state: State, piece: Piece): string[] {
+  const raw = rawMoveTargets(state, piece);
+  if (!unevolvedPawn(piece)) return raw;
+  // Aura Keputusasaan: Pion musuh tidak bisa masuk ke sebelah Raja ini.
+  const auras = state.pieces.filter((p) => p.color !== piece.color && has(p, 'pawnAura'));
+  return auras.length ? raw.filter((s) => !auras.some((a) => distance(a.square, s) === 1)) : raw;
+}
+
+function rawMoveTargets(state: State, piece: Piece): string[] {
+  const form = formOf(piece);
+  if (form) return formTargets(state, piece, form);
+
+  const out: string[] = [];
+  const tryAdd = (square: string | null): boolean => {
+    if (!square) return false;
+    const there = pieceAt(state, square);
+    if (!there) {
+      out.push(square);
+      return true;
+    }
+    if (canStrike(state, piece, there)) out.push(square);
+    return false;
+  };
+  const slide = (steps: Step[], range: number) => {
+    for (const [dx, dy] of steps) {
+      for (let i = 1; i <= range && tryAdd(offset(piece.square, [dx * i, dy * i])); i++);
+    }
+  };
+  const jump = (steps: Step[]) => steps.forEach((s) => tryAdd(offset(piece.square, s)));
+
+  switch (piece.type) {
+    case 'p': jump([-1, 0, 1].map((dx) => [dx, forward(piece.color)] as const)); break;
+    case 'n': jump(KNIGHT); break;
+    case 'b': slide(DIAGONAL, 7); jump(STRAIGHT); break;
+    case 'r': slide(STRAIGHT, 4); break;
+    case 'q': slide(AROUND, 3); break;
+    case 'k': jump(AROUND); break;
+  }
+  return out;
+}
+
+/** Pilihan target skill bawaan. Tiap isi adalah urutan petak yang harus dipilih pemain. */
+function skillTargets(state: State, piece: Piece): string[][] {
+  const { skill, cost } = characterOf(piece.type, state.heroes[piece.color]);
+  if (state.energy[piece.color] < cost) return [];
+  const enemyOn = (square: string | null) => !!square && isEnemy(state, piece, pieceAt(state, square));
+
+  switch (skill) {
+    case 'pusaran': {
+      const front = offset(piece.square, [0, forward(piece.color)]);
+      return enemyOn(front) ? [[front!]] : [];
+    }
+    case 'kilat':
+      return moveTargets(state, piece).flatMap((first) => {
+        const next = run(state, piece.id, first);
+        const moved = next.pieces.find((p) => p.id === piece.id);
+        // Kalau Raja sudah kena, lompatan kedua tidak diperlukan.
+        if (next.winner || !moved || moved.square !== first) return [[first]];
+        return moveTargets(next, moved).map((second) => [first, second]);
+      });
+    case 'panah':
+      return DIAGONAL.flatMap(([dx, dy]) => {
+        for (let i = 1; i < 8; i++) {
+          const square = offset(piece.square, [dx * i, dy * i]);
+          if (!square) break;
+          const there = pieceAt(state, square);
+          if (there && there.color !== piece.color) return isShielded(state, there) ? [] : [[square]];
+        }
+        return [];
+      });
+    case 'perisai':
+      return state.pieces.filter((p) => p.color === piece.color && !p.shielded && !resists(state, p, null, piece.color)).map((p) => [p.square]);
+    case 'hampa':
+      return ALL_SQUARES.filter((center) => area(center).some((s) => {
+        const there = pieceAt(state, s);
+        return isEnemy(state, piece, there) && !there.frozen;
+      })).map((center) => [center]);
+    case 'tinju': {
+      const near = neighbors(piece.square).filter((s) => enemyOn(s));
+      // Setelah bangkit, sekali pukul mengenai semuanya: cukup klik salah satu.
+      return near.map((s) => [s]);
+    }
+    case 'loncat':
+      return ALL_SQUARES.filter((s) => !pieceAt(state, s) && (coords(s)[1] < 4) === (piece.color === 'w')).map((s) => [s]);
+    case 'panggil':
+      if (!state.fallenPawns[piece.color]) return [];
+      return neighbors(piece.square)
+        .filter((s) => !pieceAt(state, s) && s[1] !== lastRank(piece.color))
+        .map((s) => [s]);
+  }
+}
+
+/** Petak di garis dari `from` ke arah `dir` sampai `range`, melewati sampai `over` bidak. */
+function lineTargets(state: State, piece: Piece, dir: Step, range: number, over: number, ok: (p: Piece, i: number) => boolean): string[] {
+  const out: string[] = [];
+  for (let i = 1; i <= range; i++) {
+    const square = offset(piece.square, [dir[0] * i, dir[1] * i]);
+    if (!square) break;
+    const there = pieceAt(state, square);
+    if (!there) continue;
+    if (there.color !== piece.color && ok(there, i)) out.push(square);
+    if (over-- <= 0) break;
+  }
+  return out;
+}
+
+/** Pilihan target serangan roster (selain tangkapan lewat gerak). */
+function attackTargets(state: State, piece: Piece): string[][] {
+  const next = nextAttack(state, piece);
+  if (!next || !next.ready || coolingDown(state, piece)) return [];
+  const { hit } = next.attack;
+  const dirs = (list: readonly Step[]) => list.map((d) => rel(piece.color, d));
+  const strike = (ranged: boolean) => (t: Piece) => canStrike(state, piece, t, ranged);
+  switch (hit.kind) {
+    case 'capture':
+      return [];
+    case 'self':
+      return [[piece.square]];
+    case 'dash':
+      return dirs(hit.dirs).flatMap((d) => lineTargets(state, piece, d, hit.range, hit.over ?? 0, strike(false))).map((s) => [s]);
+    case 'leap':
+      return dirs(hit.dirs)
+        .map((d) => offset(piece.square, [d[0] * hit.range, d[1] * hit.range]))
+        .filter((s): s is string => !!s && canStrike(state, piece, pieceAt(state, s)))
+        .map((s) => [s]);
+    case 'shoot': {
+      const over = (hit.over ?? 0) + (has(piece, 'overShot') ? 1 : 0);
+      return dirs(hit.dirs).flatMap((d) => lineTargets(state, piece, d, hit.range, over, strike(true))).map((s) => [s]);
+    }
+    case 'pull':
+      return AROUND.flatMap((d) =>
+        lineTargets(state, piece, d, hit.range, 0, (t, i) => strike(true)(t) && !resists(state, t, 'pull', piece.color) && (hit.kill !== false || i > 1)),
+      ).map((s) => [s]);
+    case 'near':
+      return dirs(hit.dirs ?? AROUND)
+        .map((d) => offset(piece.square, d))
+        .filter((s): s is string => !!s && canStrike(state, piece, pieceAt(state, s)))
+        .map((s) => [s]);
+    case 'zone':
+      return [...new Set(dirs(hit.dirs).flatMap((d) =>
+        Array.from({ length: hit.range }, (_, i) => offset(piece.square, [d[0] * (i + 1), d[1] * (i + 1)])),
+      ))]
+        .filter((s): s is string => !!s && area(s).some((a) => isEnemy(state, piece, pieceAt(state, a))))
+        .map((s) => [s]);
+  }
+}
+
+/** Pasif `cooldown`: serangan baru bisa dipakai lagi setelah sekian giliran. */
+function coolingDown(state: State, piece: Piece): boolean {
+  const cool = has(piece, 'cooldown');
+  const last = piece.used?.cool;
+  return !!cool && !!last && state.ply + 1 - last < cool.turns * 2;
+}
+
+export const area = (center: string): string[] =>
+  [[0, 0] as const, ...AROUND].map((s) => offset(center, s)).filter((s): s is string => !!s);
+
+const area5 = (center: string): string[] =>
+  [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dy) => offset(center, [dx, dy]))).filter((s): s is string => !!s);
+
+/** Petak tujuan gerak tambahan (selalu ke petak kosong). */
+function bonusTargets(state: State, piece: Piece): string[] {
+  if (piece.frozen) return [];
+  const out = new Set<string>();
+  const as = state.bonus?.as;
+  const form = formOf(piece);
+  if (as) patternTargets(state, piece, as, out);
+  else if (form) formTargets(state, piece, form, false).forEach((s) => out.add(s));
+  else moveTargets(state, piece).forEach((s) => out.add(s));
+  return [...out].filter((s) => !pieceAt(state, s));
+}
+
+const bonusPieces = (state: State) =>
+  (state.bonus?.ids ?? []).map((id) => state.pieces.find((p) => p.id === id)).filter((p): p is Piece => !!p && p.color === state.turn);
+
+export function actionsFor(state: State, from: string): Action[] {
+  const piece = pieceAt(state, from);
+  if (state.winner || !piece || piece.color !== state.turn) return [];
+  if (state.bonus) {
+    if (!bonusPieces(state).includes(piece)) return [];
+    return [...bonusTargets(state, piece).map((to): Action => ({ kind: 'move', from, to })), { kind: 'pass', from }];
+  }
+  if (piece.frozen || piece.wall) return [];
+  const king = kingRuleOf(piece);
+  if (king) {
+    return [
+      ...moveTargets(state, piece).map((to): Action => ({ kind: 'move', from, to })),
+      ...kingTargets(state, piece, king).map((targets): Action => ({ kind: 'skill', from, targets })),
+    ];
+  }
+  return [
+    ...moveTargets(state, piece).map((to): Action => ({ kind: 'move', from, to })),
+    ...(formOf(piece)
+      ? attackTargets(state, piece).map((targets): Action => ({ kind: 'attack', from, targets }))
+      : skillTargets(state, piece).map((targets): Action => ({ kind: 'skill', from, targets }))),
+  ];
+}
+
+export const legalActions = (state: State): Action[] => {
+  if (state.bonus) {
+    const pieces = bonusPieces(state);
+    return [...pieces.flatMap((p) => actionsFor(state, p.square).filter((a) => a.kind === 'move')), ...pieces.slice(0, 1).map((p): Action => ({ kind: 'pass', from: p.square }))];
+  }
+  return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => actionsFor(state, p.square));
+};
+
+// ----- Menjalankan aksi -----
+
+/** Petak kosong terdekat dari petak awal, mengutamakan sisi sendiri. */
+function respawnSquare(state: State, piece: Piece): string | undefined {
+  const [hx, hy] = coords(piece.home);
+  const score = (s: string) => {
+    const [x, y] = coords(s);
+    return Math.max(Math.abs(x - hx), Math.abs(y - hy)) * 10 + Math.abs(y - hy);
+  };
+  return ALL_SQUARES.filter((s) => !pieceAt(state, s)).sort((a, b) => score(a) - score(b))[0];
+}
+
+interface Blow {
+  /** Bidak penyerang di state yang sedang diubah, atau null (Bakar). */
+  by: Piece | null;
+  color: Color;
+  /** Serangan langsung (boleh mengenai Raja); selain itu efek tambahan. */
+  direct: boolean;
+  noRevive?: boolean;
+  /** Mati karena status atau pengorbanan: tidak bisa dielak. */
+  sure?: boolean;
+}
+
+const use = (piece: Piece, key: string, value = (piece.used?.[key] ?? 0) + 1) => (piece.used = { ...piece.used, [key]: value });
+const formKey = (piece: Piece, key: string) => (piece.evolved ? `${key}+` : key);
+
+function tryEvade(state: State, piece: Piece): boolean {
+  const evade = has(piece, 'evade');
+  if (!evade) return false;
+  const key = formKey(piece, 'evade');
+  if (evade.every) {
+    const last = piece.used?.[key];
+    if (last !== undefined && state.ply - last < evade.every * 2) return false;
+    use(piece, key, state.ply);
+  } else {
+    const charges = evade.n + (evade.afterCaptures ? Math.floor((piece.captures ?? 0) / evade.afterCaptures) : 0);
+    if ((piece.used?.[key] ?? 0) >= charges) return false;
+    use(piece, key);
+  }
+  if (evade.stepBack) {
+    const back = offset(piece.square, rel(piece.color, BACK[0]));
+    if (back && !pieceAt(state, back)) piece.square = back;
+  }
+  return true;
+}
+
+/**
+ * Mengalahkan bidak (mengubah state). Hasil 'saved' kalau ia selamat (mengelak, digantikan);
+ * bidak yang akan hidup lagi dimasukkan ke `back` dan dikembalikan setelah aksi selesai.
+ */
+function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' | 'dead' {
+  if (!state.pieces.includes(target)) return 'dead';
+  if (!blow.direct && target.type === 'k') return 'saved';
+  if (!blow.sure) {
+    const guardian = target.hero && alliesOf(state, target).find((a) => distance(a.square, target.square) === 1 && has(a, 'takeHit')?.ally === target.hero);
+    if (guardian) {
+      kill(state, guardian, { ...blow, direct: true }, back);
+      return 'saved';
+    }
+    const goat = has(target, 'scapegoat');
+    const scapegoat = goat && !target.used?.scapegoat
+      ? alliesOf(state, target)
+        .filter((a) => !a.wall && a.type !== 'k' && (goat.near ? distance(a.square, target.square) === 1 : unevolvedPawn(a)))
+        .sort((x, y) => distance(x.square, target.square) - distance(y.square, target.square))[0]
+      : undefined;
+    if (scapegoat) {
+      use(target, 'scapegoat');
+      kill(state, scapegoat, { ...blow, direct: true, sure: true }, back);
+      return 'saved';
+    }
+    if (tryEvade(state, target)) return 'saved';
+  }
+
+  state.pieces = state.pieces.filter((p) => p.id !== target.id);
+  const color = target.color;
+  if (blow.by && blow.by.color !== color) blow.by.captures = (blow.by.captures ?? 0) + 1;
+
+  // Ratu roster memakai pasifnya sendiri, bukan pasif Ratu bawaan.
+  const hero = target.type === 'q' && !formOf(target) ? state.heroes[color] : null;
+  const revive = has(target, 'revive');
+  if (!blow.noRevive && (hero === 'waktu' || (hero === 'bangkit' && !target.revived))) {
+    if (hero === 'waktu') state.energy[blow.color] = Math.min(MAX_ENERGY, state.energy[blow.color] + IMMORTAL_REWARD);
+    back.push(target); // dikembalikan setelah penyerang menempati petaknya
+    return 'dead';
+  }
+  if (!blow.noRevive && revive && !target.used?.[formKey(target, 'revive')]) {
+    use(target, formKey(target, 'revive'));
+    back.push(target);
+    return 'dead';
+  }
+
+  // Panggilan tidak dihitung sebagai sekutu gugur dan tidak bisa dihidupkan.
+  if (target.summonEnd) return 'dead';
+  state.lost[color]++;
+  if (target.type === 'k') state.winner = blow.color;
+  else if (!blow.noRevive) {
+    if (target.type === 'p') state.fallenPawns[color]++;
+    state.fallen.push({ ...target });
+  }
+  if (blow.by && state.pieces.includes(blow.by)) {
+    if (has(target, 'burnAttacker')) burn(state, blow.by, color);
+    if (has(target, 'noEvolveKiller') && unevolvedPawn(blow.by)) blow.by.noEvolve = true;
+  }
+  for (const ally of state.pieces.filter((p) => p.color === color)) {
+    if (has(ally, 'rage') && distance(ally.square, target.square) === 1) ally.tier = 2;
+    if (has(ally, 'grief') && distance(ally.square, target.square) === 1) ally.shielded = true;
+    const avenge = has(ally, 'avenge');
+    const killer = blow.by;
+    const [dx, dy] = [0, 1].map((i) => Math.abs(coords(ally.square)[i] - coords(target.square)[i]));
+    if (avenge && killer && state.pieces.includes(killer) && killer.color !== color && killer.type !== 'k' && dx * dy === 2) {
+      const last = ally.used?.avenge;
+      if (!last || state.ply + 1 - last >= avenge.every * 2) {
+        use(ally, 'avenge', state.ply + 1);
+        kill(state, killer, { by: ally, color, direct: true, sure: true }, back);
+      }
+    }
+    const rule = ally.hero ? PAWN_RULES[ally.hero] : undefined;
+    if (target.hero && ally.type === 'p' && rule?.evolveWhen?.some((w) => 'allyFalls' in w && w.allyFalls === target.hero)) ally.evolveNow = true;
+  }
+  return 'dead';
+}
+
+function burn(state: State, target: Piece, source: Color) {
+  if (target.type === 'k') return freeze(state, target, 1, source);
+  if (!resists(state, target, 'burn', source)) target.burnLeft ??= BURN_TURNS;
+}
+
+function freeze(state: State, target: Piece, turns: number, source: Color, status: Status = 'freeze') {
+  if (resists(state, target, status, source)) return;
+  target.frozen = true;
+  target.freezeLeft = Math.max(target.freezeLeft ?? 1, turns);
+}
+
+function respawn(state: State, piece: Piece) {
+  const square = respawnSquare(state, piece);
+  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, shieldLeft: undefined, burnLeft: undefined });
+}
+
+/** Menghidupkan Pion yang gugur di petak `square`. */
+function revivePawn(state: State, color: Color, square: string) {
+  const index = lastIndex(state.fallen, (p) => p.color === color && p.type === 'p');
+  const pawn = index >= 0 ? state.fallen.splice(index, 1)[0] : undefined;
+  state.fallenPawns[color]--;
+  const id = Math.max(...state.pieces.map((p) => p.id), ...state.fallen.map((p) => p.id), 31) + 1;
+  const fresh: Piece = { id, type: 'p', color, square, home: square, shielded: false, frozen: false, revived: false };
+  if (pawn?.hero) fresh.hero = pawn.hero;
+  state.pieces.push(fresh);
+}
+
+function lastIndex<T>(list: T[], ok: (item: T) => boolean): number {
+  for (let i = list.length - 1; i >= 0; i--) if (ok(list[i])) return i;
+  return -1;
+}
+
+const clone = (s: State): State => ({
+  ...s,
+  pieces: s.pieces.map((p) => ({ ...p })),
+  energy: { ...s.energy },
+  fallenPawns: { ...s.fallenPawns },
+  lost: { ...s.lost },
+  fallen: [...s.fallen],
+});
+
+/** Menandai gerak sekali pakai kalau tujuan hanya bisa dicapai lewat pola itu. */
+function markOnce(state: State, piece: Piece, to: string) {
+  const form = formOf(piece);
+  if (!form || formTargets(state, piece, form, false).includes(to)) return;
+  const pattern = form.move.find((p) => {
+    if (!p.once || !patternReady(state, piece, p)) return false;
+    const out = new Set<string>();
+    patternTargets(state, piece, p, out);
+    return out.has(to);
+  });
+  if (pattern?.once) use(piece, pattern.once, state.ply + 1);
+}
+
+/** Satu gerakan bidak tanpa mengakhiri giliran. `power` = pakai serangan roster saat menangkap. */
+function run(state: State, id: number, to: string, power = false): State {
+  const next = clone(state);
+  const piece = next.pieces.find((p) => p.id === id)!;
+  const from = piece.square;
+  markOnce(next, piece, to);
+  const target = pieceAt(next, to);
+  const back: Piece[] = [];
+  const planned = power && target ? nextAttack(next, piece) : null;
+  const attack = planned?.ready && planned.attack.hit.kind === 'capture' ? planned : null;
+  let saved = false;
+  if (target) {
+    if (attack) next.energy[piece.color] -= attack.cost;
+    const noRevive = !!attack?.attack.effects?.some((e) => e.e === 'noRevive');
+    saved = kill(next, target, { by: piece, color: piece.color, direct: true, noRevive }, back) === 'saved';
+  }
+  if (!saved) piece.square = to;
+  if (attack) {
+    applyEffects(next, attack.attack.effects ?? [], { me: piece, from, target: to, dir: toward(from, to), range: distance(from, to), back });
+    piece.tier = (attack.tier + 1) % 3;
+  }
+  if (!formOf(piece) && piece.type === 'p' && !piece.hero && piece.square[1] === lastRank(piece.color)) {
+    piece.type = 'r';
+    piece.promoted = true;
+  }
+  back.forEach((p) => respawn(next, p));
+  return next;
+}
+
+interface Context {
+  me: Piece;
+  /** Petak penyerang sebelum menyerang. */
+  from: string;
+  target: string;
+  dir: Step | null;
+  range: number;
+  back: Piece[];
+}
+
+function whoSquares(ctx: Context, who: Who): string[] {
+  const { me, target, dir } = ctx;
+  switch (who) {
+    case 'target': return [target];
+    case 'nearTarget': return neighbors(target);
+    case 'behind': return dir ? [offset(target, dir)].filter((s): s is string => !!s) : [];
+    case 'nearSelf': return neighbors(me.square);
+    case 'area3Target': return area(target);
+    case 'area3Self': return area(me.square);
+    case 'area5Self': return area5(me.square);
+    case 'path':
+      return dir ? Array.from({ length: ctx.range }, (_, i) => offset(ctx.from, [dir[0] * (i + 1), dir[1] * (i + 1)])).filter((s): s is string => !!s) : [];
+  }
+}
+
+function victims(state: State, ctx: Context, who: Who, n?: number, allies = false): Piece[] {
+  const squares = new Set(whoSquares(ctx, who));
+  return state.pieces
+    .filter((p) => squares.has(p.square) && !p.wall && p.id !== ctx.me.id && (allies || p.color !== ctx.me.color))
+    .sort(byValue)
+    .slice(0, n ?? Infinity);
+}
+
+function push(state: State, piece: Piece, dir: Step, dist: number) {
+  for (let i = 0; i < dist; i++) {
+    const square = offset(piece.square, dir);
+    if (!square || pieceAt(state, square)) return;
+    piece.square = square;
+  }
+}
+
+function applyEffects(state: State, effects: Effect[], ctx: Context) {
+  const { me } = ctx;
+  const color = me.color;
+  const bonus = (ids: number[], as?: Pattern) => {
+    if (ids.length) state.bonus = { ids: [...(state.bonus?.ids ?? []), ...ids], ...(as ? { as } : {}) };
+  };
+  for (const effect of effects) {
+    if (state.winner) return;
+    switch (effect.e) {
+      case 'kill':
+        for (const v of victims(state, ctx, effect.who, effect.n, effect.allies).filter((p) => p.type !== 'k' && !resists(state, p, null, color))) {
+          kill(state, v, { by: me, color, direct: false, sure: v.color === color }, ctx.back);
+        }
+        break;
+      case 'push':
+        for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color))) {
+          push(state, v, toward(me.square, v.square), effect.dist);
+        }
+        break;
+      case 'pull': {
+        const v = AROUND.flatMap((d) => {
+          const found = lineTargets(state, me, d, effect.range, 0, (t, i) => i > 1 && !resists(state, t, 'pull', color));
+          return found.map((s) => pieceAt(state, s)!);
+        }).sort(byValue)[0];
+        if (v) v.square = offset(me.square, toward(me.square, v.square))!;
+        break;
+      }
+      case 'freeze':
+        victims(state, ctx, effect.who, effect.n).forEach((v) => freeze(state, v, effect.turns, color, effect.illusion ? 'illusion' : 'freeze'));
+        break;
+      case 'disarm':
+        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.disarmed = true));
+        break;
+      case 'burn':
+        victims(state, ctx, effect.who, effect.n).forEach((v) => burn(state, v, color));
+        break;
+      case 'shield': {
+        const near = alliesOf(state, me).filter((a) => distance(a.square, me.square) === 1 && !resists(state, a, null, color)).sort(byValue);
+        const list = effect.who === 'self' ? [me] : effect.who === 'ally' ? near.slice(0, 1) : near;
+        for (const p of list) {
+          p.shielded = true;
+          p.shieldLeft = Math.max(p.shieldLeft ?? 1, effect.turns);
+        }
+        break;
+      }
+      case 'cleanse': {
+        const squares = new Set(whoSquares(ctx, effect.who));
+        for (const p of state.pieces.filter((p) => squares.has(p.square))) {
+          p.shielded = p.frozen = false;
+          p.shieldLeft = p.freezeLeft = p.burnLeft = undefined;
+        }
+        break;
+      }
+      case 'strip':
+        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.stripped = true));
+        break;
+      case 'again':
+        if (state.pieces.includes(me)) bonus([me.id], effect.as);
+        break;
+      case 'allyStep':
+        bonus(alliesOf(state, me).filter((a) => distance(a.square, me.square) === 1).map((a) => a.id));
+        break;
+      case 'return':
+        if (!pieceAt(state, ctx.from)) me.square = ctx.from;
+        break;
+      case 'stepBack': {
+        const back = offset(me.square, rel(color, BACK[0]));
+        if (back && !pieceAt(state, back)) me.square = back;
+        break;
+      }
+      case 'selfFreeze':
+        // +1 karena giliran ini sendiri ikut dihitung saat giliran berakhir.
+        me.frozen = true;
+        me.freezeLeft = effect.turns + 1;
+        break;
+      case 'selfImmune':
+        me.immuneLeft = effect.turns + 1;
+        break;
+      case 'noRevive':
+        break; // sudah diterapkan saat target dikalahkan
+      case 'convert':
+        for (const v of victims(state, ctx, effect.who).filter((p) => p.type !== 'q' && p.type !== 'k' && !resists(state, p, 'mind', color))) {
+          v.color = color;
+          v.frozen = false;
+          v.freezeLeft = 0;
+          v.burnLeft = 0;
+        }
+        break;
+      case 'revive': {
+        if (effect.what === 'pawn') {
+          const square = neighbors(me.square).find((s) => !pieceAt(state, s) && s[1] !== lastRank(color));
+          if (square && state.fallenPawns[color] > 0) revivePawn(state, color, square);
+        } else {
+          const index = lastIndex(state.fallen, (p) => p.color === color && p.type !== 'q' && p.type !== 'k');
+          if (index >= 0) {
+            const [piece] = state.fallen.splice(index, 1);
+            if (piece.type === 'p') state.fallenPawns[color]--;
+            respawn(state, { ...piece, evolved: false, promoted: false, tier: 0, revived: false });
+          }
+        }
+        break;
+      }
+      case 'die':
+        kill(state, me, { by: null, color: other(color), direct: true, sure: true }, ctx.back);
+        break;
+    }
+  }
+}
+
+/** Serangan roster sebagai aksi tersendiri. */
+function attack(state: State, from: string, targets: string[]): State {
+  const next = clone(state);
+  const me = pieceAt(next, from)!;
+  const { tier, attack, cost } = nextAttack(next, me)!;
+  next.energy[me.color] -= cost;
+  if (has(me, 'cooldown')) use(me, 'cool', next.ply + 1);
+  const [target] = targets;
+  const back: Piece[] = [];
+  const noRevive = !!attack.effects?.some((e) => e.e === 'noRevive');
+  const blow: Blow = { by: me, color: me.color, direct: true, noRevive };
+  const hit = attack.hit;
+  const dir = target === from ? null : toward(from, target);
+  let range = distance(from, target);
+  const victim = pieceAt(next, target);
+
+  switch (hit.kind) {
+    case 'dash':
+    case 'leap':
+      if (victim && kill(next, victim, blow, back) === 'dead') me.square = target;
+      break;
+    case 'shoot':
+      range = hit.range;
+      if (victim && hit.kill !== false && kill(next, victim, blow, back) === 'dead' && hit.pierce) {
+        let left = hit.pierce;
+        for (let i = distance(from, target) + 1; i <= hit.range && left > 0 && dir; i++) {
+          const square = offset(from, [dir[0] * i, dir[1] * i]);
+          const there = square ? pieceAt(next, square) : undefined;
+          if (!square) break;
+          if (there && there.color !== me.color && there.type !== 'k') {
+            kill(next, there, blow, back);
+            left--;
+          }
+        }
+      }
+      break;
+    case 'pull':
+      if (victim && dir) {
+        const beside = offset(from, dir)!;
+        victim.square = beside;
+        if (hit.kill !== false && kill(next, victim, blow, back) === 'dead') me.square = beside;
+      }
+      break;
+    case 'near':
+      if (victim && hit.kill !== false) {
+        kill(next, victim, blow, back);
+        const more = (hit.dirs ?? AROUND)
+          .map((d) => offset(from, rel(me.color, d)))
+          .map((s) => (s ? pieceAt(next, s) : undefined))
+          .filter((p): p is Piece => !!p && p.type !== 'k' && canStrike(next, me, p))
+          .sort(byValue)
+          .slice(0, hit.count - 1);
+        more.forEach((p) => kill(next, p, blow, back));
+      }
+      break;
+    case 'capture':
+    case 'self':
+    case 'zone':
+      break;
+  }
+  applyEffects(next, attack.effects ?? [], { me, from, target, dir, range, back });
+  me.tier = (tier + 1) % 3;
+  back.forEach((p) => respawn(next, p));
+  return next;
+}
+
+function endTurn(state: State) {
+  const done = state.turn;
+  const next = other(done);
+  const back: Piece[] = [];
+  for (const p of [...state.pieces]) {
+    if (p.color === done) {
+      if (p.frozen) {
+        // sudah menjalani satu giliran beku
+        const left = (p.freezeLeft ?? 1) - 1;
+        p.frozen = left > 0;
+        p.freezeLeft = left > 0 ? left : undefined;
+      }
+      if (p.immuneLeft) p.immuneLeft = p.immuneLeft > 1 ? p.immuneLeft - 1 : undefined;
+      const medic = has(p, 'medic');
+      if (medic) {
+        use(p, 'medic');
+        const ally = alliesOf(state, p).filter((a) => distance(a.square, p.square) === 1 && !resists(state, a, null, done)).sort(byValue)[0];
+        if (ally && p.used!.medic % medic.every === 0) ally.shielded = true;
+      }
+      const expires = p.evolved ? has(p, 'expires') : undefined;
+      if (expires && Math.ceil((state.ply - (p.evolvedPly ?? state.ply)) / 2) >= expires.turns) {
+        if (expires.then === 'die') kill(state, p, { by: null, color: next, direct: true, sure: true, noRevive: true }, back);
+        else Object.assign(p, { evolved: false, promoted: false, tier: 0, noEvolve: true });
+      }
+      if (p.burnLeft && state.pieces.includes(p)) {
+        p.burnLeft--;
+        if (!p.burnLeft) kill(state, p, { by: null, color: next, direct: false, sure: true }, back);
+      }
+      if (p.doomLeft && state.pieces.includes(p)) {
+        p.doomLeft--;
+        if (!p.doomLeft) kill(state, p, { by: null, color: next, direct: false, sure: true, noRevive: true }, back);
+      }
+      // Tembok dan Death Knight habis waktunya.
+      if ((p.wall && state.ply + 1 >= p.wall) || (p.summonEnd && state.ply + 1 >= p.summonEnd)) {
+        state.pieces = state.pieces.filter((x) => x.id !== p.id);
+      }
+    }
+    if (p.color === next && p.shielded) {
+      // perisai sudah melewati giliran lawan
+      const left = (p.shieldLeft ?? 1) - 1;
+      p.shielded = left > 0;
+      p.shieldLeft = left > 0 ? left : undefined;
+    }
+  }
+  back.forEach((p) => respawn(state, p));
+  if (state.jammed === done) state.jammed = undefined;
+  state.turn = next;
+  state.energy[next] = Math.min(MAX_ENERGY, state.energy[next] + 1);
+  state.ply++;
+  if (state.ply >= MAX_PLY) state.winner ??= 'draw';
+  if (state.skipNext === next && !state.winner) {
+    state.skipNext = undefined;
+    endTurn(state);
+  }
+}
+
+function evolve(state: State, piece: Piece, allowBonus: boolean) {
+  Object.assign(piece, { evolved: true, promoted: true, tier: 0, mark: state.lost[piece.color], evolvedPly: state.ply, evolveNow: false });
+  const freed = alliesOf(state, piece).filter((a) => {
+    const free = has(a, 'freeStep');
+    return free?.on === 'evolve' && free.ally === piece.hero;
+  });
+  if (freed.length && allowBonus && piece.color === state.turn) state.bonus = { ids: [...(state.bonus?.ids ?? []), ...freed.map((p) => p.id)] };
+}
+
+/** Evolusi yang terpicu setelah sebuah aksi. `allowBonus` = langkah gratis masih bisa dipakai giliran ini. */
+function settle(state: State, allowBonus: boolean) {
+  for (const piece of state.pieces) {
+    const rule = piece.type === 'p' && piece.hero ? PAWN_RULES[piece.hero] : undefined;
+    if (!rule || piece.evolved || piece.noEvolve) continue;
+    const ready =
+      piece.evolveNow ||
+      piece.square[1] === lastRank(piece.color) ||
+      rule.evolveWhen?.some((w) =>
+        'captures' in w ? (piece.captures ?? 0) >= w.captures
+        : 'revived' in w ? piece.revived
+        : 'alliesLost' in w ? state.lost[piece.color] >= w.alliesLost
+        : 'lastStanding' in w ? state.pieces.filter((p) => p.color === piece.color && p.type !== 'k' && !p.wall && !p.summonEnd).length === 1
+        : false,
+      );
+    if (ready) evolve(state, piece, allowBonus);
+  }
+}
+
+function perform(state: State, action: Action): State {
+  if (action.kind === 'pass') return { ...clone(state), bonus: undefined };
+  const piece = pieceAt(state, action.from)!;
+  if (state.bonus) {
+    const next = run({ ...state, bonus: undefined }, piece.id, (action as { to: string }).to);
+    return next;
+  }
+  let next: State;
+  const tier = 'tier' in action ? action.tier : undefined;
+  if (action.kind === 'move') next = tier === -1 ? run(state, piece.id, action.to, false) : run(tier === undefined ? state : withTier(state, action.from, tier), piece.id, action.to, true);
+  else if (action.kind === 'attack') next = attack(tier === undefined ? state : withTier(state, action.from, tier), action.from, action.targets);
+  else if (kingRuleOf(piece)) next = kingAct(state, piece, action.targets);
+  else next = skill(state, piece, action.targets);
+
+  const me = next.pieces.find((p) => p.id === piece.id);
+  if (me) me.actedPly = state.ply;
+  const captured = (me?.captures ?? 0) > (piece.captures ?? 0);
+  if (me && captured) {
+    if (has(me, 'jamKing')) next.jammed = other(me.color);
+    const freed = alliesOf(next, me).filter((a) => {
+      const free = has(a, 'freeStep');
+      return free?.on === 'capture' && free.ally === me.hero;
+    });
+    if (freed.length) next.bonus = { ids: [...(next.bonus?.ids ?? []), ...freed.map((p) => p.id)], ...(next.bonus?.as ? { as: next.bonus.as } : {}) };
+  }
+  return next;
+}
+
+/** Jurus bawaan. */
+function skill(state: State, piece: Piece, targets: string[]): State {
+  const character = characterOf(piece.type, state.heroes[piece.color]);
+  let next = clone(state);
+  next.energy[piece.color] -= character.cost;
+  const [first, second] = targets;
+  const back: Piece[] = [];
+  const strike = (squares: string[]) => {
+    for (const s of squares) {
+      const target = pieceAt(next, s);
+      if (target) kill(next, target, { by: next.pieces.find((p) => p.id === piece.id) ?? null, color: piece.color, direct: true }, back);
+    }
+  };
+
+  switch (character.skill) {
+    case 'kilat':
+      next = run(next, piece.id, first);
+      if (second && next.pieces.some((p) => p.id === piece.id)) next = run(next, piece.id, second);
+      break;
+    case 'pusaran':
+    case 'panah':
+      strike([first]);
+      break;
+    case 'tinju':
+      strike(piece.revived ? neighbors(piece.square).filter((s) => isEnemy(next, piece, pieceAt(next, s))) : [first]);
+      break;
+    case 'perisai':
+      pieceAt(next, first)!.shielded = true;
+      break;
+    case 'hampa':
+      for (const square of area(first)) {
+        const there = pieceAt(next, square);
+        if (isEnemy(next, piece, there)) freeze(next, there, 1, piece.color);
+      }
+      break;
+    case 'loncat':
+      pieceAt(next, piece.square)!.square = first;
+      break;
+    case 'panggil':
+      revivePawn(next, piece.color, first);
+      break;
+  }
+  back.forEach((p) => respawn(next, p));
+  return next;
+}
+
+// ----- Kemampuan Raja roster -----
+
+/** Giliran ke berapa bagi pemilik giliran sekarang (1, 2, 3, ...). */
+const turnNumber = (state: State) => Math.floor(state.ply / 2) + 1;
+
+/** Kemampuan Raja siap dipakai, atau berapa giliran lagi. 0 = siap. */
+export function kingCooldown(state: State, piece: Piece): number {
+  const rule = kingRuleOf(piece);
+  if (!rule) return Infinity;
+  const last = piece.used?.king;
+  const wait = last ? rule.every - Math.floor((state.ply + 1 - last) / 2) : rule.start - turnNumber(state);
+  return Math.max(0, wait);
+}
+
+const chebyshev = (a: string, b: string) => distance(a, b);
+const newId = (state: State) => Math.max(...state.pieces.map((p) => p.id), ...state.fallen.map((p) => p.id), 31) + 1;
+const freeSquares = (state: State) => ALL_SQUARES.filter((s) => !pieceAt(state, s));
+const regular = (p: Piece) => !p.wall && p.type !== 'k';
+
+/** Salinan state dengan warna satu bidak dibalik (untuk Geass: bidak musuh bergerak dengan aturan sendiri). */
+function asTraitor(state: State, piece: Piece): [State, Piece] {
+  const copy = clone(state);
+  const traitor = copy.pieces.find((p) => p.id === piece.id)!;
+  traitor.color = other(traitor.color);
+  return [copy, traitor];
+}
+
+/** Geass menjangkau seluruh papan: Raja memerintah, jadi tidak terbatas pada garis pandang. */
+function geassTargets(state: State, king: Piece): Piece[] {
+  return state.pieces.filter((there) => there.color !== king.color && regular(there) && !there.geassed && !there.frozen && !resists(state, there, 'mind', king.color));
+}
+
+function kingTargets(state: State, king: Piece, rule: KingRule): string[][] {
+  if (state.jammed === king.color || kingCooldown(state, king) > 0) return [];
+  const enemies = state.pieces.filter((p) => p.color !== king.color && regular(p));
+  const allies = state.pieces.filter((p) => p.color === king.color && regular(p));
+  switch (rule.ability) {
+    case 'geass':
+      return geassTargets(state, king).flatMap((enemy) => {
+        const [copy, traitor] = asTraitor(state, enemy);
+        return moveTargets(copy, traitor).filter((s) => pieceAt(state, s)?.type !== 'k').map((to) => [enemy.square, to]);
+      });
+    case 'wall': {
+      const foe = state.pieces.find((p) => p.color !== king.color && p.type === 'k');
+      return freeSquares(state)
+        .filter((s) => chebyshev(s, king.square) <= 3)
+        // Tembok tidak boleh mengurung Raja lawan sepenuhnya.
+        .filter((s) => !foe || neighbors(foe.square).some((n) => n !== s && !pieceAt(state, n)))
+        .map((s) => [s]);
+    }
+    case 'dice':
+    case 'theWorld':
+      return [[king.square]];
+    case 'whisper': {
+      const threatened = state.pieces.some((p) => p.color !== king.color && !p.frozen && moveTargets(state, p).includes(king.square));
+      if (threatened) return [];
+      return enemies.filter((p) => !p.evolved && !resists(state, p, 'mind', king.color)).map((p) => [p.square]);
+    }
+    case 'deathNote':
+      return enemies.filter((p) => !p.doomLeft).map((p) => [p.square]);
+    case 'swap': {
+      const ok = enemies.filter((p) => !resists(state, p, 'illusion', king.color));
+      return ok.flatMap((a) => ok.filter((b) => b.square > a.square).map((b) => [a.square, b.square]));
+    }
+    case 'summon':
+      if (state.pieces.some((p) => p.color === king.color && p.summonEnd)) return [];
+      return neighbors(king.square).filter((s) => !pieceAt(state, s)).map((s) => [s]);
+    case 'predator':
+      if (!predatorGift(state, king.color)) return [];
+      return allies.filter((p) => (p.gifts?.length ?? 0) < 2).map((p) => [p.square]);
+    case 'relocate':
+      return allies.filter((p) => !p.frozen).flatMap((p) => freeSquares(state).filter((s) => chebyshev(s, p.square) <= 3).map((s) => [p.square, s]));
+  }
+}
+
+/** Pasif dari musuh gugur terbaru yang bisa diambil Predator. */
+function predatorGift(state: State, color: Color): Passive | undefined {
+  for (let i = state.fallen.length - 1; i >= 0; i--) {
+    const dead = state.fallen[i];
+    const passive = dead.color !== color && dead.type !== 'k' ? (formOf(dead)?.passives ?? [])[0] : undefined;
+    if (passive) return passive;
+  }
+  return undefined;
+}
+
+/** Dadu Yumeko: angka 1–6 yang bisa diulang (tergantung keadaan papan, bukan Math.random). */
+function rollDie(state: State, salt: number): number {
+  let h = state.ply * 2654435761 + salt * 40503 + state.pieces.length * 97 + state.energy.w * 13 + state.energy.b * 7;
+  h = (h ^ (h >>> 15)) >>> 0;
+  return (h % 6) + 1;
+}
+
+function kingAct(state: State, piece: Piece, targets: string[]): State {
+  let next = clone(state);
+  const king = next.pieces.find((p) => p.id === piece.id)!;
+  const rule = kingRuleOf(king)!;
+  use(king, 'king', state.ply + 1);
+  const [first, second] = targets;
+  const color = king.color;
+  const back: Piece[] = [];
+  switch (rule.ability) {
+    case 'geass': {
+      const enemy = pieceAt(next, first)!;
+      const [copy, traitor] = asTraitor(next, enemy);
+      next = run(copy, traitor.id, second);
+      const moved = next.pieces.find((p) => p.id === enemy.id);
+      if (moved) Object.assign(moved, { color: other(color), geassed: true });
+      // Penangkapan tetap dihitung sebagai kematian di tim lawan.
+      next.pieces.find((p) => p.id === king.id)!.used = { ...king.used };
+      break;
+    }
+    case 'wall':
+      next.pieces.push({ id: newId(next), color, type: 'p', square: first, home: first, hero: 'wall', shielded: false, frozen: false, revived: false, wall: next.ply + WALL_TURNS * 2 });
+      break;
+    case 'dice': {
+      const rolls = [rollDie(next, 1)];
+      if (rolls[0] === 6) rolls.push(rollDie(next, 2));
+      for (const roll of rolls) {
+        if (roll >= 4 && next.fallenPawns[color] > 0) {
+          const rank = color === 'w' ? '2' : '7';
+          const home = [...'abcdefgh'].map((f) => `${f}${rank}`).find((s) => !pieceAt(next, s));
+          if (home) revivePawn(next, color, home);
+        }
+        if (roll === 1) next.skipNext = color;
+      }
+      next.roll = rolls;
+      break;
+    }
+    case 'whisper':
+      kill(next, pieceAt(next, first)!, { by: king, color, direct: false, sure: true, noRevive: true }, back);
+      break;
+    case 'deathNote':
+      pieceAt(next, first)!.doomLeft = DEATH_NOTE_TURNS;
+      break;
+    case 'swap': {
+      const a = pieceAt(next, first)!;
+      const b = pieceAt(next, second)!;
+      [a.square, b.square] = [b.square, a.square];
+      break;
+    }
+    case 'theWorld':
+      next.free = true;
+      next.skipNext = other(color);
+      break;
+    case 'summon':
+      next.pieces.push({ id: newId(next), color, type: 'n', square: first, home: first, hero: 'deathknight', shielded: false, frozen: false, revived: false, summonEnd: next.ply + SUMMON_TURNS * 2 });
+      break;
+    case 'predator': {
+      const ally = pieceAt(next, first)!;
+      ally.gifts = [...(ally.gifts ?? []), predatorGift(next, color)!];
+      break;
+    }
+    case 'relocate':
+      pieceAt(next, first)!.square = second;
+      break;
+  }
+  back.forEach((p) => respawn(next, p));
+  return next;
+}
+
+const sameAction = (a: Action, b: Action) => JSON.stringify(a) === JSON.stringify(b);
+
+export function apply(state: State, action: Action): State {
+  const { tier } = action as { tier?: number };
+  const { tier: _, ...plain } = action as Action & { tier?: number };
+  let basis = state;
+  if (tier !== undefined) {
+    const piece = pieceAt(state, action.from);
+    const target = action.kind === 'move' ? pieceAt(state, action.to) : undefined;
+    const roster = !!piece && !!formOf(piece);
+    const capture = !!target && !!piece && target.color !== piece.color;
+    if (!roster || !Number.isInteger(tier) || tier < -1 || tier > 2) throw new Error('Aksi tidak sah.');
+    // -1 hanya untuk tangkapan biasa; 0–2 untuk tangkapan bertenaga atau serangan tersendiri.
+    if (action.kind === 'move' ? !capture : action.kind !== 'attack' || tier < 0) throw new Error('Aksi tidak sah.');
+    if (tier >= 0) {
+      basis = withTier(state, action.from, tier);
+      const info = nextAttack(basis, pieceAt(basis, action.from)!);
+      if (action.kind === 'move' && !(info?.ready && info.attack.hit.kind === 'capture')) throw new Error('Serangan itu belum bisa dipakai.');
+    }
+  }
+  if (!actionsFor(basis, action.from).some((a) => sameAction(a, plain))) throw new Error('Aksi tidak sah.');
+  return advance(state, action);
+}
+
+const canAct = (state: State) =>
+  state.pieces.some((p) => p.color === state.turn && !p.frozen && actionsFor(state, p.square).length > 0);
+
+/** Seperti apply tanpa pemeriksaan; hanya untuk aksi yang berasal dari legalActions. */
+export function advance(state: State, action: Action): State {
+  const next = perform(state, action);
+  settle(next, true);
+  if (next.winner) return next;
+  if (next.free) {
+    next.free = undefined;
+    return next;
+  }
+  if (next.bonus) {
+    if (bonusPieces(next).some((p) => bonusTargets(next, p).length)) return next;
+    next.bonus = undefined;
+  }
+  endTurn(next);
+  settle(next, false);
+  // Kalau semua bidak beku atau terkurung, giliran dilewati.
+  if (!next.winner && !canAct(next)) {
+    endTurn(next);
+    if (!canAct(next)) next.winner = 'draw';
+  }
+  return next;
+}

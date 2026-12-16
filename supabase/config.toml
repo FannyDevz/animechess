@@ -1,0 +1,5 @@
+project_id = "catur-anime"
+
+# Pemain tidak login. Fungsi ini memeriksa sendiri token kursi tiap pemain.
+[functions.game]
+verify_jwt = false

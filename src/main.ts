@@ -1,0 +1,347 @@
+import { tr } from './i18n';
+import { localizePage } from './i18n-dom';
+import { mountTopbar } from './topbar';
+import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
+import { chooseMove } from './bot';
+import { confirmNewGame, confirmResign } from './confirm';
+import { banner } from './custom/cutin';
+import { createEngine } from './engine';
+import { LEVELS } from './levels';
+import { online, type RoomState } from './online';
+import { loadPrefs } from './prefs';
+import { statusText } from './status';
+import { applyTheme } from './theme';
+import './style.css';
+
+const GLYPHS: Record<PieceSymbol, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const NAMES: Record<PieceSymbol, string> = {
+  k: tr('king', 'raja'), q: tr('queen', 'ratu'), r: tr('rook', 'benteng'), b: tr('bishop', 'gajah'), n: tr('knight', 'kuda'), p: tr('pawn', 'pion'),
+};
+// U+FE0E memaksa tampilan teks, supaya ♟ tidak berubah jadi emoji.
+const glyph = (type: PieceSymbol) => `${GLYPHS[type]}︎`;
+
+const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
+const boardEl = byId('board');
+const statusEl = byId('status');
+const historyEl = byId('history');
+const promotionEl = byId<HTMLDialogElement>('promotion');
+const newGameEl = byId<HTMLButtonElement>('new-game');
+const shareEl = byId('share');
+const linkEl = byId<HTMLInputElement>('link');
+
+const prefs = loadPrefs();
+const invited = new URLSearchParams(location.search).get('room');
+const isOnline = Boolean(invited) || prefs.opponent === 'friend';
+const level = LEVELS.find((l) => l.id === prefs.level)!;
+const search = createEngine();
+const game = new Chess();
+let player: Color = 'w';
+let selected: Square | null = null;
+let lastMove: { from: string; to: string } | null = null;
+let round = 0; // naik setiap permainan baru, untuk membuang jawaban bot yang sudah basi
+let error = '';
+let resignedBy: Color | null = null; // pemain yang menyerah
+let room: RoomState | null = null;
+let stopWatching = () => {};
+let sending = false; // langkah sedang dikirim ke server
+
+
+function coord(kind: 'rank' | 'file', text: string) {
+  const span = document.createElement('span');
+  span.className = `coord coord-${kind}`;
+  span.ariaHidden = 'true';
+  span.textContent = text;
+  return span;
+}
+
+let announced = ''; // kejadian terakhir yang sudah diumumkan, supaya gambar ulang tidak mengulang pita
+
+/** Pita besar untuk skak, skakmat, dan seri. */
+function announceEvent() {
+  if (resignedBy) {
+    const key = `resign:${resignedBy}`;
+    if (key === announced) return;
+    announced = key;
+    const rival = isOnline ? tr('Your friend', 'Teman') : 'Bot';
+    return banner('resign', tr('RESIGNED', 'MENYERAH'), resignedBy === player ? tr(`${rival} wins`, `${rival} menang`) : tr('You win!', 'Anda menang!'), resignedBy === 'w' ? 'b' : 'w');
+  }
+  const kind = game.isCheckmate() ? 'mate' : game.isGameOver() ? 'draw' : game.isCheck() ? 'check' : '';
+  const key = kind && `${game.history().length}:${kind}`;
+  if (!kind || key === announced) return void (announced = key || announced);
+  announced = key;
+  const loser = game.turn();
+  const winnerName = loser === player ? (isOnline ? tr('Your friend wins', 'Teman menang') : tr('Bot wins', 'Bot menang')) : tr('You win!', 'Anda menang!');
+  if (kind === 'check') banner('check', tr('CHECK!', 'SKAK!'), game.turn() === player ? tr('Your King is in danger', 'Raja Anda terancam') : tr('Enemy King is in danger', 'Raja lawan terancam'), loser === 'w' ? 'b' : 'w');
+  else if (kind === 'mate') banner('mate', tr('CHECKMATE!', 'SKAKMAT!'), winnerName, loser === 'w' ? 'b' : 'w');
+  else banner('draw', tr('DRAW', 'SERI'), game.isStalemate() ? tr('Stalemate: no legal moves', 'Pat: tidak ada langkah sah') : tr('Nobody wins', 'Tidak ada pemenang'));
+}
+
+function render() {
+  announceEvent();
+  const files = player === 'w' ? 'abcdefgh' : 'hgfedcba';
+  const ranks = player === 'w' ? '87654321' : '12345678';
+  const targets = new Set(selected ? game.moves({ square: selected, verbose: true }).map((m) => m.to) : []);
+  const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
+
+  boardEl.replaceChildren();
+  for (const rank of ranks) {
+    for (const file of files) {
+      const square = `${file}${rank}` as Square;
+      const piece = game.get(square);
+      const cell = document.createElement('button');
+      cell.type = 'button';
+      cell.dataset.square = square;
+      cell.className = `square ${(file.charCodeAt(0) + Number(rank)) % 2 ? 'light' : 'dark'}`;
+      cell.ariaLabel = piece ? `${square}, ${NAMES[piece.type]} ${piece.color === 'w' ? tr('white', 'putih') : tr('black', 'hitam')}` : square;
+      if (square === selected) cell.classList.add('selected');
+      if (lastMove && (square === lastMove.from || square === lastMove.to)) cell.classList.add('last');
+      if (targets.has(square)) cell.classList.add(piece ? 'capture' : 'target');
+      if (piece?.type === 'k' && piece.color === game.turn() && game.isCheck()) cell.classList.add('check');
+      if (piece) {
+        const span = document.createElement('span');
+        span.className = `piece ${piece.color === 'w' ? 'white' : 'black'}`;
+        span.textContent = glyph(piece.type);
+        cell.append(span);
+      }
+      if (file === files[0]) cell.append(coord('rank', rank));
+      if (rank === ranks[7]) cell.append(coord('file', file));
+      cell.addEventListener('click', () => onSquare(square));
+      boardEl.append(cell);
+      if (square === focused) cell.focus();
+    }
+  }
+
+  const rival = isOnline ? tr('Your friend', 'Teman') : 'Bot';
+  let status = resignedBy
+    ? resignedBy === player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
+    : statusText(game, player, isOnline ? 'friend' : 'bot');
+  byId('resign').hidden = Boolean(resignedBy) || game.isGameOver() || (isOnline && !room?.opponentJoined);
+  if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
+  else if (room && !room.opponentJoined) status = tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
+  statusEl.textContent = error || status;
+
+  const colorName = (isOnline ? player : prefs.color) === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam');
+  byId('summary').textContent = isOnline
+    ? tr(`Playing a friend (online) · You are ${colorName}`, `Lawan teman (online) · Anda ${colorName}`)
+    : tr(`Bot level ${level.id}. ${level.name} · You are ${colorName}`, `Lawan bot level ${level.id}. ${level.name} · Anda ${colorName}`);
+  newGameEl.textContent = isOnline ? tr('Create new room', 'Buat ruangan baru') : tr('New game', 'Permainan baru');
+  newGameEl.disabled = isOnline && !online;
+  shareEl.hidden = !room;
+  if (room) linkEl.value = roomUrl(room.id);
+  const moves = game.history();
+  historyEl.replaceChildren();
+  for (let i = 0; i < moves.length; i += 2) {
+    const li = document.createElement('li');
+    li.textContent = `${moves[i]}  ${moves[i + 1] ?? ''}`;
+    historyEl.append(li);
+  }
+  historyEl.scrollTop = historyEl.scrollHeight;
+}
+
+async function onSquare(square: Square) {
+  if (resignedBy || game.turn() !== player || game.isGameOver() || promotionEl.open) return;
+  if (isOnline && (!room?.opponentJoined || sending)) return;
+
+  const move = selected && game.moves({ square: selected, verbose: true }).find((m) => m.to === square);
+  if (!move) {
+    selected = game.get(square)?.color === player && square !== selected ? square : null;
+    return render();
+  }
+
+  const thisRound = round;
+  const promotion = move.promotion ? await askPromotion() : undefined;
+  if (thisRound !== round) return;
+  const chosen = { from: move.from, to: move.to, promotion };
+  error = '';
+  play(chosen);
+  if (room) void sendMove(chosen);
+  else void botTurn();
+}
+
+function play(move: { from: string; to: string; promotion?: string }) {
+  game.move(move);
+  lastMove = move;
+  selected = null;
+  render();
+}
+
+function askPromotion(): Promise<PieceSymbol> {
+  const buttons = byId('promotion-choices');
+  buttons.replaceChildren();
+  return new Promise((resolve) => {
+    for (const type of ['q', 'r', 'b', 'n'] as const) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.textContent = glyph(type);
+      button.ariaLabel = NAMES[type];
+      button.addEventListener('click', () => {
+        promotionEl.close();
+        resolve(type);
+      });
+      buttons.append(button);
+    }
+    promotionEl.showModal();
+  });
+}
+
+async function botTurn() {
+  if (resignedBy || game.isGameOver() || game.turn() === player) return;
+  const thisRound = round;
+  try {
+    const [move] = await Promise.all([
+      chooseMove(game, level, search),
+      new Promise((done) => setTimeout(done, 400)), // jeda supaya langkah bot terlihat
+    ]);
+    if (thisRound === round) play(move);
+  } catch (e) {
+    if (thisRound !== round) return;
+    error = `${(e as Error).message} ${tr('Reload the page.', 'Muat ulang halaman.')}`;
+    render();
+  }
+}
+
+function resetBoard() {
+  round++;
+  resignedBy = null;
+  game.reset();
+  selected = null;
+  lastMove = null;
+  error = '';
+}
+
+function newGame() {
+  if (isOnline) return void createRoom();
+  resetBoard();
+  player = prefs.color;
+  render();
+  void botTurn();
+}
+
+// ----- Lawan teman (online) -----
+
+const roomUrl = (id: string) => `${location.origin}${location.pathname}?room=${id}`;
+
+function leaveRoom() {
+  stopWatching();
+  stopWatching = () => {};
+  room = null;
+  sending = false;
+  history.replaceState(null, '', location.pathname);
+}
+
+function enterRoom(state: RoomState) {
+  room = state;
+  player = state.color;
+  history.replaceState(null, '', roomUrl(state.id));
+  showRoom(state);
+  stopWatching = online!.watch(state.id, () => void refresh());
+}
+
+function showRoom(state: RoomState) {
+  room = state;
+  resignedBy = state.resigned;
+  const known = game.history();
+  if (state.moves.join() !== known.join()) {
+    // Dialog promosi yang masih terbuka jadi tidak berlaku lagi.
+    resetBoard();
+    for (const san of state.moves) lastMove = game.move(san);
+  }
+  render();
+}
+
+async function refresh() {
+  const id = room?.id;
+  if (!id || sending) return;
+  try {
+    const state = await online!.get(id);
+    // Abaikan jawaban lama yang datang terlambat.
+    if (room?.id !== id || sending || state.version < room.version) return;
+    // Tidak ada perubahan: jangan gambar ulang, supaya klik pemain tidak hilang.
+    if (state.version === room.version && !error && state.moves.join() === game.history().join()) return;
+    error = '';
+    showRoom(state);
+  } catch (e) {
+    if (room?.id !== id) return;
+    error = (e as Error).message;
+    render();
+  }
+}
+
+async function sendMove(move: { from: string; to: string; promotion?: string }) {
+  const id = room!.id;
+  sending = true;
+  try {
+    const state = await online!.move(id, move);
+    if (room?.id !== id) return;
+    sending = false;
+    showRoom(state);
+  } catch (e) {
+    if (room?.id !== id) return;
+    sending = false;
+    // Kembalikan papan ke keadaan server.
+    await refresh();
+    error = (e as Error).message;
+    render();
+  }
+}
+
+async function openRoom(request: () => Promise<RoomState>) {
+  leaveRoom();
+  resetBoard();
+  const thisRound = round;
+  render();
+  statusEl.textContent = tr('Connecting…', 'Menyambungkan…');
+  newGameEl.disabled = true;
+  try {
+    const state = await request();
+    if (thisRound !== round) return;
+    if (state.mode === 'custom') return location.replace(`/custom.html?room=${state.id}`);
+    enterRoom(state);
+  } catch (e) {
+    if (thisRound !== round) return;
+    error = (e as Error).message;
+    render();
+  }
+}
+
+function createRoom() {
+  if (online) void openRoom(() => online!.create(prefs.color));
+}
+
+// Jendela promosi harus dijawab, tidak bisa ditutup dengan Esc.
+promotionEl.addEventListener('cancel', (event) => event.preventDefault());
+newGameEl.addEventListener('click', async () => {
+  if (await confirmNewGame(isOnline)) newGame();
+});
+byId('resign').addEventListener('click', async () => {
+  if (resignedBy || game.isGameOver() || !(await confirmResign())) return;
+  if (resignedBy || game.isGameOver()) return; // berakhir selagi modal terbuka
+  if (isOnline) {
+    if (!room?.opponentJoined || sending) return;
+    const id = room.id;
+    sending = true;
+    online!.resign(id).then(
+      (state) => { sending = false; if (room?.id === id) showRoom(state); },
+      (e: Error) => { sending = false; error = e.message; render(); },
+    );
+    return;
+  }
+  round++; // buang jawaban bot yang masih berjalan
+  resignedBy = player;
+  selected = null;
+  render();
+});
+byId('copy').addEventListener('click', async () => {
+  linkEl.select();
+  await navigator.clipboard.writeText(linkEl.value);
+  byId('copy').textContent = tr('Copied', 'Tersalin');
+  setTimeout(() => (byId('copy').textContent = tr('Copy link', 'Salin link')), 1500);
+});
+applyTheme();
+localizePage();
+mountTopbar();
+
+player = prefs.color;
+if (invited && online) void openRoom(() => online!.join(invited));
+else if (isOnline) render();
+else newGame();

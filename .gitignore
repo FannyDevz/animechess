@@ -1,0 +1,8 @@
+node_modules/
+dist/
+public/engine/
+.env.local
+arena.txt
+.cert/
+.DS_Store
+.vitest/

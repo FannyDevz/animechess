@@ -1,0 +1,28 @@
+{
+  "name": "catur-anime",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "vitest run",
+    "copy-engine": "node scripts/copy-engine.js",
+    "predev": "npm run copy-engine",
+    "prebuild": "npm run copy-engine",
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "mock": "node scripts/mock-server.ts"
+  },
+  "license": "GPL-3.0-or-later",
+  "type": "module",
+  "dependencies": {
+    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/m-plus-rounded-1c": "^5.3.1",
+    "@supabase/supabase-js": "^2.120.0",
+    "chess.js": "^1.4.0",
+    "stockfish": "^19.0.2"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2",
+    "vite": "^8.4.3",
+    "vitest": "^5.1.2"
+  }
+}
