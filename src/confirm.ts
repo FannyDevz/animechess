@@ -72,6 +72,8 @@ export const confirmNewGame = (online = false) =>
   });
 
 export interface Choice<T> {
+  /** Gambar kecil (SVG buatan sendiri) di samping pilihan. */
+  icon?: string;
   value: T;
   label: string;
   detail: string;
@@ -111,6 +113,13 @@ export function chooseDialog<T>(title: string, hint: string, choices: Choice<T>[
       const name = document.createElement('strong');
       name.textContent = choice.label;
       top.append(name);
+      if (choice.icon) {
+        button.classList.add('with-icon');
+        const icon = document.createElement('span');
+        icon.className = 'choose-icon';
+        icon.innerHTML = choice.icon; // SVG buatan sendiri, bukan masukan pengguna
+        button.append(icon);
+      }
       if (choice.badge) {
         const badge = document.createElement('i');
         badge.textContent = choice.badge;

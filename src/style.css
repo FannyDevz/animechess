@@ -111,6 +111,8 @@ button:disabled { opacity: 0.5; cursor: default; }
 button.level { display: grid; grid-template-columns: 1fr auto; gap: 0 12px; padding: 14px 24px; text-align: left; }
 button.level strong { font: 400 1.15rem var(--display); }
 button.level span:last-child { grid-column: 1 / -1; font-weight: 500; font-size: 0.9rem; }
+/* Menempel di bawah layar supaya terjangkau tanpa menggulir daftar level */
+.play-level { position: sticky; bottom: 16px; z-index: 2; width: 100%; margin-top: 18px; }
 .stars { letter-spacing: 3px; }
 .segmented { display: flex; gap: 14px; padding-inline: 6px; }
 .segmented button { flex: 1; padding: 11px; }
@@ -256,11 +258,41 @@ summary { cursor: pointer; }
 .badge { position: absolute; right: -4%; bottom: -4%; width: 38%; aspect-ratio: 1; display: grid; place-items: center; border-radius: 50%; border: 1.5px solid #16133f; font: calc(var(--board) / 8 * 0.24) 'Segoe UI Symbol', 'Apple Symbols', serif; }
 .white-team .badge { background: #ffd12e; color: #16133f; }
 .black-team .badge { background: #ff4d6d; color: #16133f; }
-.frozen::after, .shielded::before { position: absolute; top: 1px; right: 2px; font-size: 14px; z-index: 1; }
-.frozen::after { content: '❄️'; }
+.shielded::before { position: absolute; top: 1px; right: 2px; font-size: 14px; z-index: 1; }
 .shielded::before { content: '🛡️'; }
-.burning::after { content: '🔥'; position: absolute; bottom: 1px; right: 2px; font-size: 14px; z-index: 1; }
 .frozen .portrait { filter: saturate(0.2) brightness(1.1); }
+.st-ice, .st-fire { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.st-ice svg, .st-fire svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-ice { filter: drop-shadow(0 0 4px #8fd4ff); }
+/* Kilau yang menyapu permukaan es. */
+.st-ice::after { content: ''; position: absolute; inset: 6%; background: linear-gradient(115deg, transparent 40%, rgb(255 255 255 / 0.75) 50%, transparent 60%) 0 0 / 300% 100%; animation: ice-shine 2.6s ease-in-out infinite; mix-blend-mode: screen; }
+@keyframes ice-shine { 0%, 35% { background-position: 100% 0; } 100% { background-position: 0 0; } }
+.st-fire { display: none; --back: #e8380d; --mid: #ff8a1f; --core: #ffe27a; --halo: #ff6a10; }
+.burning .st-fire { display: block; filter: drop-shadow(0 0 5px var(--halo)); }
+.blackfire .st-fire { --back: #05010a; --mid: #17061f; --core: #4a0c3a; --halo: #c0186a; }
+.st-fire svg { transform-origin: 50% 100%; animation: flame 0.62s ease-in-out infinite alternate; }
+.st-fire path { opacity: 0.74; }
+.st-fire .back path { fill: var(--back); }
+.st-fire .mid path { fill: var(--mid); }
+.st-fire .core path { fill: var(--core); }
+.blackfire .st-fire path { opacity: 0.9; stroke: #b3186a; stroke-width: 1.2; }
+.st-fire .back { height: 68%; top: auto; }
+.st-fire .mid { height: 50%; top: auto; animation-duration: 0.47s; animation-delay: -0.3s; }
+.st-fire .core { height: 34%; top: auto; animation-duration: 0.36s; animation-delay: -0.15s; }
+@keyframes flame { from { transform: scale(1.02, 0.86) skewX(-3deg); } to { transform: scale(0.95, 1.12) skewX(3deg); } }
+.burning .portrait { filter: brightness(1.05) sepia(0.25); }
+.blackfire .portrait { filter: brightness(0.7) saturate(0.6); }
+/* Selama efek jurus belum mengenai, kelasnya belum dipasang: lapisannya ikut disembunyikan. */
+.square:not(.frozen) .st-ice { display: none; }
+@media (prefers-reduced-motion: reduce) { .st-fire svg, .st-ice::after { animation: none; } }
+/* Rantai Langit (Enkidu): menggantikan tanda beku selama bidaknya terikat. */
+.chained.frozen::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Cg stroke='%234a3200' stroke-width='6'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3Cg stroke='%23ffd45a' stroke-width='3'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100%; animation: chain-hold 1.8s ease-in-out infinite alternate; }
+.chained.frozen .portrait { filter: saturate(0.6) brightness(0.9); }
+@keyframes chain-hold { from { filter: drop-shadow(0 0 1px #ffd45a); } to { filter: drop-shadow(0 0 6px #ffd45a); } }
+
+/* Waktu berhenti (The World): semua bidak lawan membeku, abu-abu, berselimut es */
+.square.timestop .portrait, .square.timestop .piece { filter: grayscale(1) brightness(0.85) contrast(1.1); }
+.square.timestop::before { content: ''; position: absolute; inset: 6%; border-radius: 10px; border: 2px solid rgb(196 236 255 / 0.95); background: linear-gradient(135deg, rgb(255 255 255 / 0.55), rgb(130 200 255 / 0.22) 45%, rgb(255 255 255 / 0.4)); box-shadow: 0 0 10px rgb(150 215 255 / 0.9), inset 0 0 10px rgb(255 255 255 / 0.8); z-index: 2; pointer-events: none; }
 
 /* Cut-in jurus */
 .cutin { position: fixed; inset: 0; z-index: 20; display: grid; align-items: center; overflow: hidden; pointer-events: none; animation: cutin-life 1.3s linear forwards; }
@@ -301,9 +333,6 @@ dialog::backdrop { background: rgb(12 10 40 / 0.65); }
 /* Animasi serangan (fx.ts) */
 .fx { position: absolute; z-index: 15; pointer-events: none; overflow: hidden; border-radius: 16px; }
 .fx > * { position: absolute; pointer-events: none; }
-.fx-beam { transform-origin: 0 50%; border-radius: 999px; background: linear-gradient(90deg, transparent, var(--fx) 25%, #fff 85%, var(--fx)); box-shadow: 0 0 14px var(--fx), 0 0 4px #fff; }
-.fx-ring { border-radius: 50%; border: 4px solid var(--fx); box-shadow: 0 0 18px var(--fx), inset 0 0 18px var(--fx); }
-.fx-burst { border-radius: 50%; background: radial-gradient(circle, #fff 0 18%, var(--fx) 40%, transparent 70%); mix-blend-mode: screen; }
 .fx-ghost { display: grid; place-items: center; }
 .fx-ghost > svg, .fx-ghost > img { width: 100%; height: 100%; }
 .fx-icon { display: grid; place-items: center; font-size: calc(var(--board) / 8 * 0.45); line-height: 1; filter: drop-shadow(0 2px 2px rgb(0 0 0 / 0.5)); }
@@ -315,10 +344,6 @@ main.catalog { display: flex; flex-wrap: wrap; justify-content: center; align-it
 .catalog-list .tabs { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; }
 .catalog-list .tabs button[aria-selected="true"] { background: var(--accent); color: #16133f; }
 .catalog-list input[type=search] { padding: 8px 10px; border-radius: 10px; border: 0; font: inherit; }
-.catalog-heroes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; max-height: 60vh; overflow: auto; padding-right: 4px; }
-.catalog-heroes .choice { display: grid; justify-items: center; gap: 4px; padding: 6px 4px; font-size: 0.72rem; line-height: 1.15; }
-.catalog-heroes .choice svg, .catalog-heroes .choice img { width: 52px; height: 52px; }
-.catalog-heroes .choice[aria-pressed="true"] { outline: 3px solid var(--accent); }
 main.catalog aside #card-art svg, main.catalog aside #card-art img { width: 96px; height: 96px; }
 .demo-list li { margin-bottom: 6px; }
 .demo-list button.small { padding: 2px 10px; font-size: 0.8rem; margin-left: 4px; }
@@ -327,7 +352,6 @@ main.catalog aside #card-art svg, main.catalog aside #card-art img { width: 96px
 main.catalog button:not(.square) { border: 0; border-radius: 8px; padding: 8px 10px; background: var(--panel-2); color: var(--text); font: 700 0.85rem var(--body); cursor: pointer; min-height: 38px; }
 main.catalog button:not(.square):hover { filter: brightness(1.15); }
 .catalog-list .tabs button[aria-selected="true"], .demo-buttons #aim { background: var(--accent); color: var(--on-accent); }
-.catalog-heroes .choice[aria-pressed="true"] { outline: 3px solid var(--accent); outline-offset: -3px; }
 .catalog-list input[type=search] { background: var(--panel); color: var(--text); }
 .catalog-list input[type=search]::placeholder { color: var(--muted); }
 main.catalog #board { flex: none; }
@@ -337,8 +361,6 @@ main.catalog #board { flex: none; }
   .catalog-list .tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .catalog-list .tabs button { padding: 6px 2px; font-size: 0.72rem; }
   /* Daftar karakter jadi deret geser supaya papan uji langsung terlihat. */
-  .catalog-heroes { display: flex; overflow-x: auto; max-height: none; padding: 2px 2px 8px; scroll-snap-type: x proximity; }
-  .catalog-heroes .choice { flex: 0 0 82px; scroll-snap-align: start; }
 }
 
 /* Tembok Edward */
@@ -404,18 +426,12 @@ main.catalog { --board: min(calc(100vh - 110px), 600px); display: grid; grid-tem
 main.catalog .catalog-list { grid-area: list; width: auto; position: sticky; top: 12px; }
 main.catalog #board { grid-area: board; position: sticky; top: 12px; }
 main.catalog > aside { grid-area: info; width: auto; position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; align-content: start; }
-.catalog-heroes { grid-template-columns: repeat(3, minmax(0, 1fr)); max-height: calc(100vh - 360px); min-height: 160px; align-content: start; }
-main.catalog .catalog-heroes button.choice { display: grid; grid-template-rows: 48px auto; align-content: start; justify-items: center; gap: 4px; padding: 8px 4px; height: auto; min-height: 84px; padding: 8px 4px; border-radius: 12px; background: var(--panel); font-size: 0.7rem; line-height: 1.15; text-align: center; overflow: visible; }
-.catalog-heroes .choice > svg, .catalog-heroes .choice > img { width: 48px; height: 48px; }
-.catalog-heroes .choice > span { display: block; max-width: 100%; overflow-wrap: anywhere; }
 main.catalog .attacks { padding-left: 1.2em; }
 main.catalog #card-art { display: flex; align-items: center; gap: 12px; }
 main.catalog #card-art + strong { font: 400 1.1rem var(--display); }
 @media (max-width: 1180px) {
   main.catalog { grid-template-columns: var(--board) minmax(280px, 340px); grid-template-areas: 'list list' 'board info'; --board: min(calc(100vh - 220px), 560px); }
   main.catalog .catalog-list { position: static; }
-  .catalog-heroes { display: flex; overflow-x: auto; max-height: none; min-height: 0; padding-bottom: 8px; }
-  main.catalog .catalog-heroes button.choice { flex: 0 0 84px; }
   main.catalog > aside { max-height: calc(var(--board) + 12px); }
 }
 @media (max-width: 900px) {
@@ -471,6 +487,10 @@ dialog.confirm.choose h2, dialog.confirm.choose > p { text-align: center; }
 .choose-top strong { font: 800 1rem var(--body); }
 .choose-top i { font-style: normal; font-weight: 800; font-size: 0.8rem; padding: 2px 10px; border-radius: 6px; background: var(--energy); color: #16133f; white-space: nowrap; }
 .choose-detail { color: var(--muted); }
+.choose-item.with-icon { grid-template-columns: 48px 1fr; align-items: center; column-gap: 12px; }
+.choose-icon { grid-column: 1; grid-row: 1 / span 2; }
+.choose-icon svg { width: 48px; height: 48px; display: block; }
+.with-icon .choose-top, .with-icon .choose-detail { grid-column: 2; }
 .choose-cancel { margin-top: 10px; width: 100%; padding: 10px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 800 0.95rem var(--body); cursor: pointer; text-decoration: underline; }
 
 /* Pengurangan energi yang melayang di bar pemain */
@@ -486,3 +506,44 @@ dialog.confirm.choose h2, dialog.confirm.choose > p { text-align: center; }
 .attacks .attack-use:disabled { background: var(--panel); color: var(--muted); cursor: default; }
 .attacks .attack-use[aria-pressed='true'] { background: var(--danger); color: #16133f; }
 .attacks .attack-hint { color: var(--muted); font-size: 0.78rem; }
+
+/* Rarity karakter */
+.rarity { display: inline-block; justify-self: center; padding: 1px 6px; border-radius: 999px; font: 800 0.62rem/1.4 var(--body); text-transform: uppercase; letter-spacing: 0.03em; color: #16133f; vertical-align: middle; }
+.rarity[data-rarity='rare'] { background: #4da3ff; }
+.rarity[data-rarity='unique'] { background: #ff4d5e; }
+.rarity[data-rarity='legendary'] { background: #ffd12e; }
+
+/* Daftar karakter katalog: kartu bergambar dengan bingkai warna rarity */
+.rarity-filter { display: flex; flex-wrap: wrap; gap: 4px; }
+main.catalog .rarity-filter button { flex: 1 1 auto; min-height: 32px; padding: 4px 8px; border-radius: 999px; font-size: 0.72rem; }
+.rarity-filter b { opacity: 0.6; }
+main.catalog .rarity-filter button[aria-pressed='true'] { color: #16133f; background: var(--accent); }
+main.catalog .rarity-filter button[data-filter='legendary'][aria-pressed='true'] { background: #ffd12e; }
+main.catalog .rarity-filter button[data-filter='unique'][aria-pressed='true'] { background: #ff4d5e; }
+main.catalog .rarity-filter button[data-filter='rare'][aria-pressed='true'] { background: #4da3ff; }
+.catalog-heroes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: max-content; gap: 10px; padding: 8px; overflow-y: auto; align-content: start; min-height: 0; max-height: calc(100vh - 360px); }
+.catalog-heroes [data-rarity='legendary'] { --tier: #ffd12e; }
+.catalog-heroes [data-rarity='unique'] { --tier: #ff4d5e; }
+.catalog-heroes [data-rarity='rare'] { --tier: #4da3ff; }
+main.catalog .catalog-heroes button.choice { position: relative; display: block; aspect-ratio: 3 / 4; padding: 0; min-height: 0; overflow: hidden; border: 2px solid var(--tier); border-radius: 14px; background: var(--panel); text-align: left; transition: transform 0.15s, box-shadow 0.15s; }
+main.catalog .catalog-heroes button.choice:hover { transform: translateY(-2px); box-shadow: 0 6px 14px color-mix(in srgb, var(--tier) 45%, transparent); }
+main.catalog .catalog-heroes button.choice[aria-pressed='true'] { outline: 3px solid #fff; outline-offset: 1px; box-shadow: 0 0 0 5px var(--tier); }
+.catalog-heroes .choice > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; background: linear-gradient(160deg, color-mix(in srgb, var(--tier) 55%, var(--panel)), var(--panel)); }
+.catalog-heroes .hero-info { position: absolute; inset: auto 0 0; display: grid; gap: 1px; padding: 26px 8px 7px; background: linear-gradient(transparent, rgb(10 8 32 / 0.92) 55%); color: #fff; line-height: 1.15; }
+.catalog-heroes .hero-info strong { font: 800 0.8rem var(--body); overflow-wrap: anywhere; }
+.catalog-heroes .hero-info span { font-size: 0.64rem; opacity: 0.75; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.catalog-heroes .choice > .rarity { position: absolute; left: 6px; top: 6px; font-size: 0.55rem; box-shadow: 0 1px 4px rgb(0 0 0 / 0.5); }
+.catalog-heroes .hero-empty { grid-column: 1 / -1; margin: 0; color: var(--muted); }
+/* Layar sedang dan ponsel: satu deret yang digeser ke samping */
+@media (max-width: 1100px) {
+  .catalog-heroes, main.catalog .catalog-heroes { display: flex; flex: none; overflow-x: auto; max-height: none; padding: 6px 4px 10px; scroll-snap-type: x proximity; }
+  main.catalog .catalog-heroes button.choice { flex: 0 0 108px; scroll-snap-align: start; }
+}
+
+/* Modal pengaturan */
+dialog.confirm.settings { width: min(94vw, 460px); }
+.settings .subtitle { margin: 6px 0 0; justify-self: start; }
+.settings .segmented, .settings .themes { width: 100%; }
+.settings .themes { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.settings .credit { margin: 0; }
+button.nav-link { background: none; border: 0; cursor: pointer; font: inherit; }

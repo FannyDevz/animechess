@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineupOf, ROSTER, type PieceType } from '../characters';
-import { actionsFor, apply, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
+import { actionsFor, apply, formOf, inCheck, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
 import { chooseAction } from '../bot';
 import { kingSheetOf } from './describe';
 import { KING_RULES } from './kings';
@@ -23,6 +23,31 @@ const skill = (from: string, ...targets: string[]): Action => ({ kind: 'skill', 
 const at = (state: State, square: string) => pieceAt(state, square);
 /** Langkah Raja hitam bolak-balik h8↔h7. */
 const wait = (state: State) => apply(state, move(at(state, 'h8') ? 'h8' : 'h7', at(state, 'h8') ? 'h7' : 'h8'));
+
+describe('Skak', () => {
+  it('menandai Raja yang terancam, tidak kalau jalurnya terhalang', () => {
+    expect(inCheck(setup(['wk e1', 'br e4', 'bk h8']), 'w')).toBe(true);
+    expect(inCheck(setup(['wk e1', 'br e4', 'wn e2', 'bk h8']), 'w')).toBe(false);
+  });
+});
+
+describe('Rokade', () => {
+  const home = ['wk e1', 'wr h1', 'wr a1', 'bk h8'];
+
+  it('dua sisi: Raja dan Benteng pindah bersama', () => {
+    expect(at(apply(setup(home), move('e1', 'g1')), 'f1')?.type).toBe('r');
+    expect(at(apply(setup(home), move('e1', 'c1')), 'd1')?.type).toBe('r');
+  });
+
+  it('tidak bisa kalau sudah pernah bergerak, terhalang, atau jalurnya diserang', () => {
+    let state = apply(setup(home), move('h1', 'h2'));
+    state = apply(wait(state), move('h2', 'h1'));
+    state = wait(state);
+    expect(actionsFor(state, 'e1')).not.toContainEqual(move('e1', 'g1'));
+    expect(actionsFor(setup([...home, 'wn g1']), 'e1')).not.toContainEqual(move('e1', 'g1'));
+    expect(actionsFor(setup([...home, 'br f5']), 'e1')).not.toContainEqual(move('e1', 'g1'));
+  });
+});
 
 describe('Kemampuan Raja roster', () => {
   it('semua Raja roster punya aturan dan teks kartu lengkap', () => {
@@ -66,11 +91,21 @@ describe('Kemampuan Raja roster', () => {
   it('dadu Yumeko: hasil 1–6 dan Pion hidup lagi kalau 4–6', () => {
     for (let ply = 40; ply < 60; ply += 2) {
       const state = setup(['wk e1 yumeko', 'bk h8'], { ply, fallenPawns: { w: 2, b: 0 } });
-      const next = apply(state, skill('e1', 'e1'));
+      const next = apply(state, skill('e1', 'a2'));
       expect(next.roll!.every((r) => r >= 1 && r <= 6)).toBe(true);
       const revived = next.pieces.filter((p) => p.type === 'p').length;
       expect(revived).toBe(next.roll!.filter((r) => r >= 4).length);
       if (next.roll!.includes(1)) expect(next.turn === 'b' || next.skipNext === 'w').toBe(true);
+    }
+  });
+
+  it('dadu Yumeko: Pion dan petaknya sesuai pilihan', () => {
+    for (let ply = 40; ply < 60; ply += 2) {
+      const state = setup(['wk e1 yumeko', 'bk h8'], { ply, fallenPawns: { w: 2, b: 0 } });
+      state.fallen = ['naruto', 'deku'].map((hero, i) => ({ id: 50 + i, color: 'w' as const, type: 'p' as const, hero, square: 'a2', home: 'a2', shielded: false, frozen: false, revived: false }));
+      const next = apply(state, skill('e1', 'dead:50', 'f2'));
+      if (next.roll!.some((r) => r >= 4)) expect(at(next, 'f2')?.hero).toBe('naruto');
+      else expect(at(next, 'f2')).toBeUndefined();
     }
   });
 
@@ -109,10 +144,13 @@ describe('Kemampuan Raja roster', () => {
     let state = setup(['wk e1 dio', 'bk h8', 'wr a1']);
     state = apply(state, skill('e1', 'e1'));
     expect(state.turn).toBe('w');
+    expect(state.timeStop).toBe('b');
     state = apply(state, move('a1', 'a2'));
     expect(state.turn).toBe('w');
+    expect(state.timeStop).toBe('b');
     state = apply(state, move('a2', 'a3'));
     expect(state.turn).toBe('b');
+    expect(state.timeStop).toBeUndefined();
   });
 
   it('Ainz memanggil Death Knight yang hilang setelah 6 giliran; Pion musuh tidak bisa mendekat', () => {
@@ -125,11 +163,15 @@ describe('Kemampuan Raja roster', () => {
     expect(state.pieces.some((p) => p.hero === 'deathknight')).toBe(false);
   });
 
-  it('Predator Rimuru memberi pasif musuh yang gugur ke sekutu', () => {
+  it('Predator Rimuru menyalin serangan dan pasif musuh gugur ke sekutu', () => {
     let state = setup(['wk e1 rimuru', 'bk h8', 'wn b1']);
     state.fallen = [{ id: 50, color: 'b', type: 'p', hero: 'gon', square: 'a7', home: 'a7', shielded: false, frozen: false, revived: false }];
-    state = apply(state, skill('e1', 'b1'));
-    expect(at(state, 'b1')?.gifts?.[0]).toMatchObject({ p: 'pawnProof' });
+    state = apply(state, skill('e1', 'dead:50', 'b1'));
+    const ally = at(state, 'b1')!;
+    expect(ally.copied).toMatchObject({ hero: 'gon' });
+    const gon = formOf({ ...ally, type: 'p', hero: 'gon', copied: undefined })!;
+    expect(formOf(ally)!.attacks).toBe(gon.attacks);
+    expect(formOf(ally)!.passives).toContainEqual(gon.passives[0]);
   });
 
   it('Ayanokōji memindahkan sekutu sampai 3 petak', () => {

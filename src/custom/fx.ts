@@ -1,9 +1,10 @@
 // Animasi aksi di atas papan. Dibaca dari selisih state sebelum dan sesudah aksi, jadi cocok untuk jurus apa pun.
 // Karakter yang punya animasi khas (fx/heroes.ts) memakai miliknya; yang belum memakai animasi umum.
 import type { Action, Piece, State } from './engine';
-import { SLOW, Stage } from './fx/canvas';
+import { beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
 import { HERO_FX } from './fx/heroes';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
+import { playMove } from './move-sound';
 
 export interface FxOptions {
   /** HTML potret bidak (untuk "hantu" bidak yang mati). */
@@ -15,12 +16,15 @@ export interface FxOptions {
 }
 
 const TEAM_COLOR = { w: '#ffd84d', b: '#ff5fa2' } as const;
-const STATUS_ICON = { ice: '❄️', fire: '🔥', shield: '🛡️', revive: '✨' } as const;
+const STATUS_ICON = { shield: '🛡️', revive: '✨' } as const;
 
 export function playFx(board: HTMLElement, before: State, after: State, action: Action, options: FxOptions) {
-  if (motionOff() || action.kind === 'pass') return;
+  if (action.kind === 'pass') return;
   const me = before.pieces.find((p) => p.square === action.from);
   if (!me) return;
+  // Dibunyikan lebih dulu: suara tetap ada walau animasi dimatikan.
+  playMove(after.pieces.length < before.pieces.length, (options.delay ?? 0) * SLOW);
+  if (motionOff()) return;
   const { power, art } = options;
   const start = options.delay ?? 0;
   const color = TEAM_COLOR[me.color];
@@ -31,7 +35,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   layer.setAttribute('aria-hidden', 'true');
   Object.assign(layer.style, { left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`, height: `${box.height}px` });
   document.body.append(layer);
-  setTimeout(() => layer.remove(), (start + 3200) * SLOW);
+  setTimeout(() => layer.remove(), (start + 6500) * SLOW);
   let stage: Stage | undefined;
 
   const cell = (square: string) => board.querySelector<HTMLElement>(`[data-square="${square}"]`);
@@ -46,7 +50,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   };
   const ctx: FxContext = {
     layer, board, before, after, action, me, meAfter: now.get(me.id), power, start,
-    target: action.kind === 'move' ? action.to : action.targets[0],
+    target: action.kind === 'move' ? action.to : action.targets.find((t) => !t.startsWith('dead:')) ?? action.from,
     victims: before.pieces.filter((p) => p.color !== me.color && died(p)),
     shoved: before.pieces
       .filter((p) => p.id !== me.id && !died(p) && now.get(p.id)!.square !== p.square)
@@ -68,10 +72,33 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   let impact = start + 180;
   let custom = false;
   if (hero?.attack && power >= 0) {
-    impact = hero.attack(ctx, power, !!me.evolved);
-    custom = true;
+    const landed = hero.attack(ctx, power, !!me.evolved);
+    if (landed !== null) {
+      impact = landed;
+      custom = true;
+      stage?.linger(impact);
+    }
   } else if (hero?.move && power < 0 && action.kind === 'move') {
     custom = hero.move(ctx);
+  }
+
+  // 0. Yang baru dihasilkan jurus (tembok, panggilan) disembunyikan sampai efeknya selesai.
+  const reveal = start + (custom ? (hero?.reveal ?? impact - start) : 0) * SLOW; // SLOW: ikut ?fxslow
+  for (const piece of after.pieces) {
+    const old = before.pieces.find((p) => p.id === piece.id);
+    if (!old) {
+      cell(piece.square)?.querySelector<HTMLElement>('.wall, .portrait, .piece')?.animate(
+        [{ transform: 'translateY(45%) scale(1, 0)', opacity: 0 }, { transform: 'translateY(-8%) scale(1.06, 1.12)', opacity: 1, offset: 0.65 }, { transform: 'none', opacity: 1 }],
+        { duration: 520, delay: reveal, easing: 'ease-out', fill: 'backwards' },
+      );
+      continue;
+    }
+    // Tampilan beku juga menunggu pukulannya mendarat.
+    const target = cell(piece.square);
+    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', !!piece.burnLeft && !old.burnLeft && 'burning', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
+    if (!target || !fresh.length || impact <= 0) continue;
+    target.classList.remove(...fresh);
+    setTimeout(() => target.classList.add(...fresh), impact * SLOW);
   }
 
   // 1. Bidak yang berpindah (penyerang, terdorong, tertarik, mengelak) meluncur dari petak lamanya.
@@ -81,12 +108,13 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const from = spot(old.square);
     const to = spot(piece.square);
     const target = cell(piece.square);
-    const portrait = target?.querySelector<HTMLElement>('.portrait');
+    const portrait = target?.querySelector<HTMLElement>('.portrait, .piece'); // .piece: bidak uji katalog
     if (!from || !to || !target || !portrait) continue;
     target.style.zIndex = '3';
     const mover = piece.id === me.id;
     // Penyerang tiba saat pukulan mendarat; yang terdorong bergerak sesudahnya.
-    const arrive = mover ? Math.max(start, impact - 240) : impact;
+    const after = custom ? hero?.moveAt : undefined; // menunggu seluruh efek selesai
+    const arrive = after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
     portrait.animate(
       [
         { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${mover && power >= 0 ? 1.15 : 1})` },
@@ -98,28 +126,20 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
 
   // 2. Animasi umum untuk serangan jarak jauh: sinar ke tiap target dan gelombang di pusatnya.
   if (!custom && (action.kind === 'attack' || action.kind === 'skill')) {
+    const a = spot(action.from);
     for (const square of action.targets) {
-      if (square === action.from) continue;
-      const a = spot(action.from);
-      const b = spot(square);
+      const b = square === action.from ? null : spot(square);
       if (!a || !b) continue;
-      const beam = document.createElement('div');
-      beam.className = 'fx-beam';
-      const length = Math.hypot(b.x - a.x, b.y - a.y);
-      const thick = a.size * (power >= 2 ? 0.3 : 0.16);
-      Object.assign(beam.style, {
-        left: `${a.x}px`, top: `${a.y - thick / 2}px`, width: `${length}px`, height: `${thick}px`,
-        transform: `rotate(${Math.atan2(b.y - a.y, b.x - a.x)}rad)`,
+      const st = ctx.stage();
+      const width = a.size * (power >= 2 ? 0.34 : 0.2);
+      st.act(start, 520, (g, p, ms) => {
+        const fade = 1 - ease.in(p);
+        beamLine(g, a.x, a.y, b.x, b.y, ease.out(Math.min(1, p * 3)), ms, { layers: [color, color, '#ffffff'], width: width * fade + 1, fade });
+        glow(g, a.x, a.y, a.size * 0.6 * fade, color, fade);
       });
-      beam.style.setProperty('--fx', color);
-      layer.append(beam);
-      beam.animate(
-        [{ clipPath: 'inset(0 100% 0 0)', opacity: 1 }, { clipPath: 'inset(0 0 0 0)', opacity: 1, offset: 0.35 }, { clipPath: 'inset(0 0 0 0)', opacity: 0 }],
-        { duration: 520, delay: start, easing: 'ease-out', fill: 'both' },
-      );
     }
-    const ring = add('ring', action.targets[0], power >= 2 ? 3 : 1.6);
-    ring?.animate([{ transform: 'scale(.2)', opacity: 0.9 }, { transform: 'scale(1)', opacity: 0 }], { duration: 560, delay: start + 120, easing: 'ease-out', fill: 'both' });
+    const center = spot(action.targets[0]) ?? a;
+    if (center) ctx.stage().act(start + 140, 640, (g, p) => shockRing(g, center.x, center.y, p, center.size * (power >= 2 ? 1.6 : 0.9), color, 5));
   }
 
   // 3. Bidak yang mati: animasi kalah khas karakternya, atau potret membesar dan memudar.
@@ -142,19 +162,31 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
         );
       }
       if (!custom) {
-        const flash = add('burst', old.square, power >= 2 ? 1.8 : 1.3);
-        flash?.animate([{ transform: 'scale(.3)', opacity: 1 }, { transform: 'scale(1)', opacity: 0 }], { duration: 480, delay, easing: 'ease-out', fill: 'both' });
+        if (at) {
+          const st = ctx.stage();
+          const size = at.size * (power >= 2 ? 1.1 : 0.8);
+          st.act(delay, 520, (g, p) => fireball(g, at.x, at.y, p, size * 0.7, color));
+          st.act(delay, 700, (g, ms) => burst(g, at.x, at.y, ms, { colors: [color, '#ffffff'], count: 18, speed: size * 1.3, life: 650 }));
+        }
       }
     }
     if (piece) icon(piece.square, 'revive', delay + 300);
+  }
+
+  // Lawan yang mengelak (mis. Return by Death): jatah mengelaknya terpakai dan ia masih ada.
+  for (const old of before.pieces) {
+    const piece = now.get(old.id);
+    const own = old.hero && old.color !== me.color ? HERO_FX[old.hero]?.survived : undefined;
+    const at = spot(old.square);
+    if (own && piece && at && !died(old) && JSON.stringify(piece.used) !== JSON.stringify(old.used)) own(ctx, piece, at, impact + 100);
   }
 
   // 4. Status baru.
   for (const piece of after.pieces) {
     const old = before.pieces.find((p) => p.id === piece.id);
     if (!old) continue;
-    if (piece.frozen && !old.frozen) icon(piece.square, 'ice', impact + 120);
-    if (piece.burnLeft && !old.burnLeft) icon(piece.square, 'fire', impact + 120);
+    if (piece.frozen && !old.frozen && !piece.chained) freezeOver(piece.square, impact);
+    if (piece.burnLeft && !old.burnLeft) ignite(piece.square, impact, !!piece.blackFire);
     if (piece.shielded && !old.shielded) icon(piece.square, 'shield', impact + 120);
     // Evolusi: animasi khas wujud baru, atau aura emas.
     if (piece.evolved && !old.evolved) {
@@ -163,7 +195,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       if (at && own) own(ctx, piece, at, impact + 350);
       else if (at) {
         aura(ctx, at, { colors: ['#ffe066', '#fff3b0', '#ffb703'], delay: impact + 350 });
-        words(ctx, at, 'EVOLUSI!', { color: '#ffd84d', delay: impact + 450 });
+        words(ctx, at, 'EVOLVE!', { color: '#ffd84d', delay: impact + 450 });
       }
     }
   }
@@ -174,6 +206,39 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       [0, -7, 6, -4, 3, 0].map((x, i) => ({ transform: `translate(${x}px, ${i % 2 ? 3 : -2}px)` })),
       { duration: 380, delay: start + 160, easing: 'linear' },
     );
+  }
+
+  /** Es mengunci petak: serpihan tersedot masuk, lalu pecah jadi kristal. */
+  function freezeOver(square: string, delay: number) {
+    const at = spot(square);
+    if (!at) return;
+    const st = ctx.stage();
+    st.act(delay, 420, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.3, '#bfe9ff', 5));
+    st.act(delay, 500, (g, p) => glow(g, at.x, at.y, at.size * 0.9, '#d6f4ff', ease.out(1 - p)));
+    st.act(delay + 80, 750, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', '#8fd4ff'], count: 22, speed: at.size * 1.1, life: 650, seed: 71 }));
+  }
+
+  /** Api menyambar petak; hitam untuk Amaterasu. */
+  function ignite(square: string, delay: number, black: boolean) {
+    const at = spot(square);
+    if (!at) return;
+    const st = ctx.stage();
+    const colors = black ? ['#05010a', '#3a0a2e'] : ['#ff5a1a', '#ffc13a'];
+    st.act(delay, 800, (g, p, ms) => {
+      if (black) {
+        g.globalCompositeOperation = 'source-over';
+        g.fillStyle = '#05010a';
+        for (let i = 0; i < 16; i++) {
+          const q = (ms / 500 + i / 16) % 1;
+          g.globalAlpha = (1 - q) * (1 - p);
+          g.beginPath();
+          g.arc(at.x + Math.sin(i * 7.3) * at.size * 0.4, at.y + at.size * (0.35 - q * 1.1), at.size * 0.16 * (1 - q), 0, Math.PI * 2);
+          g.fill();
+        }
+        glow(g, at.x, at.y, at.size, '#b0145a', 0.5 * (1 - p));
+      } else flames(g, at.x, at.y + at.size * 0.3, ms, { colors, width: at.size * 0.8, rise: at.size * 1.3, size: at.size * 0.16, count: 30, alpha: 1 - p });
+    });
+    st.act(delay, 700, (g, ms) => burst(g, at.x, at.y, ms, { colors: black ? ['#d0246e', '#7b2cff'] : colors, count: 18, speed: at.size, life: 600, seed: 73 }));
   }
 
   function icon(square: string, kind: keyof typeof STATUS_ICON, delay: number) {

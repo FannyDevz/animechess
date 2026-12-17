@@ -1,6 +1,8 @@
 import { tr } from './i18n';
 import { localizePage } from './i18n-dom';
 import { mountTopbar } from './topbar';
+import { mountMusic } from './custom/music';
+import { playMove } from './custom/move-sound';
 import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
 import { chooseMove } from './bot';
 import { confirmNewGame, confirmResign } from './confirm';
@@ -57,26 +59,35 @@ function coord(kind: 'rank' | 'file', text: string) {
 let announced = ''; // kejadian terakhir yang sudah diumumkan, supaya gambar ulang tidak mengulang pita
 
 /** Pita besar untuk skak, skakmat, dan seri. */
+/** Bunyi langkah, hanya saat riwayat bertambah satu (bukan ketika memuat permainan yang sudah jalan). */
+let heard = 0;
+function soundMove() {
+  const moves = game.history({ verbose: true });
+  if (moves.length === heard + 1) playMove(!!moves[moves.length - 1].captured);
+  heard = moves.length;
+}
+
 function announceEvent() {
   if (resignedBy) {
     const key = `resign:${resignedBy}`;
     if (key === announced) return;
     announced = key;
-    const rival = isOnline ? tr('Your friend', 'Teman') : 'Bot';
-    return banner('resign', tr('RESIGNED', 'MENYERAH'), resignedBy === player ? tr(`${rival} wins`, `${rival} menang`) : tr('You win!', 'Anda menang!'), resignedBy === 'w' ? 'b' : 'w');
+    const rival = isOnline ? 'Your friend' : 'Bot';
+    return banner('resign', 'RESIGNED', resignedBy === player ? `${rival} wins` : 'You win!', resignedBy === 'w' ? 'b' : 'w');
   }
   const kind = game.isCheckmate() ? 'mate' : game.isGameOver() ? 'draw' : game.isCheck() ? 'check' : '';
   const key = kind && `${game.history().length}:${kind}`;
   if (!kind || key === announced) return void (announced = key || announced);
   announced = key;
   const loser = game.turn();
-  const winnerName = loser === player ? (isOnline ? tr('Your friend wins', 'Teman menang') : tr('Bot wins', 'Bot menang')) : tr('You win!', 'Anda menang!');
-  if (kind === 'check') banner('check', tr('CHECK!', 'SKAK!'), game.turn() === player ? tr('Your King is in danger', 'Raja Anda terancam') : tr('Enemy King is in danger', 'Raja lawan terancam'), loser === 'w' ? 'b' : 'w');
-  else if (kind === 'mate') banner('mate', tr('CHECKMATE!', 'SKAKMAT!'), winnerName, loser === 'w' ? 'b' : 'w');
-  else banner('draw', tr('DRAW', 'SERI'), game.isStalemate() ? tr('Stalemate: no legal moves', 'Pat: tidak ada langkah sah') : tr('Nobody wins', 'Tidak ada pemenang'));
+  const winnerName = loser === player ? (isOnline ? 'Your friend wins' : 'Bot wins') : 'You win!';
+  if (kind === 'check') banner('check', 'CHECK!', game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger', loser === 'w' ? 'b' : 'w');
+  else if (kind === 'mate') banner('mate', 'CHECKMATE!', winnerName, loser === 'w' ? 'b' : 'w');
+  else banner('draw', 'DRAW', game.isStalemate() ? 'Stalemate: no legal moves' : 'Nobody wins');
 }
 
 function render() {
+  soundMove();
   announceEvent();
   const files = player === 'w' ? 'abcdefgh' : 'hgfedcba';
   const ranks = player === 'w' ? '87654321' : '12345678';
@@ -111,7 +122,7 @@ function render() {
     }
   }
 
-  const rival = isOnline ? tr('Your friend', 'Teman') : 'Bot';
+  const rival = isOnline ? 'Your friend' : 'Bot';
   let status = resignedBy
     ? resignedBy === player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
     : statusText(game, player, isOnline ? 'friend' : 'bot');
@@ -138,11 +149,18 @@ function render() {
   historyEl.scrollTop = historyEl.scrollHeight;
 }
 
+/** Petak Benteng yang ikut pada langkah rokade; undefined untuk langkah lain. */
+function castlingRook(move: { flags: string; to: string }): string | undefined {
+  if (move.flags.includes('k')) return `h${move.to[1]}`;
+  if (move.flags.includes('q')) return `a${move.to[1]}`;
+}
+
 async function onSquare(square: Square) {
   if (resignedBy || game.turn() !== player || game.isGameOver() || promotionEl.open) return;
   if (isOnline && (!room?.opponentJoined || sending)) return;
 
-  const move = selected && game.moves({ square: selected, verbose: true }).find((m) => m.to === square);
+  // Rokade bisa juga dengan klik Raja lalu Bentengnya sendiri.
+  const move = selected && game.moves({ square: selected, verbose: true }).find((m) => m.to === square || castlingRook(m) === square);
   if (!move) {
     selected = game.get(square)?.color === player && square !== selected ? square : null;
     return render();
@@ -340,6 +358,7 @@ byId('copy').addEventListener('click', async () => {
 applyTheme();
 localizePage();
 mountTopbar();
+mountMusic('normal');
 
 player = prefs.color;
 if (invited && online) void openRoom(() => online!.join(invited));

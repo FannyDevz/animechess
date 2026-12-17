@@ -102,16 +102,48 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(actionsFor(state, 'd4').some((a) => a.kind === 'skill')).toBe(false);
   });
 
-  it('Return by Death Subaru membatalkan langkah pembunuhnya 2×', () => {
+  it('Return by Death Subaru selalu membatalkan langkah pembunuhnya', () => {
     let state = setup([...KINGS, 'wq d4 subaru', 'br d8'], { turn: 'b' });
-    for (let i = 0; i < 2; i++) {
+    for (let i = 0; i < 6; i++) {
       state = apply(state, move('d8', 'd4'));
       expect(at(state, 'd4')?.hero).toBe('subaru');
       expect(at(state, 'd8')?.type).toBe('r');
-      state = apply(state, move(i ? 'a2' : 'a1', i ? 'a1' : 'a2'));
+      state = apply(state, move(i % 2 ? 'a2' : 'a1', i % 2 ? 'a1' : 'a2'));
     }
-    state = apply(state, move('d8', 'd4'));
-    expect(at(state, 'd4')?.type).toBe('r');
+  });
+
+  it('Iris Kebangkitan Anos menghidupkan sekutu gugur yang dipilih', () => {
+    let state = setup([...KINGS, 'wq d4 anos']);
+    state.pieces[2].tier = 1;
+    state.fallen = [
+      { id: 90, color: 'w', type: 'r', square: 'a3', home: 'a1', hero: 'saitama', shielded: false, frozen: false, revived: false },
+      { id: 91, color: 'w', type: 'n', square: 'b3', home: 'b1', hero: 'kakashi', shielded: false, frozen: false, revived: false },
+    ];
+    expect(actionsFor(state, 'd4').filter((a) => a.kind === 'attack').length).toBe(2);
+    state = apply(state, attack('d4', 'dead:90'));
+    expect(state.pieces.some((p) => p.id === 90)).toBe(true);
+    expect(state.fallen.map((p) => p.id)).toEqual([91]);
+  });
+
+  it('rantai Enkidu bertahan 3 giliran musuh lalu lepas', () => {
+    let state = setup([...KINGS, 'wq d4 gilgamesh', 'br d6']);
+    state.pieces[2].tier = 1;
+    state = apply(state, attack('d4', 'd6'));
+    for (let i = 0; i < 3; i++) {
+      expect(at(state, 'd6')?.chained && at(state, 'd6')?.frozen).toBe(true);
+      state = wait(state);
+      state = apply(state, move(i % 2 ? 'a2' : 'a1', i % 2 ? 'a1' : 'a2'));
+    }
+    expect(at(state, 'd6')?.frozen).toBe(false);
+    expect(at(state, 'd6')?.chained).toBeUndefined();
+  });
+
+  it('Amaterasu Sasuke meninggalkan api hitam pada target sebelahnya', () => {
+    let state = setup([...KINGS, 'wq d4 sasuke', 'br d6', 'bn e6']);
+    state.pieces[2].tier = 1;
+    state = apply(state, attack('d4', 'd6'));
+    expect(at(state, 'e6')?.burnLeft).toBeTruthy();
+    expect(at(state, 'e6')?.blackFire).toBe(true);
   });
 
   it('Kontrak Makima membuat musuh di sebelahnya pindah pihak', () => {

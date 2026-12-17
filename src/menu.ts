@@ -1,15 +1,15 @@
-import { lang, tr, type Lang } from './i18n';
-import { saveLang } from './i18n-dom';
+import { lang, tr } from './i18n';
 // Menu: halaman utama → mode → (karakter) → level → permainan. Navigasi memakai #hash.
 import { bust, portrait } from './custom/art';
 import { home, stage } from './home';
+import { rarityTag } from './custom/rarity';
 import { mountTopbar } from './topbar';
 import { characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType } from './custom/characters';
 import { kingSheetOf, passiveName, sheetOf, type Sheet } from './custom/rules/describe';
 import { LEVELS } from './levels';
 import { online, type LobbyHandle } from './online';
 import { loadPrefs, savePick, savePrefs, type Opponent } from './prefs';
-import { applyTheme, currentTheme, saveTheme, THEMES } from './theme';
+import { applyTheme } from './theme';
 import './style.css';
 
 type Mode = 'normal' | 'custom';
@@ -91,7 +91,7 @@ function choices(type: PieceType, lineup: Lineup) {
       const hero = heroOf(type === 'q' ? id : lineup.q);
       const shown = shownAs(type, hero, id);
       return `<button type="button" data-choose="${type}:${id}" aria-pressed="${pressed(id)}" title="${shown.anime}">
-        ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span></button>`;
+        ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span>${rarityTag(id)}</button>`;
     })
     .join('')}</div>`;
 }
@@ -214,7 +214,7 @@ function levels(current: Mode) {
     .join('');
   const list = LEVELS.map(
     (level) => `
-      <button type="button" class="level${level.id === prefs.level ? ' chosen' : ''}" data-level="${level.id}" data-mode="${current}">
+      <button type="button" class="level${level.id === prefs.level ? ' chosen' : ''}" data-level="${level.id}" aria-pressed="${level.id === prefs.level}">
         <strong>${level.id}. ${level.name}</strong>
         <span class="stars" aria-hidden="true">${'★'.repeat(level.id)}${'☆'.repeat(5 - level.id)}</span>
         <span>${LEVEL_NOTES[level.id - 1]}</span>
@@ -225,7 +225,8 @@ function levels(current: Mode) {
     <h2>${tr('Choose a level', 'Pilih level')}</h2>
     <p class="subtitle">${tr('Your color', 'Warna Anda')}</p>
     <div class="segmented">${colors}</div>
-    <div class="stack">${list}</div>`;
+    <div class="stack">${list}</div>
+    <button type="button" class="button primary play-level" data-play="${current}">${tr('Play', 'Main')}</button>`;
 }
 
 // ----- Lobi online: tunggu teman bergabung, baru pilih sisi -----
@@ -339,24 +340,6 @@ async function startLobbyGame() {
   }
 }
 
-function settings() {
-  const themes = THEMES.map(
-    (t) => `<button type="button" data-set-theme="${t.id}" aria-pressed="${t.id === currentTheme()}">
-      <span class="swatch" data-theme="${t.id}"><i></i><i></i></span>${t.name}</button>`,
-  ).join('');
-  return `
-    ${back('')}
-    <h2>${tr('Settings', 'Pengaturan')}</h2>
-    <p class="subtitle">${tr('Language', 'Bahasa')}</p>
-    <div class="segmented">
-      <button type="button" data-lang="en" aria-pressed="${lang === 'en'}">English</button>
-      <button type="button" data-lang="id" aria-pressed="${lang === 'id'}">Bahasa Indonesia</button>
-    </div>
-    <p class="subtitle">${tr('Color theme', 'Tema warna')}</p>
-    <div class="themes">${themes}</div>
-    <p class="credit">${tr('Normal mode bot', 'Bot mode Normal')}: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a> (<a href="/engine/Copying.txt">GPLv3</a>)</p>`;
-}
-
 function render() {
   const route = location.hash.slice(1);
   const views: Record<string, () => string> = {
@@ -365,7 +348,6 @@ function render() {
     'karakter/lokal': () => characters(true),
     'level/normal': () => levels('normal'),
     'level/custom': () => levels('custom'),
-    pengaturan: settings,
     'vs/normal': () => versus('normal'),
     'vs/custom': () => versus('custom'),
   };
@@ -375,7 +357,8 @@ function render() {
   app.dataset.view = route && (views[route] || /^(host|join)\//.test(route)) ? route : 'utama';
 }
 
-const play = (mode: string) => location.assign(mode === 'custom' ? '/custom.html' : '/normal.html');
+// Jeda sebentar supaya bunyi tombol mulai sempat terdengar sebelum halaman berganti.
+const play = (mode: string) => void setTimeout(() => location.assign(mode === 'custom' ? '/custom.html' : '/normal.html'), 450);
 
 app.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
@@ -387,9 +370,11 @@ app.addEventListener('click', (event) => {
     for (const other of app.querySelectorAll<HTMLElement>('[data-pick]')) other.ariaPressed = String(other === button);
     return;
   }
-  if (data.level) {
-    savePrefs({ level: Number(data.level), opponent: 'bot' });
-    return play(data.mode!);
+  // Level hanya dipilih; permainan baru mulai lewat tombol Play.
+  if (data.level) savePrefs({ level: Number(data.level) });
+  if (data.play) {
+    savePrefs({ opponent: 'bot' });
+    return play(data.play);
   }
   if (data.start) return void startLobbyGame();
   if (data.copy) {
@@ -402,7 +387,6 @@ app.addEventListener('click', (event) => {
     savePrefs({ opponent: data.opponent as Opponent });
     return play(data.mode!);
   }
-  if (data.lang) return saveLang(data.lang as Lang);
   if (data.team) {
     team = data.team as Color;
     slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
@@ -416,7 +400,6 @@ app.addEventListener('click', (event) => {
     const [type, id] = data.choose.split(':');
     savePick(team, type as PieceType, id, isSlotType(type as PieceType) ? slots[type as SlotType] : 'all');
   }
-  if (data.setTheme) saveTheme(data.setTheme);
   render();
   // Gambar ulang menghapus fokus; kembalikan ke tombol yang sama untuk pengguna keyboard.
   const [key] = Object.keys(data);

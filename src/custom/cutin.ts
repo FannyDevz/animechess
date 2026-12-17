@@ -1,8 +1,12 @@
 // "Cut-in" ala anime: pita miring berisi karakter dan nama jurus saat jurus dipakai.
+import { toEnglish } from '../i18n';
 import { bust, HERO_COLOR, lookKey } from './art';
 import { characterOf, type Hero, type PieceType } from './characters';
 
 /** `tag`: label kecil di pita (mis. "♚ Skill Raja"); pita dengan label ditahan lebih lama dan berbingkai emas. */
+/** Lama pita tampil (sama dengan durasi CSS .cutin dan .cutin-king); efek jurus menunggu selama ini. */
+export const cutInMs = (tag?: string) => (tag ? 1900 : 1300);
+
 export function cutIn(type: PieceType, hero: Hero, color: 'w' | 'b', shown = '', title?: string, tag?: string) {
   document.querySelector('.cutin')?.remove();
   const el = document.createElement('div');
@@ -10,7 +14,7 @@ export function cutIn(type: PieceType, hero: Hero, color: 'w' | 'b', shown = '',
   el.style.setProperty('--hero', HERO_COLOR[lookKey(type, hero)]);
   el.setAttribute('aria-hidden', 'true'); // riwayat sudah mencatat jurusnya
   const name = document.createElement('strong');
-  name.textContent = title ?? characterOf(type, hero).skillName;
+  name.textContent = toEnglish(title ?? characterOf(type, hero).skillName);
   if (name.textContent.length > 14) name.classList.add('long'); // judul panjang mengecil supaya muat di pita
   el.innerHTML = `<div class="band">${bust(shown)}</div>`; // SVG buatan sendiri
   el.firstElementChild!.append(name);

@@ -980,7 +980,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Symbol of Peace: allies next to All Might are immune to Freeze.', 'Simbol Perdamaian: sekutu di sebelah All Might kebal Beku.'),
   },
   {
-    id: 'whitebeard', piece: 'r', name: 'Edward Newgate (Whitebeard)', anime: 'One Piece', role: 'attacker',
+    id: 'whitebeard', piece: 'r', name: 'Whitebeard', anime: 'One Piece', role: 'attacker',
     movement: tr('Straight up to 3 squares (slow but strong).', 'Lurus maks 3 petak (lambat tapi kuat).'),
     attacks: [
       tr('Quake — capture the target + every adjacent enemy is Pushed 1 square.', 'Gempa — tangkap target + semua musuh di sebelahnya terDorong 1 petak.'),
@@ -1050,7 +1050,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
       tr('Normal Attack — capture the target (no effect).', 'Serangan Normal — tangkap target (tanpa efek).'),
       tr('Normal Attack — capture the target (no effect).', 'Serangan Normal — tangkap target (tanpa efek).'),
     ],
-    passive: tr('Return by Death: when Subaru is killed, the board goes back to just before the move that killed him. The opponent must choose a different move (the killing move is banned that turn). At most twice per match; energy already spent does not come back.', 'Return by Death: saat Subaru dibunuh, papan kembali ke kondisi tepat sebelum langkah yang membunuhnya. Lawan wajib memilih langkah lain (langkah pembunuh dilarang di giliran itu). Aktif maks 2× per pertandingan; energi yang sudah dipakai tidak kembali.'),
+    passive: tr('Return by Death: when Subaru is killed, the board goes back to just before the move that killed him. The opponent must choose a different move (the killing move is banned that turn). No limit on how often; energy already spent does not come back.', 'Return by Death: saat Subaru dibunuh, papan kembali ke kondisi tepat sebelum langkah yang membunuhnya. Lawan wajib memilih langkah lain (langkah pembunuh dilarang di giliran itu). Berlaku selamanya, tanpa batas; energi yang sudah dipakai tidak kembali.'),
   },
   {
     id: 'luffy', piece: 'q', name: 'Monkey D. Luffy', anime: 'One Piece', role: 'attacker',
@@ -1097,7 +1097,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Jio Graze — Shoot straight 4 squares.', 'Jio Graze — Tembak lurus 4 petak.'),
-      tr('Resurrection — revive 1 ally that died last turn on the square where it died.', 'Iris Kebangkitan — hidupkan 1 sekutu yang mati 1 giliran lalu di petak kematiannya.'),
+      tr('Resurrection — choose 1 fallen ally (not Queen/King) and revive it near its home square.', 'Iris Kebangkitan — pilih 1 sekutu gugur (bukan Ratu/Raja) untuk dihidupkan di dekat petak awalnya.'),
       tr('Venuzdonoa — remove 1 enemy Passive or 1 enemy (not the King) from the board; 10-turn cooldown.', 'Venuzdonoa — hapus 1 Pasif musuh atau 1 musuh (bukan Raja) dari papan; cooldown 10 giliran.'),
     ],
     passive: tr('Death Destruction: if Anos dies, he returns on his home square after 4 turns (once).', 'Penghancuran Kematian: jika Anos mati, ia bangkit di petak awal setelah 4 giliran (1×).'),
@@ -1162,7 +1162,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: tr('Reckless Gamble', 'Gacha Taruhan Gila'),
-      effect: tr('Roll a die (1–6). 4–6: revive 1 fallen allied Pawn on an empty Pawn starting square. 2–3: nothing happens. 1: you lose the bet and skip your next turn.', 'Lempar dadu (1–6). 4–6: hidupkan 1 Pion sekutu yang mati di petak awal Pion yang kosong. 2–3: tidak terjadi apa-apa. 1: kalah taruhan, kehilangan giliran berikutnya.'),
+      effect: tr('Pick a fallen allied Pawn and an empty Pawn starting square, then roll a die (1–6). 4–6: it revives there. 2–3: nothing happens. 1: you lose the bet and skip your next turn.', 'Pilih Pion sekutu yang gugur dan petak awal Pion yang kosong, lalu lempar dadu (1–6). 4–6: Pion itu hidup di sana. 2–3: tidak terjadi apa-apa. 1: kalah taruhan, kehilangan giliran berikutnya.'),
       trigger: tr('After your first 5 turns, then every 5 turns.', 'Setelah 5 giliran pertama, lalu tiap 5 giliran.'),
       limit: tr('A revived Pawn comes back in its base form (no evolution) and starts again at Attack 1.', 'Pion yang dihidupkan kembali dalam wujud dasar (tanpa evolusi), Serangan mulai dari 1.'),
     },
@@ -1228,9 +1228,9 @@ export const ROSTER_KINGS: RosterKing[] = [
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Predator',
-      effect: tr('Take 1 Passive from a fallen enemy piece and give it permanently to 1 ally.', 'Predator: ambil 1 Pasif dari bidak musuh yang sudah mati, berikan permanen ke 1 sekutu.'),
+      effect: tr('Pick a fallen enemy piece; 1 ally copies its Attacks and Passive permanently.', 'Pilih bidak musuh yang sudah mati; 1 sekutu menyalin Serangan dan Pasifnya secara permanen.'),
       trigger: tr('Every 6 turns (from turn 6).', 'Tiap 6 giliran (mulai giliran ke-6).'),
-      limit: tr('King Passives cannot be taken. A piece may hold at most 2 Passives.', 'Pasif Raja tidak bisa diambil. Satu bidak maks memegang 2 Pasif.'),
+      limit: tr('Kings cannot be copied or receive a copy. A piece may hold 1 copy.', 'Raja tidak bisa disalin atau menerima salinan. Satu bidak maks 1 salinan.'),
     },
     passive: tr('Great Sage: once per match, undo the move you just made and choose another.', 'Great Sage: 1× per pertandingan, batalkan langkahmu sendiri yang baru dilakukan lalu pilih langkah lain.'),
   },
@@ -1294,7 +1294,7 @@ export interface Shown {
  * Bidak tanpa karakter roster (lawan online, Ratu dengan id jurus) tampil sebagai karakter pengganti.
  */
 export function shownAs(type: PieceType, hero: Hero, id: string, evolved = false): Shown {
-  if (id === 'deathknight') return { image: 'ainz', name: 'Death Knight', anime: 'Overlord' };
+  if (id === 'deathknight') return { image: 'deathknight', name: 'Death Knight', anime: 'Overlord' };
   if (id === 'wall') return { image: '', name: tr('Wall', 'Tembok'), anime: 'Fullmetal Alchemist' };
   const pawn = evolved ? ROSTER_PAWNS.find((c) => c.id === id) : undefined;
   if (pawn) return { image: pawn.evolution.id, name: pawn.evolution.name, anime: pawn.anime };

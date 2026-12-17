@@ -1,14 +1,18 @@
 // Katalog efek: papan uji untuk melihat dan mencoba serangan serta pasif setiap karakter roster.
+import { addStatus } from './custom/status';
 import { tr } from './i18n';
 import { localizePage } from './i18n-dom';
 import { mountTopbar } from './topbar';
 import { applyTheme } from './theme';
 import './style.css';
-import { portrait, WALL_SVG } from './custom/art';
-import { cutIn } from './custom/cutin';
+import { imageOf, portrait, WALL_SVG } from './custom/art';
+import { cutIn, cutInMs } from './custom/cutin';
 import { playFx } from './custom/fx';
+import { RARITY_NAME, rarityOf, rarityTag, type Rarity } from './custom/rarity';
+import { chooseDead, deadChoices } from './custom/donors';
+import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
-import { actionsFor, apply, formOf, kingRuleOf, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
+import { actionsFor, apply, attackerOf, formOf, kingRuleOf, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
 type Kind = PieceType;
@@ -25,6 +29,7 @@ let evolved = false;
 let state: State;
 let selected: string | null = null;
 let aiming = false;
+let rarity: Rarity | 'all' = 'all';
 let picked: string[] = [];
 let log: string[] = [];
 
@@ -54,14 +59,16 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
     return piece;
   });
   next.energy = { w: 10, b: 10 };
-  if (kind === 'k') {
+  if (kind === 'k' || hero === 'anos') {
     // Kemampuan Raja langsung siap: anggap sudah giliran ke-21. Ada Pion gugur (dadu) dan musuh gugur berpasif (Predator).
     // Ply berbeda tiap demo supaya dadu Yumeko tidak selalu sama.
     next.ply = 40 + 2 * (demoCount++ % 12);
     next.fallenPawns.w = 2;
     next.fallen = [
-      { id: 90, color: 'w', type: 'p', square: 'a2', home: 'a2', shielded: false, frozen: false, revived: false },
+      { id: 90, color: 'w', type: 'p', square: 'a2', home: 'a2', hero: 'naruto', shielded: false, frozen: false, revived: false },
+      { id: 93, color: 'w', type: 'p', square: 'b2', home: 'b2', hero: 'deku', shielded: false, frozen: false, revived: false },
       { id: 91, color: 'b', type: 'p', square: 'g7', home: 'g7', hero: 'gon', shielded: false, frozen: false, revived: false },
+      { id: 92, color: 'b', type: 'r', square: 'h8', home: 'h8', hero: 'vegeta', shielded: false, frozen: false, revived: false },
     ];
   }
   return next;
@@ -97,7 +104,7 @@ function describe(before: State, after: State): string {
     [tr('Evolved', 'Berevolusi'), after.pieces.filter((p) => p.evolved && !before.pieces.find((b) => b.id === p.id)?.evolved).map(name)],
     [tr('Appeared', 'Muncul'), after.pieces.filter((p) => !before.pieces.some((b) => b.id === p.id)).map((p) => (p.wall ? `${tr('Wall', 'Tembok')} ${p.square}` : name(p)))],
     [tr('Name written (Death Note)', 'Nama tertulis (Death Note)'), after.pieces.filter((p) => p.doomLeft && !before.pieces.find((b) => b.id === p.id)?.doomLeft).map(name)],
-    [tr('Got a passive', 'Dapat pasif'), after.pieces.filter((p) => (p.gifts?.length ?? 0) > (before.pieces.find((b) => b.id === p.id)?.gifts?.length ?? 0)).map(name)],
+    [tr('Copied an enemy', 'Menyalin musuh'), after.pieces.filter((p) => p.copied && !before.pieces.find((b) => b.id === p.id)?.copied).map(name)],
   ];
   const text = parts.filter(([, list]) => list.length).map(([label, list]) => `${label}: ${list.join(', ')}`);
   if (after.bonus) text.push(tr('Extra move!', 'Gerak tambahan!'));
@@ -111,7 +118,8 @@ function describe(before: State, after: State): string {
 
 function attackLabel(piece: Piece): string {
   const next = nextAttack(state, piece);
-  const sheet = sheetOf(piece.hero!, !!piece.evolved);
+  const source = attackerOf(piece);
+  const sheet = sheetOf(source.hero, source.evolved);
   return next && sheet ? sheet.attacks[next.tier].name : '';
 }
 
@@ -123,7 +131,7 @@ function perform(action: Action, label: string) {
   const powered = !!next?.ready && (action.kind === 'attack' || (action.kind === 'move' && !!target && target.color !== piece.color && next.attack.hit.kind === 'capture' && !state.bonus));
   const kingSkill = action.kind === 'skill' && kingRuleOf(piece) ? kingSheetOf(piece.hero!)!.ability.name : '';
   const power = kingSkill ? 2 : powered ? next!.tier : -1;
-  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece), kingSkill ? tr('♚ King skill', '♚ Skill Raja') : undefined);
+  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece), kingSkill ? '♚ King skill' : undefined);
   const name = piece.hero ? shownOf(piece).name.split(' ')[0] : `${GLYPHS[piece.type]}︎`;
   const what = kingSkill || (powered ? attackLabel(piece) : tr('move', 'gerak'));
   state = apply(state, action);
@@ -136,7 +144,8 @@ function perform(action: Action, label: string) {
   aiming = false;
   picked = [];
   render();
-  playFx(boardEl, before, state, action, { power, delay: power === 2 ? 900 : 0, art: ghostArt(before) });
+  playSkillSfx(piece.hero ?? '', action.kind, power);
+  playFx(boardEl, before, state, action, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
 }
 
 /** Gambar "hantu" bidak yang mati: potret roster, atau simbol catur untuk bidak uji. */
@@ -175,7 +184,7 @@ function demo(tier: number) {
       const n = now.get(p.id);
       if (!n) return sum + (p.color === 'b' ? 3 : 1);
       return sum + (n.color !== p.color ? 3 : 0) + (n.square !== p.square ? 1 : 0) + (n.frozen !== p.frozen ? 1 : 0) + (!!n.burnLeft !== !!p.burnLeft ? 1 : 0) + (n.shielded !== p.shielded ? 1 : 0) + (n.disarmed !== p.disarmed ? 1 : 0);
-    }, (after.bonus ? 1 : 0) + (after.pieces.length > state.pieces.length ? 2 : 0) + after.pieces.filter((p) => p.doomLeft || p.gifts).length * 2 + (after.skipNext === 'b' ? 3 : 0));
+    }, (after.bonus ? 1 : 0) + (after.pieces.length > state.pieces.length ? 2 : 0) + after.pieces.filter((p) => p.doomLeft || p.copied).length * 2 + (after.skipNext === 'b' ? 3 : 0));
   };
   const best = pool.map((a) => [a, score(a)] as const).sort((a, b) => b[1] - a[1])[0][0];
   render();
@@ -279,9 +288,9 @@ function render() {
           label += `, ${piece.color === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam')} ${GLYPHS[piece.type]}`;
         }
         cell.append(span);
-        if (piece.frozen) cell.classList.add('frozen');
+        addStatus(cell, piece);
+        if (piece.color === state.timeStop) cell.classList.add('timestop');
         if (piece.shielded) cell.classList.add('shielded');
-        if (piece.burnLeft) cell.classList.add('burning');
       }
       cell.ariaLabel = label;
       cell.addEventListener('click', () => onSquare(square));
@@ -295,6 +304,7 @@ function render() {
   const shown = shownAs(kind, 'penyihir', hero, evolved);
   byId('card-art').innerHTML = portrait(shown.image, 'w');
   byId('card-name').textContent = `${shown.name} (${shown.anime})`;
+  byId('card-name').insertAdjacentHTML('beforeend', ` ${rarityTag(hero)}`);
   byId('evolve-row').hidden = kind !== 'p';
   byId<HTMLInputElement>('evolve').checked = evolved;
   byId('card-move').textContent = sheet ? `${tr('Moves', 'Gerak')}: ${sheet.move}.` : kingSheet ? `${tr('Moves', 'Gerak')}: ${kingSheet.move}.` : '';
@@ -335,13 +345,23 @@ function render() {
 function heroList() {
   const query = byId<HTMLInputElement>('search').value.trim().toLowerCase();
   byId('tabs').innerHTML = KINDS.map(([k, label]) => `<button type="button" role="tab" data-kind="${k}" aria-selected="${k === kind}">${label}</button>`).join('');
-  const list = (ROSTER[kind] as readonly { id: string; name: string; anime: string }[])
+  const found = (ROSTER[kind] as readonly { id: string; name: string; anime: string }[])
     .filter((c) => !query || `${c.name} ${c.anime}`.toLowerCase().includes(query));
-  // Nama dari data roster sendiri.
-  byId('heroes').innerHTML = list.map((c) => `
-    <button type="button" class="choice" data-hero="${c.id}" aria-pressed="${c.id === hero}">
-      ${portrait(c.id, 'w')}<span>${c.name}</span>
+  // Saringan rarity, lengkap dengan jumlahnya.
+  byId('rarity').innerHTML = (['all', 'legendary', 'unique', 'rare'] as const).map((r) => `
+    <button type="button" data-filter="${r}" aria-pressed="${r === rarity}">
+      ${r === 'all' ? tr('All', 'Semua') : RARITY_NAME[r]} <b>${found.filter((c) => r === 'all' || rarityOf(c.id) === r).length}</b>
     </button>`).join('');
+  const order = { legendary: 0, unique: 1, rare: 2 };
+  const list = found.filter((c) => rarity === 'all' || rarityOf(c.id) === rarity)
+    .sort((a, b) => order[rarityOf(a.id)!] - order[rarityOf(b.id)!]);
+  // Nama dan gambar dari data roster sendiri.
+  byId('heroes').innerHTML = list.map((c) => `
+    <button type="button" class="choice" data-hero="${c.id}" data-rarity="${rarityOf(c.id)}" aria-pressed="${c.id === hero}">
+      <img src="${imageOf(c.id)}" alt="" loading="lazy" decoding="async" />
+      <span class="hero-info"><strong>${c.name}</strong><span>${c.anime}</span></span>
+      ${rarityTag(c.id)}
+    </button>`).join('') || `<p class="hero-empty">${tr('No hero matches.', 'Tidak ada karakter yang cocok.')}</p>`;
 }
 
 function pick(id: string) {
@@ -349,7 +369,7 @@ function pick(id: string) {
   evolved = false;
   reset();
   // Tes cepat: karakter ini benar punya aturan roster.
-  if (!formOf(heroPiece()!)) log.push(tr('This hero has no rules yet.', 'Karakter ini belum punya aturan.'));
+  if (!formOf(heroPiece()!) && !kingRuleOf(heroPiece()!)) log.push(tr('This hero has no rules yet.', 'Karakter ini belum punya aturan.'));
 }
 
 byId('tabs').addEventListener('click', (event) => {
@@ -364,6 +384,12 @@ byId('heroes').addEventListener('click', (event) => {
   if (id) pick(id);
 });
 byId('search').addEventListener('input', heroList);
+byId('rarity').addEventListener('click', (event) => {
+  const r = (event.target as HTMLElement).closest<HTMLElement>('[data-filter]')?.dataset.filter as Rarity | 'all' | undefined;
+  if (!r) return;
+  rarity = r;
+  heroList();
+});
 byId('evolve').addEventListener('change', () => {
   evolved = byId<HTMLInputElement>('evolve').checked;
   reset();
@@ -373,7 +399,27 @@ byId('aim').addEventListener('click', () => {
   selected = aiming ? (heroPiece()?.square ?? null) : null;
   picked = [];
   render();
+  void pickFallen();
 });
+
+/** Predator dan dadu Yumeko: pilih dulu yang gugur lewat modal, baru petaknya di papan. */
+async function pickFallen() {
+  const piece = aiming && selected ? pieceAt(state, selected) : undefined;
+  const dead = piece ? deadChoices(state, piece.square) : [];
+  if (!piece || !dead.length) return;
+  const at = state;
+  const dice = kingRuleOf(piece)?.ability === 'dice';
+  const revive = !kingRuleOf(piece);
+  const id = await chooseDead(dead, state.heroes,
+    revive ? tr('Revive which ally?', 'Bangkitkan siapa?') : dice ? tr('Revive which Pawn?', 'Hidupkan Pion yang mana?') : tr('Copy which fallen enemy?', 'Salin dari musuh gugur yang mana?'),
+    revive ? tr('It returns near its home square.', 'Ia kembali di dekat petak awalnya.') : dice ? tr('Then pick an empty Pawn home square on the board.', 'Lalu pilih petak asal Pion yang kosong di papan.') : tr('Then pick the ally that receives it.', 'Lalu pilih sekutu penerimanya.'));
+  if (at !== state) return;
+  if (id) picked = [id];
+  else aiming = false;
+  const ready = id && revive ? options().find((a) => a.kind === 'attack') : undefined;
+  if (ready) return perform(ready, '');
+  render();
+}
 byId('hit-rook').addEventListener('click', () => attacked('rook'));
 byId('hit-pawn').addEventListener('click', () => attacked('pawn'));
 byId('hit-shot').addEventListener('click', () => attacked('shot'));

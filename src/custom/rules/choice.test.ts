@@ -59,7 +59,7 @@ describe('memilih jurus saat menangkap', () => {
     expect(actionsFor(s, 'd4').some((a) => a.kind === 'attack')).toBe(false); // Serangan 1 adalah tangkapan
     const next = apply(s, { kind: 'attack', from: 'd4', targets: ['d7'], tier: 2 }); // Kirin
     expect(at(next, 'd7')).toBeUndefined();
-    expect(next.energy.w).toBe(7);
+    expect(next.energy.w).toBe(6); // Kirin: tembus seluruh garis = 4 energi
   });
 
   it('attackOptions memberi biaya dan kesiapan tiap serangan', () => {

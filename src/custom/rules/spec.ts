@@ -76,10 +76,10 @@ export type Effect =
   /** Tarik musuh terdekat dalam `range` (garis lurus/diagonal) ke sebelah bidak ini. */
   | { e: 'pull'; range: number }
   /** `illusion` = Beku lewat ilusi (ditolak yang kebal Ilusi, bukan yang kebal Beku). */
-  | { e: 'freeze'; who: Who; turns: number; n?: number; illusion?: true }
+  | { e: 'freeze'; who: Who; turns: number; n?: number; illusion?: true; chain?: true }
   /** Korban tidak bisa menangkap lagi selamanya (masih bisa bergerak). */
   | { e: 'disarm'; who: Who }
-  | { e: 'burn'; who: Who; n?: number }
+  | { e: 'burn'; who: Who; n?: number; black?: true }
   /** 'ally' = satu sekutu di sebelahnya (yang paling berharga). */
   | { e: 'shield'; who: 'self' | 'nearSelf' | 'ally'; turns: number }
   /** Hapus Perisai, Beku, dan Bakar dari semua bidak di area. */
@@ -98,7 +98,7 @@ export type Effect =
   /** Korban tidak bisa dihidupkan kembali oleh efek apa pun. */
   | { e: 'noRevive' }
   /** Hidupkan sekutu yang gugur: 'pawn' di sebelah bidak ini, 'piece' (bukan Ratu/Raja) di dekat petak awalnya. */
-  | { e: 'revive'; what: 'pawn' | 'piece' }
+  | { e: 'revive'; what: 'pawn' | 'piece' | 'chosen' }
   /** Korban (bukan Ratu/Raja) pindah ke pihak penyerang selamanya. */
   | { e: 'convert'; who: Who }
   /** Bidak ini ikut mati. */
@@ -185,5 +185,46 @@ export interface PawnRule extends Form {
   evolution: Form;
 }
 
-/** Biaya energi Serangan 1, 2, 3. */
-export const ATTACK_COST = [0, 1, 3] as const;
+/** Banyaknya korban/sasaran yang dihitung untuk tiap jangkauan efek kalau `n` tidak dibatasi. */
+const REACH: Record<Who, number> = { target: 1, nearTarget: 2, behind: 1, nearSelf: 2, area3Target: 4, area3Self: 3, area5Self: 6, path: 2 };
+
+/** Nilai kekuatan satu serangan: makin besar makin mahal. */
+function power({ hit, effects = [] }: Attack): number {
+  let score = 0;
+  // Cara mengenai: menyerang dari jauh tanpa berpindah lebih aman daripada menangkap lewat gerak.
+  if (hit.kind === 'dash' || hit.kind === 'leap') score += 1;
+  if (hit.kind === 'shoot') score += (hit.kill === false ? 0 : 1) + (hit.range >= 5 ? 1 : 0) + (hit.pierce ? Math.min(2, hit.pierce) : 0);
+  if (hit.kind === 'pull') score += hit.kill === false ? 0.5 : 2;
+  if (hit.kind === 'zone') score += 2;
+  for (const effect of effects) {
+    const reach = 'who' in effect && effect.who !== 'self' && effect.who !== 'ally' ? Math.min(('n' in effect && effect.n) || 99, REACH[effect.who]) : 1;
+    switch (effect.e) {
+      case 'kill': score += reach - (effect.allies ? 1 : 0); break;
+      case 'push': score += effect.dist >= 7 ? 2.5 : 0.5; break;
+      case 'pull': score += 0.75; break;
+      case 'freeze': score += effect.turns * 0.5 + (reach - 1) * 0.5; break;
+      case 'burn': score += reach * 0.75 + 0.25; break;
+      case 'shield': score += effect.who === 'nearSelf' ? 2 : 1; break;
+      case 'disarm': score += 2; break;
+      case 'again': case 'strip': score += 1; break;
+      case 'revive': score += effect.what === 'pawn' ? 2 : 4; break;
+      case 'convert': score += 4; break;
+      case 'selfFreeze': score -= effect.turns * 0.5; break;
+      case 'selfImmune': score += 1; break;
+      case 'die': score -= 4; break;
+      default: score += 0.5; // cleanse, allyStep, return, stepBack, noRevive
+    }
+  }
+  return score;
+}
+
+/**
+ * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa gratis. Serangan 1 gratis kecuali sangat kuat (2),
+ * Serangan 2 = 1–3, Serangan 3 = 3–6. `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
+ */
+export function attackCost(attack: Attack, tier: number, cooled = false): number {
+  if (attack.hit.kind === 'capture' && !attack.effects?.length) return 0;
+  const score = Math.round(power(attack)) - (cooled ? 1 : 0);
+  if (tier === 0) return score >= 3 ? 2 : 0;
+  return tier === 1 ? Math.min(3, Math.max(1, score)) : Math.min(6, Math.max(3, score + 1));
+}

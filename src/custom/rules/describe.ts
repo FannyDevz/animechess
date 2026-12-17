@@ -5,7 +5,7 @@ import { PAWN_RULES } from './pawns';
 import { PIECE_RULES } from './pieces';
 import { DEATH_NOTE_TURNS, KING_RULES, SUMMON_TURNS, WALL_TURNS, type KingAbility } from './kings';
 import {
-  AROUND, ATTACK_COST, BACK, BACK_DIAGONAL, DIAGONAL, DOUBLE_KNIGHT, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2, WITHIN_3,
+  AROUND, attackCost, BACK, BACK_DIAGONAL, DIAGONAL, DOUBLE_KNIGHT, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2, WITHIN_3,
   type Attack, type Effect, type EvolveWhen, type Hit, type Passive, type Pattern, type Status, type Step, type Who,
 } from './spec';
 
@@ -212,6 +212,7 @@ function passiveText(p: Passive): string {
     case 'evade':
       if (p.every) return tr(`Survives a killing blow once every ${p.every} turns`, `Bertahan dari serangan mematikan sekali tiap ${p.every} giliran`);
       if (p.afterCaptures) return tr(`Survives 1 killing blow for every ${p.afterCaptures} captures`, `Bertahan dari 1 serangan mematikan tiap ${p.afterCaptures} tangkapan`);
+      if (p.n === Infinity) return tr('Survives every killing blow', 'Selalu bertahan dari serangan mematikan');
       return tr(`Evade ${p.n}× per match${p.stepBack ? ', stepping back 1 square' : ''}`, `Mengelak ${p.n}× per pertandingan${p.stepBack ? ' sambil mundur 1 petak' : ''}`);
     case 'pawnProof':
       return p.diagonal ? tr('Pawns cannot attack it diagonally', 'Tidak bisa diserang Pion dari serong') : tr('Pawns cannot attack it', 'Tidak bisa diserang Pion');
@@ -297,7 +298,7 @@ export function sheetOf(hero: string, evolved: boolean): Sheet | null {
     const names = other ? attackNames(other.attacks) : [1, 2, 3].map((n) => `${tr('Attack', 'Serangan')} ${n}`);
     return {
       move: piece.move.map(patternText).join('; '),
-      attacks: piece.attacks.map((a, i) => ({ name: names[i], cost: ATTACK_COST[i], text: attackText(a) })),
+      attacks: piece.attacks.map((a, i) => ({ name: names[i], cost: attackCost(a, i, piece.passives.some((p) => p.p === 'cooldown')), text: attackText(a) })),
       passives: piece.passives.map(passiveText),
     };
   }
@@ -308,7 +309,7 @@ export function sheetOf(hero: string, evolved: boolean): Sheet | null {
   const names = attackNames((evolved ? roster.evolution : roster).attacks);
   return {
     move: form.move.map(patternText).join('; '),
-    attacks: form.attacks.map((a, i) => ({ name: names[i], cost: ATTACK_COST[i], text: attackText(a) })),
+    attacks: form.attacks.map((a, i) => ({ name: names[i], cost: attackCost(a, i, form.passives.some((p) => p.p === 'cooldown')), text: attackText(a) })),
     passives: form.passives.map(passiveText),
     ...(evolved ? {} : { evolve: evolveText(rule.evolveWhen) }),
   };
@@ -328,8 +329,8 @@ const ABILITY_TEXT: Record<KingAbility, () => string> = {
     'Pilih 1 musuh mana pun (bukan Raja) di seluruh papan, lalu gerakkan 1 langkah dengan aturannya sendiri; boleh menangkap kawannya. Tiap bidak hanya 1×; gagal pada yang kebal Kontrol Pikiran'),
   wall: () => tr(`Turn an empty square within 3 into a Wall for ${WALL_TURNS} turns (cannot be entered or passed, only jumped). It may not fully trap the enemy King`,
     `Ubah petak kosong dalam 3 petak menjadi Tembok selama ${WALL_TURNS} giliran (tidak bisa ditempati atau dilewati, hanya dilompati). Tidak boleh mengurung Raja lawan sepenuhnya`),
-  dice: () => tr('Roll a die: 4–6 revives a fallen allied Pawn on an empty Pawn home square, 2–3 nothing, 1 you lose your next turn. A 6 rolls again once',
-    'Lempar dadu: 4–6 hidupkan 1 Pion sekutu di petak awal Pion yang kosong, 2–3 tidak terjadi apa-apa, 1 kehilangan giliran berikutnya. Dadu 6 boleh lempar lagi 1×'),
+  dice: () => tr('Pick a fallen allied Pawn and an empty Pawn home square, then roll a die: 4–6 revives it there, 2–3 nothing, 1 you lose your next turn. A 6 rolls again once',
+    'Pilih Pion sekutu yang gugur dan petak asal Pion yang kosong, lalu lempar dadu: 4–6 menghidupkannya di sana, 2–3 tidak terjadi apa-apa, 1 kehilangan giliran berikutnya. Dadu 6 boleh lempar lagi 1×'),
   whisper: () => tr('Remove 1 enemy (not the King, not evolved) from the board. Not while Johan is threatened; fails on Mind Control immunity',
     'Singkirkan 1 musuh (bukan Raja, bukan hasil evolusi) dari papan. Tidak bisa saat Johan terancam; gagal pada yang kebal Kontrol Pikiran'),
   deathNote: () => tr(`Write 1 enemy (not the King): it dies after ${DEATH_NOTE_TURNS} of its turns`, `Tulis 1 musuh (bukan Raja): ia mati setelah ${DEATH_NOTE_TURNS} gilirannya`),
@@ -337,7 +338,7 @@ const ABILITY_TEXT: Record<KingAbility, () => string> = {
   theWorld: () => tr('Stop time: this does not use your turn, and the enemy skips their next turn, so you play 2 turns in a row', 'Hentikan waktu: tidak memakai giliran, dan lawan kehilangan giliran berikutnya, jadi kamu main 2 giliran berturut-turut'),
   summon: () => tr(`Summon a Death Knight next to your King (moves 1 square any way, can capture) for ${SUMMON_TURNS} turns. Max 1 at a time`,
     `Panggil Death Knight di sebelah Raja (gerak 1 petak segala arah, bisa menangkap) selama ${SUMMON_TURNS} giliran. Maks 1 di papan`),
-  predator: () => tr('Take the passive of the latest fallen enemy that had one and give it to 1 ally for good (max 2 per piece)', 'Ambil pasif musuh gugur terbaru yang punya pasif, berikan permanen ke 1 sekutu (maks 2 per bidak)'),
+  predator: () => tr('Pick 1 fallen enemy and 1 ally (not the King): the ally copies its Attacks 1–3 and passive for good (1 copy per piece)', 'Pilih 1 musuh gugur dan 1 sekutu (bukan Raja): sekutu menyalin Serangan 1–3 dan pasifnya secara permanen (1 salinan per bidak)'),
   relocate: () => tr('Move 1 ally (not the King) to any empty square within 3 of it', 'Pindahkan 1 sekutu (bukan Raja) ke petak kosong mana pun dalam 3 petak darinya'),
 };
 

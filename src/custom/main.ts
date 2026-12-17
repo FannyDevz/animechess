@@ -1,6 +1,8 @@
-import { tr } from '../i18n';
+import { addStatus } from './status';
+import { tr, toEnglish } from '../i18n';
 import { localizePage } from '../i18n-dom';
 import { mountTopbar } from '../topbar';
+import { mountMusic } from './music';
 import { online, type RoomState } from '../online';
 import { loadPrefs } from '../prefs';
 import { applyTheme } from '../theme';
@@ -8,35 +10,14 @@ import '../style.css';
 import { portrait, WALL_SVG } from './art';
 import { BOT_LEVELS } from './bot';
 import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
-import { banner, cutIn } from './cutin';
+import { banner, cutIn, cutInMs } from './cutin';
+import { chooseDead, deadChoices } from './donors';
+import { rarityTag } from './rarity';
 import { playFx } from './fx';
+import { playSkillSfx } from './clips';
 import { characterOf, shownAs, type PieceType } from './characters';
-import { actionsFor, apply, area, attackOptions, formOf, kingCooldown, kingRuleOf, legalActions, MAX_ENERGY, newGame, nextAttack, pieceAt, withTier, type Action, type Color, type Piece, type State } from './engine';
+import { actionsFor, apply, area, inCheck, attackOptions, attackerOf, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, MAX_ENERGY, newGame, nextAttack, pieceAt, withTier, type Action, type Color, type Piece, type State } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
-
-import yumekoSfx from '../assets/sfx/yumeko.mp3';
-import lelouchSfx from '../assets/sfx/lelouch.mp3';
-import gojoSfx from '../assets/sfx/gojo.mp3';
-
-const SKILL_SFX: Partial<Record<string, string>> = { yumeko: yumekoSfx, lelouch: lelouchSfx, gojo: gojoSfx };
-const sfxCache: Partial<Record<string, HTMLAudioElement>> = {};
-function playSkillSfx(hero: string) {
-  const src = SKILL_SFX[hero];
-  if (!src) return;
-  const a = sfxCache[hero] ?? (sfxCache[hero] = new Audio(src));
-  a.currentTime = 0;
-  a.volume = 1;
-  void a.play().catch(() => {});
-}
-function unlockSfx() {
-  for (const [hero, src] of Object.entries(SKILL_SFX)) {
-    if (!src || sfxCache[hero]) continue;
-    const a = new Audio(src);
-    a.muted = true;
-    void a.play().then(() => { a.pause(); a.currentTime = 0; a.muted = false; a.volume = 1; sfxCache[hero] = a; }).catch(() => {});
-  }
-}
-window.addEventListener('pointerdown', unlockSfx, { once: true, capture: true });
 
 const GLYPHS: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 const COLOR_NAME: Record<Color, string> = { w: tr('White', 'Putih'), b: tr('Black', 'Hitam') };
@@ -90,7 +71,8 @@ const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color],
 
 /** Nama serangan roster bidak ini: yang dipilih (0–2), atau yang berikutnya dalam urutan. */
 function attackName(piece: Piece, tier = nextAttack(state, piece)?.tier ?? 0): string {
-  return formOf(piece) ? (sheetOf(piece.hero!, !!piece.evolved)?.attacks[tier]?.name ?? '') : '';
+  const source = attackerOf(piece);
+  return formOf(piece) ? (sheetOf(source.hero, source.evolved)?.attacks[tier]?.name ?? '') : '';
 }
 
 /** Nama jurus (skill) sebuah bidak: Kemampuan Raja roster, atau jurus bawaan. */
@@ -116,6 +98,14 @@ function select(square: string | null) {
   picked = [];
 }
 
+/** Petak Benteng yang ikut kalau langkah ini rokade. */
+function castlingRook(action: Action): string | undefined {
+  if (action.kind !== 'move' || action.from[0] !== 'e' || !'cg'.includes(action.to[0]) || action.from[1] !== action.to[1]) return;
+  const corner = (action.to[0] === 'g' ? 'h' : 'a') + action.to[1];
+  const rook = pieceAt(state, corner);
+  if (pieceAt(state, action.from)?.type === 'k' && rook?.type === 'r' && !rook.moved) return corner;
+}
+
 function onSquare(square: string) {
   if (state.winner) return;
   if (waiting()) {
@@ -123,7 +113,8 @@ function onSquare(square: string) {
     if (pieceAt(state, square)) inspected = square;
     return render();
   }
-  const action = options().find((a) => nextSquare(a) === square);
+  // Rokade bisa juga dengan klik Raja lalu Bentengnya sendiri.
+  const action = options().find((a) => nextSquare(a) === square || castlingRook(a) === square);
   if (!action) {
     const piece = pieceAt(state, square);
     select(piece?.color === state.turn && square !== selected ? square : null);
@@ -172,14 +163,14 @@ async function chooseCapture(action: Action & { kind: 'move' }) {
 function run(action: Action) {
   const before = state;
   const power = powerOf(action);
-  const big = announce(action);
+  const delay = announce(action);
   record(action);
   select(null);
   // Gerak tambahan: bidaknya langsung dipilih.
   const extra = state.bonus && !waiting() ? legalActions(state).find((a) => a.kind === 'move') : undefined;
   if (extra) select(extra.from);
   render();
-  animate(before, action, power, big);
+  animate(before, action, power, delay);
   if (room) void send(action);
   else askBot();
 }
@@ -193,26 +184,32 @@ function powerOf(action: Action): number {
   return action.kind === 'attack' || poweredCapture(action) ? (nextAttack(state, piece)?.tier ?? -1) : -1;
 }
 
-/** Cut-in untuk jurus; dipanggil sebelum aksinya dijalankan. Benar kalau cut-in tampil. */
-function announce(action: Action): boolean {
+let fxUntil = 0; // jurus besar masih diputar sampai waktu ini
+
+/** Menjalankan `fn` setelah `ms`, tapi tidak sebelum efek jurus besar selesai. */
+const afterFx = (ms: number, fn: () => void) =>
+  void setTimeout(() => setTimeout(fn, Math.max(0, fxUntil - performance.now())), ms);
+
+/** Cut-in untuk jurus; dipanggil sebelum aksinya dijalankan. Mengembalikan lama cut-in (0 = tanpa). */
+function announce(action: Action): number {
   const piece = pieceAt(state, action.from);
-  if (!piece) return false;
+  if (!piece) return 0;
   const power = powerOf(action);
   const big = power === 2;
   const title = action.kind === 'skill' ? skillName(piece) : attackName(piece, power);
   // Skill Raja selalu diumumkan dengan pita ultimate berlabel, termasuk saat bot atau lawan online memakainya.
-  if (big) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, title, kingRuleOf(piece) && action.kind === 'skill' ? tr('♚ King skill', '♚ Skill Raja') : undefined);
-  const hero = piece.hero ?? '';
-  if (action.kind === 'skill' && SKILL_SFX[hero]) playSkillSfx(hero);
-  else if (action.kind === 'attack' && hero === 'gojo' && power === 2) playSkillSfx(hero); // Hollow Purple
-  return big;
+  const tag = kingRuleOf(piece) && action.kind === 'skill' ? '♚ King skill' : undefined;
+  if (big) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, title, tag);
+  playSkillSfx(piece.hero ?? '', action.kind, power);
+  return big ? cutInMs(tag) : 0;
 }
 
 /** Animasi serangan setelah papan digambar ulang. */
-function animate(before: State, action: Action, power: number, big: boolean) {
+function animate(before: State, action: Action, power: number, delay: number) {
+  if (delay) fxUntil = performance.now() + delay + 4600; // termasuk sisa efek yang memudar
   playFx(boardEl, before, state, action, {
     power,
-    delay: big ? 900 : 0,
+    delay,
     art: (piece) => portrait(shownAs(piece.type, before.heroes[piece.color], piece.hero ?? '', !!piece.evolved).image, piece.color),
   });
 }
@@ -223,6 +220,14 @@ const spent = (piece: Piece, tier: number) => {
   return cost ? `, -${cost} ${tr('energy', 'energi')}` : '';
 };
 
+const nameOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved).name;
+
+/** Target untuk riwayat: petak, atau nama musuh gugur yang disalin Predator. */
+function targetName(target: string): string {
+  const dead = state.fallen.find((p) => `dead:${p.id}` === target);
+  return dead ? nameOf(dead) : target;
+}
+
 /** Menjalankan aksi di papan dan mencatatnya di riwayat. */
 function record(action: Action) {
   const piece = pieceAt(state, action.from)!;
@@ -231,14 +236,14 @@ function record(action: Action) {
   const text =
     action.kind === 'pass' ? `${name} ${tr('skips the extra move', 'melewatkan gerak tambahan')}`
     : action.kind === 'move' ? `${name}${power >= 0 ? ` (${attackName(piece, power)}${spent(piece, power)})` : ''} ${action.from}→${action.to}`
-    : `${name} ${tr('uses', 'memakai')} ${action.kind === 'attack' ? `${attackName(piece, power)}${spent(piece, power)}` : skillName(piece)} ${tr('on', 'di')} ${action.targets.join(', ')}`;
+    : `${name} ${tr('uses', 'memakai')} ${action.kind === 'attack' ? `${attackName(piece, power)}${spent(piece, power)}` : skillName(piece)} ${tr('on', 'di')} ${action.targets.map(targetName).join(', ')}`;
   const victim = action.kind === 'move' && !state.bonus ? pieceAt(state, action.to) : undefined;
   state = apply(state, action);
   // Target selamat (mengelak atau digantikan): penyerang tetap di tempat.
   const evaded = victim && victim.color !== piece.color && state.pieces.some((p) => p.id === victim.id) && action.kind === 'move' && pieceAt(state, action.to)?.id !== piece.id;
   const dice = action.kind === 'skill' && state.roll && kingRuleOf(piece)?.ability === 'dice' ? ` (${tr('dice', 'dadu')} ${state.roll.join(', ')})` : '';
   log.push(`${COLOR_NAME[piece.color]}: ${text}${dice}${evaded ? tr(' — evaded!', ' — dielak!') : ''}`);
-  lastSquares = action.kind === 'move' ? [action.from, action.to] : action.kind === 'pass' ? [] : [action.from, ...action.targets];
+  lastSquares = action.kind === 'move' ? [action.from, action.to] : action.kind === 'pass' ? [] : [action.from, ...action.targets.filter((t) => !t.startsWith('dead:'))];
   played.push(JSON.stringify(action));
 }
 
@@ -249,7 +254,7 @@ function askBot() {
     worker.onmessage = (event: MessageEvent<{ action: Action; round: number }>) => {
       const { action, round: from } = event.data;
       // jeda supaya langkah bot terlihat
-      setTimeout(() => from === round && botTurn() && run(action), 400);
+      afterFx(400, () => from === round && botTurn() && run(action));
     };
     worker.onerror = () => {
       botError = tr('The bot failed to run. Reload the page.', 'Bot gagal dijalankan. Muat ulang halaman.');
@@ -276,8 +281,12 @@ function status(): string {
   if (usingSkill && kingRuleOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
     const rule = kingRuleOf(piece)!;
+    if (deadChoices(state, piece.square).length) {
+      const second = rule.ability === 'dice' ? tr('now pick an empty Pawn home square.', 'sekarang pilih petak asal Pion yang kosong.') : tr('now pick the ally that receives it.', 'sekarang pilih sekutu penerimanya.');
+      return `${skillName(piece)}: ${second}`;
+    }
     const two = rule.ability === 'geass' || rule.ability === 'swap' || rule.ability === 'relocate';
-    const self = rule.ability === 'dice' || rule.ability === 'theWorld';
+    const self = rule.ability === 'theWorld' || (rule.ability === 'dice' && actionsFor(state, piece.square).some((a) => a.kind === 'skill' && a.targets[0] === piece.square));
     return `${skillName(piece)}: ${self ? tr('click the King itself.', 'klik Raja itu sendiri.') : two && picked.length ? tr('pick the second square.', 'pilih petak kedua.') : tr('pick a target square.', 'pilih petak target.')}`;
   }
   if (usingSkill) {
@@ -296,13 +305,16 @@ function status(): string {
 function card(piece: Piece) {
   const c = characterOf(piece.type, state.heroes[piece.color]);
   const shown = shownOf(piece);
-  const sheet = formOf(piece) ? sheetOf(piece.hero!, !!piece.evolved) : null;
+  const own = ownForm(piece) ? sheetOf(piece.hero!, !!piece.evolved) : null;
+  const source = attackerOf(piece);
+  const sheet = formOf(piece) ? sheetOf(source.hero, source.evolved) : null;
   const kingSheet = kingRuleOf(piece) ? kingSheetOf(piece.hero!) : null;
   const next = nextAttack(state, piece);
   byId('card-art').innerHTML = portrait(shown.image, piece.color);
   byId('card-name').textContent = shown.anime ? `${shown.name} (${shown.anime})` : shown.name;
+  byId('card-name').insertAdjacentHTML('beforeend', ` ${rarityTag(piece.hero ?? '')}`);
   if (sheet && next) {
-    byId('card-move').textContent = `${tr('Moves', 'Gerak')}: ${sheet.move}.`;
+    byId('card-move').textContent = `${tr('Moves', 'Gerak')}: ${own ? `${own.move}.` : c.movement}`;
     // Teks dibuat dari aturan di rules/describe.ts, bukan masukan pengguna.
     const ownTurn = piece.color === state.turn && !state.winner && !waiting() && !state.bonus;
     const options = attackOptions(state, piece);
@@ -319,8 +331,12 @@ function card(piece: Piece) {
       return `<li${i === next.tier ? ' class="next"' : ''}><strong>${a.name}</strong> (${a.cost} ${tr('energy', 'energi')}): ${a.text}<br>${control}</li>`;
     });
     byId('card-skill').innerHTML = `<ol class="attacks">${rows.join('')}</ol>`;
-    const passives = sheet.passives.map((p) => `${tr('Passive', 'Pasif')} — ${passiveName(piece.hero!, !!piece.evolved)}: ${p}.`);
-    byId('card-passive').textContent = [...passives, sheet.evolve && !piece.noEvolve ? `${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.` : ''].join(' ');
+    const line = (hero: string, evolved: boolean) => (p: string) => `${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.`;
+    const passives = [
+      ...(own?.passives ?? []).map(line(piece.hero ?? '', !!piece.evolved)),
+      ...(piece.copied ? sheet.passives.map(line(source.hero, source.evolved)) : []),
+    ];
+    byId('card-passive').textContent = [...passives, own?.evolve && !piece.noEvolve ? `${tr('Evolves', 'Evolusi')}: ${own.evolve}.` : ''].join(' ');
   } else if (piece.wall) {
     byId('card-move').textContent = tr('Cannot be entered, passed or captured; only jumped over.', 'Tidak bisa ditempati, dilewati, atau ditangkap; hanya bisa dilompati.');
     byId('card-skill').textContent = tr(`Crumbles in ${Math.ceil((piece.wall - state.ply) / 2)} turn(s).`, `Runtuh dalam ${Math.ceil((piece.wall - state.ply) / 2)} giliran.`);
@@ -347,9 +363,10 @@ function card(piece: Piece) {
     piece.revived && tr('Already revived.', 'Sudah pernah bangkit.'),
     piece.disarmed && tr('Can no longer capture.', 'Tidak bisa menangkap lagi.'),
     piece.summonEnd && tr(`Vanishes in ${Math.ceil((piece.summonEnd - state.ply) / 2)} turn(s).`, `Hilang dalam ${Math.ceil((piece.summonEnd - state.ply) / 2)} giliran.`),
-    piece.gifts?.length && tr(`Stolen passives: ${piece.gifts.length}.`, `Pasif curian: ${piece.gifts.length}.`),
+    piece.copied && tr(`Attacks and passive copied from ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`, `Serangan dan pasif salinan dari ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`),
   ];
   byId('card-note').textContent = notes.filter(Boolean).join(' ');
+
 
   const button = byId<HTMLButtonElement>('use-skill');
   const mine = piece.color === state.turn && !state.winner && !waiting() && !state.bonus;
@@ -386,16 +403,34 @@ function announceEnd() {
   endShown = key;
   const winner = state.winner;
   const mine = (vsBot() || isOnline) && winner === myColor();
-  const who = winner === 'draw' ? '' : vsBot() || isOnline ? (mine ? tr('You win!', 'Anda menang!') : vsBot() ? tr('Bot wins', 'Bot menang') : tr('Your friend wins', 'Teman menang')) : tr(`${COLOR_NAME[winner]} wins!`, `${COLOR_NAME[winner]} menang!`);
+  const who = winner === 'draw' ? '' : vsBot() || isOnline ? (mine ? 'You win!' : vsBot() ? 'Bot wins' : 'Your friend wins') : `${toEnglish(COLOR_NAME[winner])} wins!`;
   const side = winner === 'draw' ? 'w' : winner === 'w' ? 'w' : 'b';
   // Pukulan terakhir punya cut-in sendiri; tunggu sampai selesai.
-  if (resignedColor) banner('resign', tr('RESIGNED', 'MENYERAH'), who, side);
-  else if (winner === 'draw') setTimeout(() => banner('draw', tr('DRAW', 'SERI'), tr('Nobody wins', 'Tidak ada pemenang')), 1400);
-  else setTimeout(() => banner('mate', tr('VICTORY', 'MENANG'), who, side), 1400);
+  if (resignedColor) banner('resign', 'RESIGNED', who, side);
+  else if (winner === 'draw') afterFx(1400, () => banner('draw', 'DRAW', 'Nobody wins'));
+  else afterFx(1400, () => banner('mate', 'VICTORY', who, side));
+}
+
+let checkShown = ''; // skak yang sudah diumumkan
+
+/** Menandai skak: kembalikan petak Raja yang terancam, dan tampilkan pitanya sekali per giliran. */
+function announceCheck(): string | undefined {
+  if (!inCheck(state, state.turn)) return void (checkShown = '');
+  const color = state.turn;
+  const key = `${color}:${state.ply}`;
+  if (key !== checkShown) {
+    checkShown = key;
+    const mine = (vsBot() || isOnline) && color === myColor();
+    const sub = mine ? 'Your King is in danger' : vsBot() || isOnline ? 'Enemy King is in danger' : `${toEnglish(COLOR_NAME[color])} King is in danger`;
+    // Beri waktu pukulan dan cut-in selesai; batal kalau keadaannya sudah berubah.
+    afterFx(1100, () => checkShown === key && !state.winner && banner('check', 'CHECK!', sub, color === 'w' ? 'b' : 'w'));
+  }
+  return state.pieces.find((p) => p.type === 'k' && p.color === color)?.square;
 }
 
 function render() {
   announceEnd();
+  const checked = announceCheck();
   const targets = new Set(options().map(nextSquare));
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
   if (selected) inspected = selected;
@@ -415,6 +450,7 @@ function render() {
       cell.className = `square ${(file.charCodeAt(0) + Number(rank)) % 2 ? 'light' : 'dark'}`;
       if (square === selected || picked.includes(square)) cell.classList.add('selected');
       if (lastSquares.includes(square)) cell.classList.add('last');
+      if (square === checked) cell.classList.add('check');
       if (targets.has(square)) cell.classList.add(usingSkill ? 'aim' : piece ? 'capture' : 'target');
       let label = square;
       if (piece) {
@@ -434,9 +470,9 @@ function render() {
           span.append(badge);
         }
         cell.append(span);
-        if (piece.frozen) cell.classList.add('frozen');
+        addStatus(cell, piece);
+        if (piece.color === state.timeStop) cell.classList.add('timestop');
         if (piece.shielded) cell.classList.add('shielded');
-        if (piece.burnLeft) cell.classList.add('burning');
       }
       cell.ariaLabel = label;
       cell.title = piece ? label : '';
@@ -541,7 +577,28 @@ byId('use-skill').addEventListener('click', () => {
   }
   picked = [];
   render();
+  void pickFallen();
 });
+
+/** Predator dan dadu Yumeko: pilih dulu yang gugur lewat modal, baru petaknya di papan. */
+async function pickFallen() {
+  const piece = usingSkill && selected ? pieceAt(state, selected) : undefined;
+  const dead = piece ? deadChoices(armedTier === null ? state : withTier(state, piece.square, armedTier), piece.square) : [];
+  if (!piece || !dead.length) return;
+  const at = state;
+  const dice = kingRuleOf(piece)?.ability === 'dice';
+  // Iris Kebangkitan cukup memilih yang gugur: aksinya langsung dijalankan.
+  const revive = !kingRuleOf(piece);
+  const id = await chooseDead(dead, state.heroes,
+    revive ? tr('Revive which ally?', 'Bangkitkan siapa?') : dice ? tr('Revive which Pawn?', 'Hidupkan Pion yang mana?') : tr('Copy which fallen enemy?', 'Salin dari musuh gugur yang mana?'),
+    revive ? tr('It returns near its home square.', 'Ia kembali di dekat petak awalnya.') : dice ? tr('Then pick an empty Pawn home square on the board.', 'Lalu pilih petak asal Pion yang kosong di papan.') : tr('Then pick the ally that receives it.', 'Lalu pilih sekutu penerimanya.'));
+  if (at !== state) return; // papan sudah berubah selagi modal terbuka
+  if (id) picked = [id];
+  else usingSkill = false;
+  const ready = id && revive ? options().find((a) => a.kind === 'attack') : undefined;
+  if (ready) return run(ready);
+  render();
+}
 // ----- Lawan teman (online) -----
 
 /** Menyamakan papan dengan keadaan di server. */
@@ -559,16 +616,16 @@ function showRoom(next: RoomState) {
     select(null);
     const actions = next.moves.map((saved) => JSON.parse(saved) as Action);
     // Hanya aksi terbaru dari lawan yang diberi cut-in.
-    let last: { before: State; action: Action; power: number; big: boolean } | null = null;
+    let last: { before: State; action: Action; power: number; delay: number } | null = null;
     actions.forEach((action, i) => {
-      if (i === actions.length - 1 && actions.length === before + 1) last = { before: state, action, power: powerOf(action), big: announce(action) };
+      if (i === actions.length - 1 && actions.length === before + 1) last = { before: state, action, power: powerOf(action), delay: announce(action) };
       record(action);
     });
     applyResign(next);
     render();
     if (last) {
-      const { before: prev, action, power, big } = last;
-      animate(prev, action, power, big);
+      const { before: prev, action, power, delay } = last;
+      animate(prev, action, power, delay);
     }
     return;
   }
@@ -666,6 +723,7 @@ byId('summary').textContent = vsBot()
 applyTheme();
 localizePage();
 mountTopbar();
+mountMusic('custom');
 if (isOnline) byId('new-game').textContent = tr('New room', 'Ruangan baru');
 restart();
 if (isOnline && online) void connect();

@@ -1,5 +1,5 @@
 // Mesin efek berbasis kanvas untuk animasi per karakter.
-// Semua efek digambar prosedural (tanpa gambar): cahaya, pusaran berlapis, partikel, sinar, asap, retakan.
+// Semua efek digambar prosedural (tanpa gambar): cahaya, pusaran berlapis, partikel, sinar, asap.
 // Partikel dihitung tanpa status dari waktu dan benih acak, jadi tiap efek hanyalah fungsi dari waktu.
 
 /** Untuk meninjau animasi: tambahkan ?fxslow=8 di alamat halaman supaya efek berjalan 8× lebih lambat. */
@@ -8,7 +8,7 @@ export const SLOW = Math.max(1, Number(new URLSearchParams(location.search).get(
 const TAU = Math.PI * 2;
 
 export type Draw = (g: CanvasRenderingContext2D, p: number, ms: number) => void;
-interface Act { from: number; dur: number; draw: Draw }
+interface Act { from: number; dur: number; draw: Draw; tail?: boolean }
 
 export class Stage {
   readonly canvas = document.createElement('canvas');
@@ -18,6 +18,7 @@ export class Stage {
   private ms = 0;
   private last = 0;
   private frozen = 0;
+  private pace = 1;
   private running = false;
   private end = 0;
 
@@ -43,6 +44,15 @@ export class Stage {
     }
   }
 
+  /** Sisa efek setelah pukulan mendarat (`at`) memudar 2× lebih pelan, supaya tidak hilang mendadak. */
+  linger(at: number) {
+    for (const a of this.acts) {
+      if (a.from + a.dur <= at) continue;
+      a.tail = true;
+      this.end = Math.max(this.end, a.from + a.dur * 1.4);
+    }
+  }
+
   /** Henti sejenak (hit-stop) selama `ms` milidetik nyata saat waktu efek mencapai `at`. */
   freeze(at: number, ms: number) {
     this.freezes.push({ at, ms });
@@ -59,15 +69,19 @@ export class Stage {
     this.last = now;
     const due = this.freezes.findIndex((f) => f.at <= this.ms);
     if (due >= 0) this.frozen = this.freezes.splice(due, 1)[0].ms;
-    if (this.frozen > 0) this.frozen -= dt;
-    else this.ms += this.ms < this.lead ? dt : dt / SLOW;
+    // Hit-stop berupa gerak lambat singkat, bukan berhenti total, supaya tetap mulus.
+    this.pace += ((this.frozen > 0 ? 0.3 : 1) - this.pace) * Math.min(1, dt / 45);
+    this.frozen -= dt;
+    this.ms += this.ms < this.lead ? dt : (dt * this.pace) / SLOW;
 
     const g = this.g;
     g.clearRect(0, 0, this.w, this.h);
     for (const a of this.acts) {
-      if (this.ms < a.from || this.ms > a.from + a.dur) continue;
+      const u = (this.ms - a.from) / a.dur;
+      if (u < 0 || u > (a.tail ? 1.4 : 1)) continue;
       g.save();
-      a.draw(g, (this.ms - a.from) / a.dur, this.ms - a.from);
+      const q = (u - 0.6) / 0.8;
+      a.draw(g, a.tail && q > 0 ? 0.6 + 0.4 * q * (2 - q) : u, this.ms - a.from);
       g.restore();
     }
     if (this.ms > this.end + 50) {
@@ -86,7 +100,12 @@ export const ease = {
   in: (p: number) => p * p * p,
   io: (p: number) => (p < 0.5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2),
   back: (p: number) => 1 + 2.70158 * (p - 1) ** 3 + 1.70158 * (p - 1) ** 2,
-  pulse: (p: number, a = 0.2, b = 0.7) => (p < a ? p / a : p > b ? Math.max(0, 1 - (p - b) / (1 - b)) : 1),
+  soft: (p: number) => p * p * (3 - 2 * p),
+  /** Naik, tahan, turun; ujung-ujungnya dilunakkan supaya tidak menyentak. */
+  pulse: (p: number, a = 0.2, b = 0.7) => {
+    const v = p < a ? p / a : p > b ? Math.max(0, 1 - (p - b) / (1 - b)) : 1;
+    return v * v * (3 - 2 * v);
+  },
 };
 export const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 export const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
@@ -110,17 +129,30 @@ export function rgba(hex: string, a = 1): string {
 
 const add = (g: CanvasRenderingContext2D) => (g.globalCompositeOperation = 'lighter');
 
+const sprites = new Map<string, HTMLCanvasElement>();
+/** Gambar cahaya sekali per warna, lalu dipakai ulang: jauh lebih ringan daripada gradien baru tiap partikel. */
+function sprite(color: string): HTMLCanvasElement {
+  let s = sprites.get(color);
+  if (!s) {
+    s = document.createElement('canvas');
+    s.width = s.height = 128;
+    const g = s.getContext('2d')!;
+    const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+    for (const [at, a] of [[0, 1], [0.2, 0.68], [0.45, 0.35], [0.7, 0.11], [1, 0]]) grad.addColorStop(at, rgba(color, a));
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    sprites.set(color, s);
+  }
+  return s;
+}
+
 /** Cahaya lembut berbentuk bulat. */
 export function glow(g: CanvasRenderingContext2D, x: number, y: number, r: number, color: string, alpha = 1) {
   if (r <= 0 || alpha <= 0) return;
-  const grad = g.createRadialGradient(x, y, 0, x, y, r);
-  grad.addColorStop(0, rgba(color, alpha));
-  grad.addColorStop(0.45, rgba(color, alpha * 0.35));
-  grad.addColorStop(1, rgba(color, 0));
-  g.fillStyle = grad;
-  g.beginPath();
-  g.arc(x, y, r, 0, TAU);
-  g.fill();
+  const before = g.globalAlpha;
+  g.globalAlpha = before * clamp(alpha);
+  g.drawImage(sprite(color), x - r, y - r, r * 2, r * 2);
+  g.globalAlpha = before;
 }
 
 // ----- Bentuk -----
@@ -283,6 +315,7 @@ export function burst(
     g.moveTo(qx, qy);
     g.lineTo(px, py);
     g.stroke();
+    glow(g, px, py, (o.size ?? 2.4) * 3, color, a * 0.6);
   }
 }
 
@@ -325,18 +358,22 @@ export function speedLines(
 ) {
   add(g);
   const rand = rng(o.seed ?? 5);
-  const a = 1 - p;
+  const a = clamp(p * 8) * (1 - p) ** 1.4;
   for (let i = 0; i < (o.count ?? 40); i++) {
     const [a0, a1] = o.arc ?? [0, TAU];
     const angle = lerp(a0, a1, rand());
     const r0 = o.inner * (1 + rand() * 0.6) + (o.outer - o.inner) * ease.out(p) * 0.5;
     const r1 = r0 + (o.outer - o.inner) * (0.25 + rand() * 0.5);
-    g.strokeStyle = rgba(o.color ?? '#ffffff', a * (0.4 + rand() * 0.6));
-    g.lineWidth = (o.width ?? 2) * (0.4 + rand());
+    g.fillStyle = rgba(o.color ?? '#ffffff', a * (0.4 + rand() * 0.6));
+    const half = ((o.width ?? 2) * (0.4 + rand())) / 2;
+    const nx = -Math.sin(angle) * half, ny = Math.cos(angle) * half;
+    const mx = x + Math.cos(angle) * lerp(r0, r1, 0.65), my = y + Math.sin(angle) * lerp(r0, r1, 0.65);
     g.beginPath();
     g.moveTo(x + Math.cos(angle) * r0, y + Math.sin(angle) * r0);
+    g.lineTo(mx + nx, my + ny);
     g.lineTo(x + Math.cos(angle) * r1, y + Math.sin(angle) * r1);
-    g.stroke();
+    g.lineTo(mx - nx, my - ny);
+    g.fill();
   }
 }
 
@@ -344,7 +381,12 @@ export function speedLines(
 export function shockRing(g: CanvasRenderingContext2D, x: number, y: number, p: number, r: number, color: string, width = 6) {
   add(g);
   const rr = r * ease.out(p);
-  const a = 1 - p;
+  const a = clamp(p * 10) * (1 - p) ** 1.3;
+  g.strokeStyle = rgba(color, a * 0.25);
+  g.lineWidth = width * (3.2 - p * 2);
+  g.beginPath();
+  g.arc(x, y, rr, 0, TAU);
+  g.stroke();
   g.strokeStyle = rgba(color, a * 0.9);
   g.lineWidth = width * (1 - p * 0.6);
   g.beginPath();
@@ -361,38 +403,10 @@ export function shockRing(g: CanvasRenderingContext2D, x: number, y: number, p: 
 export function fireball(g: CanvasRenderingContext2D, x: number, y: number, p: number, r: number, color: string, core = '#ffffff') {
   add(g);
   const rr = r * (0.35 + 0.65 * ease.out(p));
-  const a = 1 - ease.in(p);
+  const a = clamp(p * 12) * (1 - ease.in(p));
   glow(g, x, y, rr * 1.6, color, a * 0.8);
   glow(g, x, y, rr, color, a);
   glow(g, x, y, rr * 0.55, core, a);
-}
-
-/** Retakan tanah yang menjalar dari titik hantaman. */
-export function cracks(g: CanvasRenderingContext2D, x: number, y: number, p: number, r: number, seed = 9) {
-  const rand = rng(seed);
-  const a = 1 - ease.in(clamp((p - 0.5) / 0.5));
-  g.lineCap = 'round';
-  g.lineJoin = 'round';
-  for (let i = 0; i < 9; i++) {
-    const angle = (i * TAU) / 9 + rand() * 0.5;
-    const len = r * (0.55 + rand() * 0.5) * ease.out(clamp(p * 1.6));
-    g.beginPath();
-    g.moveTo(x, y);
-    let cx = x;
-    let cy = y;
-    for (let s = 1; s <= 6; s++) {
-      const aa = angle + (rand() - 0.5) * 0.7;
-      cx += Math.cos(aa) * (len / 6);
-      cy += Math.sin(aa) * (len / 6);
-      g.lineTo(cx, cy);
-    }
-    g.strokeStyle = `rgba(20,14,40,${0.85 * a})`;
-    g.lineWidth = 4;
-    g.stroke();
-    g.strokeStyle = `rgba(255,255,255,${0.5 * a})`;
-    g.lineWidth = 1.2;
-    g.stroke();
-  }
 }
 
 /** Kepulan asap "poof": gumpalan abu-abu yang mengembang dan memudar. */
@@ -422,7 +436,7 @@ export function beamLine(
   o: { layers: [string, string, string]; width: number; wobble?: number; fade?: number },
 ) {
   add(g);
-  const len = Math.hypot(x2 - x1, y2 - y1);
+  const len = Math.hypot(x2 - x1, y2 - y1) || 1; // panjang nol di bingkai pertama
   const nx = -(y2 - y1) / len;
   const ny = (x2 - x1) / len;
   const steps = 36;
@@ -561,7 +575,7 @@ export function slash(g: CanvasRenderingContext2D, x: number, y: number, p: numb
 
 /** Teks efek suara/judul yang meletup dengan garis tepi tebal. */
 export function bang(g: CanvasRenderingContext2D, text: string, x: number, y: number, p: number, o: { size: number; color: string; rot?: number }) {
-  const s = ease.back(clamp(p * 4)) * (1 + 0.06 * Math.sin(p * 30));
+  const s = ease.back(clamp(p * 4)) * (1 + 0.05 * Math.sin(p * 22) * (1 - p) ** 2);
   const a = 1 - ease.in(clamp((p - 0.7) / 0.3));
   g.translate(x, y - p * o.size * 0.3);
   g.rotate(o.rot ?? -0.08);

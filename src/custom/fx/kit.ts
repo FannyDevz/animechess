@@ -203,13 +203,15 @@ export function flash(ctx: FxContext, color: string, delay = 0, strength = 0.45)
   el.className = 'fx-flash';
   el.style.background = color;
   ctx.layer.append(el);
-  play(el, [{ opacity: 0 }, { opacity: strength, offset: 0.2 }, { opacity: 0 }], 420, delay);
+  play(el, [{ opacity: 0 }, { opacity: strength, offset: 0.22 }, { opacity: strength * 0.45, offset: 0.5 }, { opacity: 0 }], 560, delay);
 }
 
 /** Papan bergetar. */
 export function shake(ctx: FxContext, strength = 7, delay = 0) {
-  ctx.board.animate(
-    [0, -1, 0.85, -0.6, 0.4, 0].map((k, i) => ({ transform: `translate(${k * strength}px, ${(i % 2 ? 0.4 : -0.3) * strength}px)` })),
-    { duration: 380, delay, easing: 'linear' },
-  );
+  // Getaran meredam: dua gelombang berbeda frekuensi, makin lama makin kecil.
+  const frames = Array.from({ length: 25 }, (_, i) => {
+    const p = i / 24, k = strength * 0.8 * (1 - p) ** 2;
+    return { transform: `translate(${Math.sin(p * Math.PI * 9) * k}px, ${Math.sin(p * Math.PI * 7) * k * 0.5}px)` };
+  });
+  ctx.board.animate(frames, { duration: 460, delay, easing: 'linear' });
 }

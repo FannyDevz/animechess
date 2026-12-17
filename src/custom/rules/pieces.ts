@@ -117,7 +117,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
     [
       atk(shoot(DIAGONAL, 3), { e: 'burn', who: 'nearTarget', n: 1 }),
       atk(shoot(DIAGONAL, 7, { kill: false }), { e: 'freeze', who: 'target', turns: 3, illusion: true }),
-      atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'burn', who: 'target' }, { e: 'burn', who: 'nearTarget' }),
+      atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'burn', who: 'target', black: true }, { e: 'burn', who: 'nearTarget', black: true }),
     ],
     evade(),
   ),
@@ -216,14 +216,14 @@ export const PIECE_RULES: Record<string, PieceRule> = {
     // Disederhanakan: Amenotejikara (tukar posisi) → lompat ke petak kosong dalam 3 petak, 1× tiap 4 giliran.
     [queen, step(WITHIN_3, 1, { leap: true, mode: 'move', once: 'amenotejikara', every: 4 })],
     // Disederhanakan: Kirin tanpa giliran persiapan.
-    [plain, atk(shoot(AROUND, 3), { e: 'burn', who: 'nearTarget', n: 1 }), atk(shoot(STRAIGHT, 4, { pierce: ALL }))],
+    [plain, atk(shoot(AROUND, 3), { e: 'burn', who: 'nearTarget', n: 1, black: true }), atk(shoot(STRAIGHT, 4, { pierce: ALL }))],
     evade(1, { every: 6 }),
   ),
   subaru: rule(
     [queen],
     [plain, plain, plain],
-    // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat), maks 2×.
-    evade(2),
+    // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat), tanpa batas.
+    evade(Infinity),
   ),
   luffy: rule(
     [queen, step(STRAIGHT, 5, { mode: 'capture' })],
@@ -233,7 +233,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   sukuna: rule(
     [queen],
-    // Disederhanakan: Malevolent Shrine tanpa cooldown (tetap butuh 3 energi).
+    // Disederhanakan: Malevolent Shrine tanpa cooldown (dibatasi biaya energinya).
     [atk(shoot(STRAIGHT, 4)), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }), atk(self, { e: 'kill', who: 'area5Self' })],
     immune('burn', 'freeze'),
   ),
@@ -255,7 +255,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   anos: rule(
     [queen],
     // Disederhanakan: Venuzdonoa → Tembak musuh mana pun dalam garis tanpa batas.
-    [atk(shoot(STRAIGHT, 4)), atk(self, { e: 'revive', what: 'piece' }), atk(shoot(AROUND, 7))],
+    [atk(shoot(STRAIGHT, 4)), atk(self, { e: 'revive', what: 'chosen' }), atk(shoot(AROUND, 7))],
     { p: 'revive' },
   ),
   makima: rule(
@@ -272,7 +272,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   gilgamesh: rule(
     [queen],
-    [atk(shoot(AROUND, 4, { pierce: 1 })), atk(shoot(AROUND, 4, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
+    [atk(shoot(AROUND, 4, { pierce: 1 })), atk(shoot(AROUND, 4, { kill: false }), { e: 'freeze', who: 'target', turns: 3, chain: true }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
     immune('mind'),
   ),
 
