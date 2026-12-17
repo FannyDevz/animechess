@@ -146,6 +146,22 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(at(state, 'e6')?.blackFire).toBe(true);
   });
 
+  it('Full Counter Meliodas memantulkan serangan selama 3 giliran lawan', () => {
+    let state = setup([...KINGS, 'wq d4 meliodas', 'br d8', 'bn f5']);
+    state.pieces[2].tier = 1;
+    state = apply(state, attack('d4', 'd4'));
+    expect(at(state, 'd4')?.counterLeft).toBe(3);
+    state = apply(state, move('d8', 'd4'));
+    expect(at(state, 'd4')?.hero).toBe('meliodas');
+    expect(state.pieces.some((p) => p.type === 'r')).toBe(false);
+    state = apply(state, move('a1', 'a2'));
+    for (let i = 0; i < 2; i++) {
+      state = wait(state);
+      state = apply(state, move(i ? 'a1' : 'a2', i ? 'a2' : 'a1'));
+    }
+    expect(at(state, 'd4')?.counterLeft).toBeUndefined();
+  });
+
   it('Kontrak Makima membuat musuh di sebelahnya pindah pihak', () => {
     let state = setup([...KINGS, 'wq d4 makima', 'bn e5']);
     state.pieces[2].tier = 2;

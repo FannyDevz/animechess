@@ -1058,7 +1058,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     attacks: [
       tr('Gum-Gum Pistol — Shoot straight 3 squares.', 'Gomu Gomu no Pistol — Tembak lurus 3 petak.'),
       tr('Gear Second — capture the target, then move 2 more squares.', 'Gear Second — tangkap target lalu gerak lagi 2 petak.'),
-      tr('Gear 5: Bajrang Gun — capture the target + 2 enemies (not the King) in 3×3.', 'Gear 5: Bajrang Gun — tangkap target + 2 musuh (bukan Raja) di 3×3.'),
+      tr('Gear 4: Kong Gun — capture the target + 2 enemies (not the King) in 3×3.', 'Gear 4: Kong Gun — tangkap target + 2 musuh (bukan Raja) di 3×3.'),
     ],
     passive: tr('Rubber Body: immune to straight Shots (lightning/bullets).', 'Tubuh Karet: kebal Tembak lurus (petir/peluru).'),
   },
@@ -1087,7 +1087,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Slash — capture the target.', 'Tebasan — tangkap target.'),
-      tr('Full Counter — until your next turn, a Shot that hits Meliodas bounces back and kills the shooter.', 'Full Counter — sampai giliranmu berikutnya, Tembak yang mengenai Meliodas memantul membunuh penembaknya.'),
+      tr('Full Counter — for 3 turns, any attack on Meliodas bounces back and kills the attacker (a King only has its attack cancelled).', 'Full Counter — selama 3 giliran, serangan apa pun ke Meliodas memantul membunuh penyerangnya (Raja hanya dibatalkan serangannya).'),
       tr('Assault Mode — capture the target + 2 enemies (not the King) in 3×3.', 'Mode Assault — tangkap target + 2 musuh (bukan Raja) di 3×3.'),
     ],
     passive: tr('Demon: survives 1 capture.', 'Iblis: bertahan dari 1 tangkapan.'),

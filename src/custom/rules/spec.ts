@@ -82,6 +82,7 @@ export type Effect =
   | { e: 'burn'; who: Who; n?: number; black?: true }
   /** 'ally' = satu sekutu di sebelahnya (yang paling berharga). */
   | { e: 'shield'; who: 'self' | 'nearSelf' | 'ally'; turns: number }
+  | { e: 'counter'; turns: number }
   /** Hapus Perisai, Beku, dan Bakar dari semua bidak di area. */
   | { e: 'cleanse'; who: Who }
   /** Hapus pasif target selamanya. */
@@ -205,6 +206,7 @@ function power({ hit, effects = [] }: Attack): number {
       case 'freeze': score += effect.turns * 0.5 + (reach - 1) * 0.5; break;
       case 'burn': score += reach * 0.75 + 0.25; break;
       case 'shield': score += effect.who === 'nearSelf' ? 2 : 1; break;
+      case 'counter': score += 1; break;
       case 'disarm': score += 2; break;
       case 'again': case 'strip': score += 1; break;
       case 'revive': score += effect.what === 'pawn' ? 2 : 4; break;

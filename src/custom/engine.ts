@@ -35,6 +35,10 @@ export interface Piece {
   /** Beku karena rantai (Enkidu): rantainya terlihat selama beku. */
   chained?: boolean;
   shieldLeft?: number;
+  /** Karakter pemberi Perisai; menentukan tampilannya di petak (zirah Reiner, kristal Eren). */
+  shieldSkin?: string;
+  /** Sisa giliran lawan selama Full Counter: serangan yang mengenainya dipantulkan. */
+  counterLeft?: number;
   immuneLeft?: number;
   burnLeft?: number;
   /** Bakar dari Amaterasu: apinya hitam. */
@@ -580,6 +584,8 @@ interface Blow {
   noRevive?: boolean;
   /** Mati karena status atau pengorbanan: tidak bisa dielak. */
   sure?: boolean;
+  /** Serangan hasil pantulan: tidak dipantulkan lagi. */
+  reflected?: boolean;
 }
 
 const use = (piece: Piece, key: string, value = (piece.used?.[key] ?? 0) + 1) => (piece.used = { ...piece.used, [key]: value });
@@ -612,6 +618,11 @@ function tryEvade(state: State, piece: Piece): boolean {
 function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' | 'dead' {
   if (!state.pieces.includes(target)) return 'dead';
   if (!blow.direct && target.type === 'k') return 'saved';
+  // Full Counter: serangan musuh berbalik ke penyerangnya. Raja tidak mati, serangannya hanya batal.
+  if (target.counterLeft && blow.by && blow.by.color !== target.color && !blow.reflected) {
+    kill(state, blow.by, { by: target, color: target.color, direct: false, sure: true, reflected: true }, back);
+    return 'saved';
+  }
   if (!blow.sure) {
     const guardian = target.hero && alliesOf(state, target).find((a) => distance(a.square, target.square) === 1 && has(a, 'takeHit')?.ally === target.hero);
     if (guardian) {
@@ -697,7 +708,7 @@ function freeze(state: State, target: Piece, turns: number, source: Color, statu
 
 function respawn(state: State, piece: Piece) {
   const square = respawnSquare(state, piece);
-  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, shieldLeft: undefined, burnLeft: undefined });
+  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, shieldLeft: undefined, counterLeft: undefined, burnLeft: undefined });
 }
 
 /** Menghidupkan Pion yang gugur di petak `square`. */
@@ -860,11 +871,15 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
           if (effect.black && v.burnLeft) v.blackFire = true;
         });
         break;
+      case 'counter':
+        me.counterLeft = effect.turns;
+        break;
       case 'shield': {
         const near = alliesOf(state, me).filter((a) => distance(a.square, me.square) === 1 && !resists(state, a, null, color)).sort(byValue);
         const list = effect.who === 'self' ? [me] : effect.who === 'ally' ? near.slice(0, 1) : near;
         for (const p of list) {
           p.shielded = true;
+          p.shieldSkin = me.hero;
           p.shieldLeft = Math.max(p.shieldLeft ?? 1, effect.turns);
         }
         break;
@@ -1039,6 +1054,7 @@ function endTurn(state: State) {
         state.pieces = state.pieces.filter((x) => x.id !== p.id);
       }
     }
+    if (p.color === next && p.counterLeft) p.counterLeft = p.counterLeft > 1 ? p.counterLeft - 1 : undefined;
     if (p.color === next && p.shielded) {
       // perisai sudah melewati giliran lawan
       const left = (p.shieldLeft ?? 1) - 1;

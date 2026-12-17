@@ -161,6 +161,8 @@ function effectText(e: Effect): string {
         (e.illusion ? tr(' (illusion)', ' (ilusi)') : '');
     case 'burn':
       return tr(`Burn ${whoText(e.who, e.n)}`, `${capital(whoText(e.who, e.n))} terkena Bakar`);
+    case 'counter':
+      return tr(`Reflect every attack back at the attacker for ${turns(e.turns)}`, `Pantulkan setiap serangan ke penyerangnya selama ${turns(e.turns)}`);
     case 'shield':
       return e.who === 'self' ? tr(`Shield itself for ${turns(e.turns)}`, `Perisai untuk diri sendiri ${turns(e.turns)}`)
         : e.who === 'ally' ? tr(`Shield 1 adjacent ally for ${turns(e.turns)}`, `Perisai untuk 1 sekutu di sebelahnya ${turns(e.turns)}`)

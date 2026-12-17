@@ -248,8 +248,8 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   meliodas: rule(
     [queen],
-    // Disederhanakan: Full Counter → Perisai untuk diri sendiri sampai giliran berikutnya.
-    [plain, atk(self, { e: 'shield', who: 'self', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+    // Full Counter: 3 giliran lawan, setiap serangan yang mengenainya dipantulkan.
+    [plain, atk(self, { e: 'counter', turns: 3 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
     evade(),
   ),
   anos: rule(

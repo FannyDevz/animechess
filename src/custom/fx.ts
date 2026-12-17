@@ -1,7 +1,7 @@
 // Animasi aksi di atas papan. Dibaca dari selisih state sebelum dan sesudah aksi, jadi cocok untuk jurus apa pun.
 // Karakter yang punya animasi khas (fx/heroes.ts) memakai miliknya; yang belum memakai animasi umum.
 import type { Action, Piece, State } from './engine';
-import { beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
+import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
 import { HERO_FX } from './fx/heroes';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
 import { playMove } from './move-sound';
@@ -95,7 +95,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     }
     // Tampilan beku juga menunggu pukulannya mendarat.
     const target = cell(piece.square);
-    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', !!piece.burnLeft && !old.burnLeft && 'burning', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
+    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
     if (!target || !fresh.length || impact <= 0) continue;
     target.classList.remove(...fresh);
     setTimeout(() => target.classList.add(...fresh), impact * SLOW);
@@ -156,6 +156,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       const ghost = add('ghost', old.square);
       if (ghost) {
         ghost.innerHTML = art(old); // potret dari gambar roster sendiri
+        layer.prepend(ghost); // di bawah kanvas, supaya tidak menutupi efek jurus
         ghost.animate(
           [{ transform: 'scale(1) rotate(0)', opacity: 1, filter: 'brightness(1)' }, { transform: 'scale(1.1) rotate(-6deg)', opacity: 1, filter: 'brightness(3)', offset: 0.25 }, { transform: 'scale(.4) rotate(18deg)', opacity: 0 }],
           { duration: 520, delay, easing: 'ease-in', fill: 'both' },
@@ -179,6 +180,25 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const own = old.hero && old.color !== me.color ? HERO_FX[old.hero]?.survived : undefined;
     const at = spot(old.square);
     if (own && piece && at && !died(old) && JSON.stringify(piece.used) !== JSON.stringify(old.used)) own(ctx, piece, at, impact + 100);
+  }
+
+  // Full Counter: kubah berkilat di pemiliknya, lalu kilatan balik menghantam penyerang.
+  for (const old of before.pieces) {
+    if (!old.counterLeft || old.color === me.color || !now.has(old.id)) continue;
+    const at = spot(old.square);
+    const back = spot(action.from);
+    if (!at || !back || !(died(me) || ctx.target === old.square)) continue;
+    const st = ctx.stage();
+    st.act(impact, 520, (g, p) => {
+      shockRing(g, at.x, at.y, p, at.size * 1.4, '#3dffa0', 7);
+      glow(g, at.x, at.y, at.size * (1 - p * 0.5), '#eafff4', 1 - p);
+    });
+    st.act(impact + 120, 420, (g, p, ms) => {
+      const fade = 1 - ease.in(p);
+      beamLine(g, at.x, at.y, back.x, back.y, ease.out(Math.min(1, p * 3)), ms, { layers: ['#14c46c', '#3dffa0', '#ffffff'], width: at.size * 0.4 * fade + 1, fade });
+    });
+    st.act(impact + 260, 600, (g, ms) => burst(g, back.x, back.y, ms, { colors: ['#3dffa0', '#ffffff'], count: 24, speed: at.size * 1.3, life: 550, seed: 79 }));
+    st.act(impact + 100, 900, (g, p) => bang(g, 'COUNTER!', at.x, at.y - at.size * 0.8, p, { size: at.size * 0.34, color: '#3dffa0' }));
   }
 
   // 4. Status baru.

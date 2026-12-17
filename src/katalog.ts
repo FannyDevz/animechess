@@ -290,7 +290,6 @@ function render() {
         cell.append(span);
         addStatus(cell, piece);
         if (piece.color === state.timeStop) cell.classList.add('timestop');
-        if (piece.shielded) cell.classList.add('shielded');
       }
       cell.ariaLabel = label;
       cell.addEventListener('click', () => onSquare(square));

@@ -12,7 +12,7 @@ type G = CanvasRenderingContext2D;
 
 // ----- Bahan bersama -----
 
-function scene(ctx: FxContext) {
+export function scene(ctx: FxContext) {
   const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
   const to = ctx.spot(ctx.target) ?? from;
   if (!from || !to) return null;
@@ -23,16 +23,16 @@ function scene(ctx: FxContext) {
 }
 
 /** Titik sejauh `d` piksel dari `p` ke arah `a`. */
-const polar = (p: Point, a: number, d: number): Point => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, size: p.size });
+export const polar = (p: Point, a: number, d: number): Point => ({ x: p.x + Math.cos(a) * d, y: p.y + Math.sin(a) * d, size: p.size });
 
-const veil = (st: Stage, at: number, dur: number, color: string, strength = 0.6) =>
+export const veil = (st: Stage, at: number, dur: number, color: string, strength = 0.6) =>
   st.act(at, dur, (g, p) => {
     g.globalCompositeOperation = 'source-over';
     g.fillStyle = rgba(color, ease.pulse(p, 0.12, 0.78) * strength);
     g.fillRect(0, 0, st.w, st.h);
   });
 
-const title = (st: Stage, at: number, text: string, x: number, y: number, S: number, color: string, scale = 0.34) =>
+export const title = (st: Stage, at: number, text: string, x: number, y: number, S: number, color: string, scale = 0.34) =>
   st.act(at, 1100, (g, p) => {
     const size = Math.min(S * scale, st.w / (text.length * 0.7));
     const half = text.length * size * 0.34;
@@ -40,7 +40,7 @@ const title = (st: Stage, at: number, text: string, x: number, y: number, S: num
   });
 
 /** Letusan hantaman di satu titik. */
-function hit(st: Stage, at: number, to: Point, a: string, b: string, size = 1, freeze = 70) {
+export function hit(st: Stage, at: number, to: Point, a: string, b: string, size = 1, freeze = 70) {
   const S = to.size * size;
   if (freeze) st.freeze(at, freeze);
   st.act(at, 520, (g, p) => fireball(g, to.x, to.y, p, S * 0.9, a, '#ffffff'));
@@ -71,7 +71,7 @@ function chain(g: G, a: Point, b: Point, reach: number, color: string, alpha = 1
 }
 
 /** Senjata (pedang atau tombak) dengan ujung di (x, y), menghadap `a`. */
-function weapon(g: G, x: number, y: number, a: number, length: number, blade: string, grip: string, spear = false) {
+export function weapon(g: G, x: number, y: number, a: number, length: number, blade: string, grip: string, spear = false) {
   const w = length * (spear ? 0.05 : 0.085);
   const head = length * (spear ? 0.26 : 0.68);
   g.save();
@@ -159,46 +159,132 @@ export const subaru: HeroFx = {
 };
 
 // ----- Luffy -----
-// Lengan karet yang melar, Gear Second beruap merah muda, dan kepalan raksasa Gear 5.
-const RUBBER = '#f2b183';
+// Lengan karet yang melar, rentetan tinju beruap merah muda (Gear Second), dan kepalan Haki raksasa yang dimampatkan lalu dilepas (Gear 4).
+const RUBBER = '#f4bd92';
+const SKIN_LINE = '#5a2418';
 const STEAM = '#ff8fa3';
+const HAKI = '#ff2d3f';
 
-/** Kepalan tangan (dilihat dari depan arah pukul). */
-function fist(g: G, x: number, y: number, r: number, a: number, skin = RUBBER) {
+/** Kepalan menghadap arah `a` (dari samping): punggung tangan, empat jari terlipat, dan ibu jari. */
+export function fist(g: G, x: number, y: number, r: number, a: number, haki = false) {
+  if (r <= 0) return;
   g.save();
   g.translate(x, y);
   g.rotate(a);
+  g.scale(r, Math.cos(a) < 0 ? -r : r); // ibu jari tetap di bawah saat memukul ke kiri
   g.globalCompositeOperation = 'source-over';
-  g.fillStyle = skin;
-  g.strokeStyle = '#4a1f14';
-  g.lineWidth = Math.max(1.5, r * 0.09);
-  g.beginPath();
-  g.ellipse(0, 0, r * 0.85, r, 0, 0, TAU);
-  g.fill();
-  g.stroke();
-  for (let i = 0; i < 4; i++) {
-    g.beginPath();
-    g.ellipse(r * 0.55, (i - 1.5) * r * 0.45, r * 0.42, r * 0.23, 0, 0, TAU);
+  const skin = g.createLinearGradient(0, -1, 0, 1);
+  skin.addColorStop(0, haki ? '#5b2a3a' : '#ffd9b4');
+  skin.addColorStop(0.55, haki ? '#24101c' : RUBBER);
+  skin.addColorStop(1, haki ? '#0a0308' : '#d98c66');
+  g.lineWidth = haki ? 0.05 : 0.09;
+  g.lineJoin = 'round';
+  g.strokeStyle = haki ? HAKI : SKIN_LINE;
+  const paint = () => {
+    g.fillStyle = skin;
     g.fill();
     g.stroke();
-  }
+  };
+  const capsule = (x1: number, y1: number, x2: number, y2: number, w: number) => {
+    const t = Math.atan2(y2 - y1, x2 - x1);
+    g.beginPath();
+    g.arc(x1, y1, w, t + Math.PI / 2, t - Math.PI / 2);
+    g.arc(x2, y2, w, t - Math.PI / 2, t + Math.PI / 2);
+    g.closePath();
+    paint();
+  };
+  // Pergelangan dan punggung tangan.
+  g.beginPath();
+  g.moveTo(-1.05, -0.5);
+  g.quadraticCurveTo(-0.55, -0.95, 0.35, -0.92);
+  g.lineTo(0.45, 0.85);
+  g.quadraticCurveTo(-0.4, 0.95, -1.05, 0.5);
+  g.closePath();
+  paint();
+  for (let i = 0; i < 4; i++) capsule(0.3, -0.69 + i * 0.45, 0.82 - Math.abs(i - 1.3) * 0.07, -0.69 + i * 0.45, 0.23);
+  capsule(-0.35, 0.62, 0.42, 0.42, 0.24); // ibu jari menyilang
+  g.strokeStyle = haki ? 'rgba(255,190,200,0.85)' : 'rgba(255,255,255,0.8)';
+  g.lineCap = 'round';
+  g.lineWidth = 0.08;
+  g.beginPath();
+  g.moveTo(-0.6, -0.62);
+  g.quadraticCurveTo(-0.15, -0.8, 0.25, -0.72);
+  g.stroke();
   g.restore();
 }
 
-/** Lengan melar: garis tebal dari bahu ke kepalan, sedikit bergoyang. */
-function rubberArm(g: G, a: Point, x: number, y: number, width: number, wob: number) {
-  const mx = (a.x + x) / 2, my = (a.y + y) / 2 + wob;
+/** Lengan melar dari bahu ke kepalan; `wob` = lenturan saat memantul. */
+function rubberArm(g: G, a: Point, x: number, y: number, width: number, wob: number, haki = false) {
+  const len = Math.hypot(x - a.x, y - a.y) || 1;
+  const nx = -(y - a.y) / len, ny = (x - a.x) / len;
+  const mx = (a.x + x) / 2 + nx * wob, my = (a.y + y) / 2 + ny * wob;
   g.globalCompositeOperation = 'source-over';
   g.lineCap = 'round';
-  for (const [w, color] of [[width + 3, '#4a1f14'], [width, RUBBER]] as const) {
+  const layers: [number, string][] = [[width + Math.max(2, width * 0.2), haki ? HAKI : SKIN_LINE], [width, haki ? '#1c0a16' : RUBBER], [width * 0.22, haki ? '#7a2b45' : '#ffdcbc']];
+  layers.forEach(([w, color], i) => {
+    const lift = i === 2 ? width * 0.2 : 0; // garis kilau di sisi atas
     g.lineWidth = w;
     g.strokeStyle = color;
     g.beginPath();
-    g.moveTo(a.x, a.y);
-    g.quadraticCurveTo(mx, my, x, y);
+    g.moveTo(a.x + nx * lift, a.y + ny * lift);
+    g.quadraticCurveTo(mx + nx * lift, my + ny * lift, x + nx * lift, y + ny * lift);
+    g.stroke();
+  });
+}
+
+/** Petir bergerigi dari (x, y) ke arah `a`; bentuknya berganti tiap beberapa bingkai. */
+function bolt(g: G, x: number, y: number, a: number, length: number, ms: number, seed: number, color: string, alpha: number) {
+  if (alpha <= 0.02) return;
+  const rand = rng(seed + Math.floor(ms / 60) * 31);
+  const pts: [number, number][] = [[x, y]];
+  for (let i = 1; i <= 5; i++) {
+    const d = (length * i) / 5, off = (rand() - 0.5) * length * 0.32;
+    pts.push([x + Math.cos(a) * d - Math.sin(a) * off, y + Math.sin(a) * d + Math.cos(a) * off]);
+  }
+  g.globalCompositeOperation = 'source-over';
+  g.lineCap = 'round';
+  g.lineJoin = 'miter';
+  for (const [width, stroke] of [[length * 0.09, rgba(color, alpha)], [length * 0.038, rgba('#090006', alpha)]] as const) {
+    g.lineWidth = width;
+    g.strokeStyle = stroke;
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
     g.stroke();
   }
 }
+
+/** Bintang hantaman bergaya komik. */
+export function starburst(st: Stage, at: number, to: Point, r: number, color: string) {
+  st.act(at, 320, (g, p) => {
+    g.globalCompositeOperation = 'source-over';
+    for (const [scale, fill] of [[1, color], [0.66, '#ffffff']] as const) {
+      const rr = r * scale * ease.back(clamp(p * 3));
+      g.fillStyle = rgba(fill, 1 - ease.in(p));
+      g.beginPath();
+      for (let i = 0; i < 24; i++) {
+        const d = i % 2 ? rr * 0.48 : rr * (0.85 + 0.3 * Math.sin(i * 5.3));
+        const t = (i / 24) * TAU;
+        g.lineTo(to.x + Math.cos(t) * d, to.y + Math.sin(t) * d);
+      }
+      g.fill();
+    }
+  });
+}
+
+/** Uap merah muda mengepul dari tubuh. */
+const steam = (st: Stage, at: number, dur: number, from: Point) =>
+  st.act(at, dur, (g, p, ms) => {
+    const S = from.size, a = ease.pulse(p, 0.15, 0.75);
+    glow(g, from.x, from.y, S * 0.9, STEAM, 0.55 * a);
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < 14; i++) {
+      const q = (ms / 620 + i / 14) % 1;
+      g.fillStyle = rgba(i % 3 ? '#ffd3dc' : STEAM, (1 - q) * 0.7 * a);
+      g.beginPath();
+      g.arc(from.x + Math.sin(i * 9.1 + q * 5) * S * (0.25 + q * 0.3), from.y + S * (0.35 - q * 1.3), S * (0.07 + q * 0.13), 0, TAU);
+      g.fill();
+    }
+  });
 
 export const luffy: HeroFx = {
   attack(ctx, tier) {
@@ -207,70 +293,118 @@ export const luffy: HeroFx = {
     const { st, from, to, ang, others, t0, S } = s;
 
     if (tier === 0) {
-      // Pistol: tarik ke belakang, lalu kepalan melesat dan memantul kembali.
-      st.act(t0, 900, (g, p, ms) => {
-        const t = ms < 300 ? -0.3 * ease.out(ms / 300) : ms < 460 ? lerp(-0.3, 1, ease.in((ms - 300) / 160)) : ms < 600 ? 1 : lerp(1, 0, ease.out(clamp((ms - 600) / 300)));
+      // Pistol: lengan ditarik jauh ke belakang, melesat, lalu menjepret kembali sambil bergoyang.
+      const fly = 330, land = 470;
+      st.act(t0, 980, (g, p, ms) => {
+        const t = ms < fly ? -0.42 * ease.out(ms / fly) : ms < land ? lerp(-0.42, 1, ease.in((ms - fly) / (land - fly))) : ms < 640 ? 1 : lerp(1, 0, ease.back(clamp((ms - 640) / 300)));
         const x = lerp(from.x, to.x, t), y = lerp(from.y, to.y, t);
+        const wob = ms > 640 ? Math.sin(ms / 28) * S * 0.22 * clamp(1 - (ms - 640) / 340) : 0;
         g.globalAlpha = 1 - clamp((p - 0.9) * 10);
-        rubberArm(g, from, x, y, S * 0.14, Math.sin(ms / 35) * S * 0.12 * clamp((ms - 600) / 100));
-        fist(g, x, y, S * 0.24, ang);
+        rubberArm(g, from, x, y, S * 0.22, wob);
+        fist(g, x, y, S * 0.36, ang);
       });
-      const end = t0 + 460;
-      hit(st, end, to, '#ff6b4a', '#ffe0c2', 0.9, 80);
-      title(st, end + 40, 'PISTOL!', to.x, to.y - S * 0.9, S, '#ffd84d', 0.3);
-      shake(ctx, 6, end);
+      st.act(t0 + fly, 260, (g, p) => {
+        for (const off of [-0.34, 0, 0.34]) bladeLine(g, from.x - Math.sin(ang) * off * S, from.y + Math.cos(ang) * off * S, to.x - Math.sin(ang) * off * S, to.y + Math.cos(ang) * off * S, ease.out(p), 1 - p, { color: '#ffffff', width: S * 0.07 });
+      });
+      const end = t0 + land;
+      starburst(st, end, to, S * 1.1, '#ffd84d');
+      hit(st, end, to, '#ff6b4a', '#ffe0c2', 0.9, 90);
+      title(st, end + 40, 'PISTOL!', to.x, to.y - S * 0.95, S, '#ffd84d', 0.34);
+      shake(ctx, 7, end);
       return end;
     }
 
     if (tier === 1) {
-      // Gear Second: uap mengepul, melesat hampir tak terlihat, lalu pukulan jet.
-      st.act(t0, 900, (g, p, ms) => {
-        glow(g, from.x, from.y, S * 0.9 * ease.pulse(p, 0.2, 0.7), STEAM, 0.55);
-        embers(g, from.x, from.y + S * 0.3, ms, { colors: ['#ffffff', STEAM], count: 26, width: S * 0.8, rise: S * 1.3, size: S * 0.1, life: 700 });
+      // Gear Second: uap mengepul, lalu rentetan tinju jet menghujani sasaran dan satu pukulan penutup.
+      steam(st, t0, 1700, from);
+      for (const [i, k] of [0.3, 0.55, 0.8].entries()) ghost(ctx, { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), size: S }, ctx.art(ctx.me), { delay: t0 + 320 + i * 35, ms: 280, tint: STEAM });
+      const rand = rng(83);
+      for (let i = 0; i < 12; i++) {
+        const off = (rand() - 0.5) * S * 1.1, deep = (rand() - 0.5) * S * 0.4;
+        const tx = to.x - Math.sin(ang) * off + Math.cos(ang) * deep, ty = to.y + Math.cos(ang) * off + Math.sin(ang) * deep;
+        const at = t0 + 360 + i * 48;
+        st.act(at, 260, (g, p) => {
+          const k = ease.out(clamp(p * 1.8));
+          const x = lerp(from.x, tx, k), y = lerp(from.y, ty, k);
+          const tail = { x: lerp(from.x, x, 0.5), y: lerp(from.y, y, 0.5), size: S };
+          const fade = 1 - ease.in(p);
+          bladeLine(g, tail.x, tail.y, x, y, 1, 0.85 * fade, { color: STEAM, core: '#ffdcbc', width: S * 0.3 });
+          g.globalAlpha = fade;
+          fist(g, x, y, S * 0.3, ang);
+        });
+        st.act(at + 80, 220, (g, p) => shockRing(g, tx, ty, p, S * 0.55, '#ffffff', 3));
+      }
+      const end = t0 + 1110;
+      st.act(end - 150, 400, (g, p) => {
+        const k = ease.in(clamp(p * 2.6));
+        const x = lerp(from.x, to.x, k), y = lerp(from.y, to.y, k);
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+        rubberArm(g, from, x, y, S * 0.2, 0);
+        glow(g, x, y, S * 0.8, STEAM, 0.8);
+        fist(g, x, y, S * 0.44, ang);
       });
-      for (const [i, k] of [0.25, 0.5, 0.75].entries()) ghost(ctx, { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), size: S }, ctx.art(ctx.me), { delay: t0 + 380 + i * 40, ms: 300, tint: STEAM });
-      const end = t0 + 540;
-      st.act(end - 140, 300, (g, p) => {
-        const x = lerp(from.x, to.x, ease.in(clamp(p * 2.2))), y = lerp(from.y, to.y, ease.in(clamp(p * 2.2)));
-        bladeLine(g, from.x, from.y, x, y, 1, 1 - p, { color: STEAM, width: S * 0.3 });
-        g.globalAlpha = 1 - ease.in(p);
-        fist(g, x, y, S * 0.27, ang, '#e88a72');
-      });
-      hit(st, end, to, STEAM, '#ffffff', 1.1, 90);
-      title(st, end + 40, 'JET!', to.x, to.y - S * 0.9, S, STEAM);
-      shake(ctx, 8, end);
+      starburst(st, end, to, S * 1.35, STEAM);
+      hit(st, end, to, STEAM, '#ffffff', 1.2, 110);
+      title(st, end + 40, 'JET GATLING!', to.x, to.y - S * 1.05, S, STEAM, 0.34);
+      shake(ctx, 4, t0 + 450);
+      shake(ctx, 10, end);
       return end;
     }
 
-    // Bajrang Gun: rambut putih, awan, kepalan raksasa jatuh dari langit ke sasaran.
-    veil(st, t0, 2500, '#1b0d3a', 0.5);
-    st.act(t0, 2400, (g, p, ms) => {
-      glow(g, from.x, from.y, S * 1.3 * ease.pulse(p, 0.15, 0.8), '#ffffff', 0.7);
-      g.globalAlpha = ease.pulse(p, 0.15, 0.8);
-      for (let i = 0; i < 8; i++) {
-        const a = (i / 8) * TAU + ms / 700;
-        smokeCloud(g, from.x + Math.cos(a) * S * 0.55, from.y + Math.sin(a) * S * 0.3, 0.35, S * 0.3, i + 3);
+    // Gear 4 — Kong Gun: tubuh berlapis Haki memantul-mantul, lengan dimampatkan jadi kepalan raksasa, lalu dilepas.
+    const release = t0 + 1350;
+    const end = release + 190;
+    const bounce = (ms: number) => -Math.abs(Math.sin(ms / 130)) * S * 0.22;
+    veil(st, t0, 2500, '#22040a', 0.55);
+    steam(st, t0, 2300, from);
+    // Aura Haki dan pantulan di lantai.
+    st.act(t0, 2200, (g, p, ms) => {
+      const a = ease.pulse(p, 0.1, 0.8);
+      glow(g, from.x, from.y + bounce(ms), S * 1.5, HAKI, 0.6 * a);
+      g.globalAlpha = a;
+      for (let i = 0; i < 3; i++) bolt(g, from.x, from.y + bounce(ms), (i / 3) * TAU + ms / 700, S * 0.9, ms, i * 13 + 3, HAKI, 0.55);
+    });
+    for (let i = 0; i < 4; i++) st.act(t0 + i * 205, 360, (g, p) => ripple(g, from.x, from.y + S * 0.4, p, S * 1.2, '#ff8fa3', 3));
+    title(st, t0 + 80, 'GEAR 4!', from.x, from.y - S * 1.5, S, '#ff5a6e', 0.4);
+    // Kepalan membesar sambil ditarik mundur, lengannya mengerut.
+    const back = polar(from, ang, -S * 0.75);
+    st.act(t0 + 450, release - t0 - 450, (g, p, ms) => {
+      const k = ease.back(clamp(p * 1.7));
+      const shake = Math.sin(ms / 18) * S * 0.04 * p;
+      const x = lerp(from.x, back.x, ease.out(p)) + shake, y = lerp(from.y, back.y, ease.out(p)) + bounce(ms + 450) * (1 - p);
+      glow(g, x, y, S * 2 * k, HAKI, 0.5);
+      rubberArm(g, from, x, y, S * 0.5 * (1 - 0.4 * p), 0, true);
+      fist(g, x, y, S * 0.9 * k, ang, true);
+      // Pegas: cincin tenaga menyempit ke kepalan.
+      for (let i = 0; i < 3; i++) {
+        const q = (p * 3 + i / 3) % 1;
+        g.strokeStyle = rgba('#ffd0d6', q * 0.9);
+        g.lineWidth = 3;
+        g.beginPath();
+        g.arc(x, y, S * (1.8 - 1.4 * q), 0, TAU);
+        g.stroke();
       }
     });
-    title(st, t0 + 120, 'GEAR 5!', from.x, from.y - S, S, '#ffffff', 0.36);
-    const end = t0 + 1500;
-    const R = S * 1.5;
-    st.act(t0 + 500, end - t0 - 500, (g, p) => {
-      const k = p < 0.6 ? 0 : ease.in((p - 0.6) / 0.4);
-      const sky = { x: to.x - S * 0.8, y: Math.max(R * 0.7, to.y - S * 3) };
-      const x = lerp(sky.x, to.x, k), y = lerp(sky.y, to.y, k);
-      const r = R * ease.back(clamp(p / 0.55));
-      rubberArm(g, from, x, y, r * 0.5, 0);
-      glow(g, x, y, r * 1.5, '#ff3b2f', 0.5);
-      fist(g, x, y, r, Math.PI / 2, '#8c2f2a');
-      bladeLine(g, x - r * 0.8, y - r, x + r * 0.5, y + r * 0.8, 1, p, { color: '#ffd84d', width: r * 0.12 });
+    // Dilepas: kepalan melesat lurus ke sasaran.
+    st.act(release, 560, (g, p, ms) => {
+      const k = ease.in(clamp(p * 2.9));
+      const x = lerp(back.x, to.x, k), y = lerp(back.y, to.y, k);
+      g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+      for (const off of [-0.6, 0, 0.6]) bladeLine(g, back.x - Math.sin(ang) * off * S, back.y + Math.cos(ang) * off * S, x - Math.sin(ang) * off * S, y + Math.cos(ang) * off * S, 1, 1 - p, { color: off ? '#ffd0d6' : HAKI, width: S * 0.16 });
+      rubberArm(g, from, x, y, S * 0.34, 0, true);
+      glow(g, x, y, S * 2.2, HAKI, 0.55);
+      fist(g, x, y, S * (1.05 + 0.25 * k), ang, true);
+      for (let i = 0; i < 4; i++) bolt(g, x, y, (i / 4) * TAU + ms / 300, S * 1.8, ms, i * 7 + 2, HAKI, 1 - p);
     });
-    hit(st, end, to, '#ff5a36', '#fff3b0', 2, 150);
-    st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.2, size: S * 0.1, count: 22, life: 1000, color: '#6b584a' }));
-    for (const [i, v] of others.entries()) hit(st, end + 110 + i * 90, v, '#ff5a36', '#fff3b0', 0.9, 0);
-    title(st, end + 80, 'BAJRANG GUN!', to.x, to.y - S * 1.5, S, '#ffd84d', 0.42);
-    flash(ctx, '#fff3b0', end, 0.7);
-    shake(ctx, 16, end);
+    starburst(st, end, to, S * 2.8, '#ff5a36');
+    hit(st, end, to, '#ff5a36', '#fff3b0', 2, 170);
+    for (let i = 1; i <= 3; i++) st.act(end + i * 120, 700, (g, p) => shockRing(g, to.x, to.y, p, S * (2 + i * 0.6), i % 2 ? '#fff3b0' : HAKI, 8));
+    st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 26, life: 1000, color: '#6b584a' }));
+    for (const [i, v] of others.entries()) hit(st, end + 120 + i * 90, v, '#ff5a36', '#fff3b0', 0.9, 0);
+    title(st, end + 90, 'KONG GUN!', to.x, to.y - S * 1.6, S, '#ffd84d', 0.48);
+    flash(ctx, '#ffd0d6', end, 0.75);
+    shake(ctx, 18, end);
+    shake(ctx, 9, end + 420);
     return end;
   },
 };
@@ -436,11 +570,11 @@ export function madaraBasic(ctx: FxContext, tier: number): number {
     const fade = 1 - ease.in(clamp((ms - 1300) / 500));
     for (let i = 3; i >= 1; i--) {
       const lag = ms - i * 70;
-      if (ms > 450 && ms < 900 && lag > 0) whiteShadow(g, at(lag).x, at(lag).y, S * 1.15, 0.26 / i, side, lag);
+      if (ms > 450 && ms < 900 && lag > 0) whiteShadow(g, at(lag).x, at(lag).y, S * 0.7, 0.26 / i, side, lag);
     }
     const now = at(ms);
     glow(g, now.x, now.y - S * 0.2, S * 1.3, '#ffffff', 0.28 * fade);
-    whiteShadow(g, now.x, now.y - (1 - fade) * S * 0.5, S * 1.15, 0.95 * clamp(ms / 220) * fade, side, ms);
+    whiteShadow(g, now.x, now.y - (1 - fade) * S * 0.5, S * 0.7, 0.95 * clamp(ms / 220) * fade, side, ms);
   });
   const end = t0 + 820;
   st.act(end - 60, 380, (g, p) => slash(g, to.x, to.y, p, { length: S * 2, angle: side > 0 ? 1.1 : Math.PI - 1.1, color: '#d9d2ff', width: S * 0.34, curve: 0.5 }));
@@ -503,27 +637,155 @@ export const meliodas: HeroFx = {
       return end;
     }
 
-    // Assault Mode: api kegelapan meledak, tanda iblis, lalu tebasan bertubi.
-    veil(st, t0, 2300, '#0c0016', 0.65);
-    st.act(t0, 1600, (g, p, ms) => {
-      const a = ease.pulse(p, 0.12, 0.8);
-      vortex(g, from.x, from.y + S * 0.4, p, ms, S * 0.8, S * 2.2, [DEMON, '#4b0082', '#ffffff'], 4);
-      glow(g, from.x, from.y, S * 1.4, DEMON, 0.55 * a);
-      embers(g, from.x, from.y + S * 0.3, ms, { colors: [DEMON, '#35004d'], count: 30, width: S, rise: S * 1.8, size: S * 0.12 });
-    });
-    title(st, t0 + 150, 'ASSAULT MODE', from.x, from.y - S * 1.2, S, DEMON);
+    // Assault Mode: kegelapan menelan Meliodas (sayap bayangan dan tanda iblis), ia melesat sebagai bayangan hitam,
+    // mencabik sasaran bertubi-tubi dari segala arah, lalu kubah api hitam meledak.
     const marks = [to, ...others];
-    const end = t0 + 1150;
-    for (let i = 0; i < 9; i++) {
+    const dash = t0 + 850;
+    const end = t0 + 1900;
+    veil(st, t0, 3000, '#0a0012', 0.78);
+    st.act(t0, 1150, (g, p, ms) => {
+      const grow = ease.out(clamp(ms / 450));
+      const a = 1 - ease.in(clamp((p - 0.75) / 0.25));
+      glow(g, from.x, from.y, S * 2.2 * grow, DEMON, 0.7 * a);
+      // Sayap bayangan.
+      for (const m of [-1, 1]) {
+        for (let i = 0; i < 5; i++) {
+          const t = -0.95 + i * 0.36 + Math.sin(ms / 110 + i) * 0.07;
+          const len = S * (2.5 - i * 0.28) * grow;
+          darkSlash(g, from.x + m * S * 0.1, from.y, from.x + m * Math.cos(t) * len, from.y + Math.sin(t) * len, 1, a, S * 0.55, DEMON);
+        }
+      }
+      darkFlames(g, from.x, from.y + S * 0.4, S * 0.55, ms, 0.75 * a * grow);
+      demonMark(g, from.x, from.y - S * 1.05, S * 0.42 * ease.back(clamp((ms - 250) / 350)), a);
+    });
+    for (let i = 0; i < 2; i++) st.act(t0 + i * 220, 500, (g, p) => shockRing(g, from.x, from.y, 1 - p, S * 2.6, DEMON, 5));
+    title(st, t0 + 150, 'ASSAULT MODE', from.x, from.y - S * 1.75, S, '#e08bff', 0.44);
+    // Lesatan: garis hitam bertepi ungu dan bayangan susulan.
+    st.act(dash, 420, (g, p) => {
+      const head = ease.out(clamp(p * 2.4)), fade = 1 - ease.in(clamp((p - 0.3) / 0.7));
+      darkSlash(g, from.x, from.y, to.x, to.y, head, fade, S * 1.1, DEMON);
+    });
+    for (const [i, k] of [0.2, 0.45, 0.7, 0.92].entries()) ghost(ctx, { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), size: S }, ctx.art(ctx.me), { delay: dash + i * 30, ms: 320, tint: DEMON });
+    // Cabikan bertubi: tiap tebasan garis hitam panjang yang menyala ungu.
+    const rand = rng(91);
+    for (let i = 0; i < 14; i++) {
       const m = marks[i % marks.length];
-      st.act(end - 220 + i * 65, 420, (g, p) => slash(g, m.x, m.y, p, { length: S * (1.8 + (i % 3) * 0.4), angle: i * 2.1, color: i % 3 ? DEMON : '#ff2bd6', width: S * 0.34, curve: 0.45 }));
+      const a = rand() * Math.PI, len = S * (2.4 + rand() * 1.8), ox = (rand() - 0.5) * S * 0.6, oy = (rand() - 0.5) * S * 0.6;
+      const at = dash + 160 + i * 55;
+      const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
+      st.act(at, 340, (g, p) => darkSlash(g, m.x + ox - dx, m.y + oy - dy, m.x + ox + dx, m.y + oy + dy, ease.out(clamp(p * 3)), 1 - ease.in(p), S * 0.3, i % 3 ? DEMON : '#ff2bd6'));
+      st.act(at, 260, (g, ms) => burst(g, m.x + ox, m.y + oy, ms, { colors: [DEMON, '#ff2bd6'], count: 6, speed: S * 1.1, life: 240, size: 1.5, seed: 100 + i }));
     }
-    for (const m of marks) hit(st, end + 260, m, DEMON, '#f0c8ff', m === to ? 1.4 : 0.9, m === to ? 130 : 0);
-    flash(ctx, DEMON, end + 260, 0.5);
-    shake(ctx, 13, end + 260);
-    return end + 260;
+    shake(ctx, 5, dash + 250);
+    shake(ctx, 6, dash + 600);
+    // Penutup: satu silang raksasa, lalu kubah api hitam.
+    st.act(end - 180, 520, (g, p) => {
+      for (const dir of [-1, 1]) darkSlash(g, to.x - S * 3, to.y - dir * S * 3, to.x + S * 3, to.y + dir * S * 3, ease.out(clamp(p * 3.5 - (dir > 0 ? 0.35 : 0))), 1 - ease.in(clamp((p - 0.4) / 0.6)), S * 0.62, '#ff2bd6');
+    });
+    st.freeze(end, 180);
+    st.act(end, 1000, (g, p) => lightPillar(g, to.x, to.y + S * 0.4, p, S * 1.6, S * 5, DEMON));
+    for (const [i, m] of marks.entries()) {
+      const size = i ? 0.65 : 1;
+      st.act(end + i * 70, 1000, (g, p, ms) => {
+        const r = S * 2 * size * ease.back(clamp(p * 2.2)), fade = 1 - ease.in(clamp((p - 0.5) / 0.5));
+        glow(g, m.x, m.y, r * 1.5, DEMON, 0.8 * fade);
+        g.globalCompositeOperation = 'source-over';
+        const dome = g.createRadialGradient(m.x, m.y, 0, m.x, m.y, Math.max(1, r));
+        dome.addColorStop(0, rgba('#000000', fade));
+        dome.addColorStop(0.72, rgba('#16002a', 0.95 * fade));
+        dome.addColorStop(0.9, rgba(DEMON, 0.9 * fade));
+        dome.addColorStop(1, rgba(DEMON, 0));
+        g.fillStyle = dome;
+        g.beginPath();
+        g.arc(m.x, m.y, Math.max(0, r), 0, TAU);
+        g.fill();
+      });
+      st.act(end + i * 70, 900, (g, ms) => burst(g, m.x, m.y, ms, { colors: [DEMON, '#ff2bd6', '#ffffff'], count: 34, speed: S * 2.6 * size, life: 850, size: 3, seed: 111 + i }));
+    }
+    for (let i = 0; i < 3; i++) st.act(end + i * 110, 700, (g, p) => shockRing(g, to.x, to.y, p, S * (2.4 + i * 0.7), i % 2 ? '#ff2bd6' : DEMON, 8));
+    flash(ctx, '#d58bff', end, 0.65);
+    shake(ctx, 17, end);
+    shake(ctx, 8, end + 400);
+    return end;
   },
 };
+
+/** Tebasan kegelapan: bilah runcing hitam bertepi menyala, dari pangkal ke ujung. */
+export function darkSlash(g: G, x1: number, y1: number, x2: number, y2: number, p: number, alpha: number, width: number, edge: string) {
+  if (p <= 0 || alpha <= 0.02) return;
+  const x = lerp(x1, x2, p), y = lerp(y1, y2, p);
+  const len = Math.hypot(x - x1, y - y1);
+  if (len < 1) return;
+  g.save();
+  g.translate(x1, y1);
+  g.rotate(Math.atan2(y - y1, x - x1));
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = alpha;
+  // Sisinya cekung sehingga kedua ujung meruncing seperti jarum.
+  for (const [w, color] of [[width, edge], [width * 0.45, '#06000b']] as const) {
+    const belly = len * 0.62;
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.quadraticCurveTo(belly * 0.8, -w * 0.08, belly, -w / 2);
+    g.quadraticCurveTo(belly + (len - belly) * 0.2, -w * 0.08, len, 0);
+    g.quadraticCurveTo(belly + (len - belly) * 0.2, w * 0.08, belly, w / 2);
+    g.quadraticCurveTo(belly * 0.8, w * 0.08, 0, 0);
+    g.fill();
+  }
+  g.restore();
+}
+
+/** Lidah api kegelapan: hitam bertepi ungu (digambar biasa, bukan cahaya). */
+function darkFlames(g: G, x: number, y: number, S: number, ms: number, alpha: number) {
+  if (alpha <= 0.02) return;
+  g.save();
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = alpha;
+  g.lineJoin = 'round';
+  for (let i = 0; i < 4; i++) {
+    const cx = x + (i - 1.5) * S * 0.3;
+    const h = S * (0.75 + 0.55 * Math.sin((i / 3) * Math.PI) + 0.22 * Math.sin(ms / 70 + i * 2.1));
+    const sway = Math.sin(ms / 120 + i) * S * 0.16;
+    g.beginPath();
+    g.moveTo(cx - S * 0.18, y);
+    g.quadraticCurveTo(cx - S * 0.22, y - h * 0.5, cx + sway, y - h);
+    g.quadraticCurveTo(cx + S * 0.2, y - h * 0.45, cx + S * 0.18, y);
+    g.closePath();
+    g.fillStyle = '#09000f';
+    g.fill();
+    g.strokeStyle = DEMON;
+    g.lineWidth = Math.max(1.5, S * 0.04);
+    g.stroke();
+  }
+  g.restore();
+}
+
+/** Tanda iblis (rancangan sendiri): pusaran bercabang yang menyala. */
+function demonMark(g: G, x: number, y: number, r: number, alpha: number) {
+  if (r <= 0 || alpha <= 0.02) return;
+  g.save();
+  g.translate(x, y);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = alpha;
+  g.lineCap = 'round';
+  for (const [width, color] of [[r * 0.34, DEMON], [r * 0.14, '#09000f']] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    for (const m of [-1, 1]) {
+      g.beginPath();
+      g.moveTo(0, r * 0.8);
+      g.bezierCurveTo(m * r * 0.2, r * 0.1, m * r * 1.3, r * 0.3, m * r * 0.95, -r * 0.45);
+      g.bezierCurveTo(m * r * 0.7, -r * 0.95, m * r * 0.15, -r * 0.6, m * r * 0.45, -r * 0.3);
+      g.stroke();
+    }
+    g.beginPath();
+    g.moveTo(0, r * 0.8);
+    g.lineTo(0, -r);
+    g.stroke();
+  }
+  g.restore();
+}
 
 /** Pedang bayangan: bilah hitam panjang bertepi ungu, berdiri dengan gagang di (x, y) dan ujung ke atas. */
 function shadowSword(g: G, x: number, y: number, height: number, S: number) {
@@ -698,51 +960,117 @@ const BLOOD = '#e0243c';
 const CHAIN = '#d9c6a5';
 
 /** Mata berlingkar yang menatap. */
-function ringEye(g: G, x: number, y: number, r: number, alpha: number) {
-  g.globalCompositeOperation = 'lighter';
-  glow(g, x, y, r * 2, '#ffb02e', 0.4 * alpha);
-  g.strokeStyle = rgba('#ffc24a', alpha);
-  g.lineWidth = Math.max(1, r * 0.1);
-  for (const k of [1, 0.66, 0.34]) {
+/** Satu mata besar: kelopak membuka, iris emas berlingkar-lingkar, pupil merah. `open` 0..1. */
+function bigEye(g: G, x: number, y: number, w: number, open: number, ms: number, alpha: number, mirror: number) {
+  if (w <= 0 || alpha <= 0.02) return;
+  const h = w * 0.3 * Math.max(0.04, open);
+  g.save();
+  g.translate(x, y);
+  g.scale(mirror, 1);
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = alpha;
+  g.lineCap = 'round';
+  const outline = () => {
     g.beginPath();
-    g.arc(x, y, r * k, 0, TAU);
+    g.moveTo(-w / 2, h * 0.15);
+    g.bezierCurveTo(-w * 0.25, -h * 1.25, w * 0.2, -h * 1.35, w / 2, -h * 0.25);
+    g.bezierCurveTo(w * 0.22, h, -w * 0.22, h * 1.1, -w / 2, h * 0.15);
+    g.closePath();
+  };
+  g.save();
+  outline();
+  g.fillStyle = '#f6e9e4';
+  g.fill();
+  g.clip();
+  const r = w * 0.21;
+  const iris = g.createRadialGradient(0, 0, 0, 0, 0, r);
+  iris.addColorStop(0, '#fff3a0');
+  iris.addColorStop(0.6, '#ffb521');
+  iris.addColorStop(1, '#b8420a');
+  g.fillStyle = iris;
+  g.beginPath();
+  g.arc(0, 0, r, 0, TAU);
+  g.fill();
+  g.strokeStyle = '#6b1c04';
+  g.lineWidth = Math.max(1, r * 0.075);
+  for (const k of [1, 0.76, 0.52, 0.3]) {
+    g.beginPath();
+    g.arc(0, 0, r * k, 0, TAU);
     g.stroke();
   }
+  g.fillStyle = '#3a0006';
+  g.beginPath();
+  g.arc(0, 0, r * 0.13, 0, TAU);
+  g.fill();
+  g.fillStyle = 'rgba(255,255,255,0.95)';
+  g.beginPath();
+  g.arc(-r * 0.38, -r * 0.4, r * 0.11, 0, TAU);
+  g.fill();
+  g.restore();
+  // Garis kelopak atas yang tebal dan ekor matanya.
+  g.strokeStyle = '#12000a';
+  g.lineWidth = Math.max(2, w * 0.035);
+  g.beginPath();
+  g.moveTo(-w / 2, h * 0.15);
+  g.bezierCurveTo(-w * 0.25, -h * 1.25, w * 0.2, -h * 1.35, w / 2, -h * 0.25);
+  g.lineTo(w * 0.58, -h * 0.75);
+  g.stroke();
+  g.lineWidth = Math.max(1, w * 0.012);
+  outline();
+  g.stroke();
+  g.globalCompositeOperation = 'lighter';
+  glow(g, 0, 0, w * 0.34 * open, '#ffb02e', 0.45 * alpha);
+  g.restore();
 }
 
-const eyes = (st: Stage, at: number, from: Point, dur = 1000) =>
-  st.act(at, dur, (g, p) => {
-    const a = ease.pulse(p, 0.2, 0.7);
-    for (const side of [-1, 1]) ringEye(g, from.x + side * from.size * 0.55, from.y - from.size * 0.75, from.size * 0.3, a);
+/** Tatapan sinematik: pita gelap melintasi papan, sepasang mata terbuka lalu menyala. */
+function gaze(st: Stage, at: number, dur: number, S: number) {
+  st.act(at, dur, (g, p, ms) => {
+    const inOut = 1 - ease.in(clamp((p - 0.8) / 0.2));
+    const band = S * 2.5 * ease.out(clamp(p * 5)) * inOut;
+    const cy = st.h * 0.4;
+    g.globalCompositeOperation = 'source-over';
+    g.fillStyle = 'rgba(14,0,4,0.93)';
+    g.fillRect(0, cy - band / 2, st.w, band);
+    g.fillStyle = BLOOD;
+    g.fillRect(0, cy - band / 2 - 2, st.w, 2);
+    g.fillRect(0, cy + band / 2, st.w, 2);
+    const open = ease.back(clamp((p - 0.1) / 0.28));
+    const zoom = 1 + 0.12 * p;
+    for (const side of [-1, 1]) bigEye(g, st.w / 2 + side * S * 1.9 * zoom, cy, S * 3 * zoom, open, ms, inOut, side);
   });
+  st.act(at + dur * 0.55, 260, (g, p) => {
+    for (const side of [-1, 1]) glow(g, st.w / 2 + side * S * 1.9, st.h * 0.4, S * 1.6 * (0.4 + p), '#ffe08a', (1 - p) * 0.9);
+  });
+}
+
+/** Hantaman Makima: garis tekanan dan percikan saja, tanpa lingkaran. */
+function crush(st: Stage, at: number, to: Point, a: string, b: string) {
+  const S = to.size;
+  st.act(at, 420, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.25, outer: S * 2, color: b, count: 36, width: 2.6, seed: 21 }));
+  st.act(at, 850, (g, ms) => burst(g, to.x, to.y, ms, { colors: [a, b, '#ffffff'], count: 30, speed: S * 1.7, life: 750, size: 2.6, seed: 23 }));
+}
 
 export const makima: HeroFx = {
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
-    const { st, from, to, ang, t0, S } = s;
+    const { st, from, to, ang, S } = s;
+
+    // Setiap jurus diawali tatapan matanya; serangan menyusul setelah mata menyala.
+    const look = tier === 0 ? 800 : 1150;
+    gaze(st, s.t0, look, S);
+    const t0 = s.t0 + look * 0.8;
 
     if (tier === 0) {
       // Bang: telunjuk diarahkan, hening sebentar, lalu sasaran remuk seketika tanpa proyektil.
       st.act(t0, 620, (g, p) => {
-        const r = S * lerp(1.1, 0.4, ease.out(p));
-        g.strokeStyle = rgba(BLOOD, ease.pulse(p, 0.2, 0.85));
-        g.lineWidth = 2.5;
-        g.beginPath();
-        g.arc(to.x, to.y, r, 0, TAU);
-        for (let i = 0; i < 4; i++) {
-          const a = (i * TAU) / 4;
-          g.moveTo(to.x + Math.cos(a) * r * 0.6, to.y + Math.sin(a) * r * 0.6);
-          g.lineTo(to.x + Math.cos(a) * r * 1.4, to.y + Math.sin(a) * r * 1.4);
-        }
-        g.stroke();
         const tip = polar(from, ang, S * 0.45);
         glow(g, tip.x, tip.y, S * 0.35 * ease.in(p), '#ffffff', 0.9);
       });
       const end = t0 + 650;
       st.freeze(end, 130);
-      st.act(end, 500, (g, p) => shockRing(g, to.x, to.y, 1 - p, S * 2, '#ffffff', 5));
-      hit(st, end + 60, to, BLOOD, '#ffd6dc', 1, 0);
+      crush(st, end, to, BLOOD, '#ffd6dc');
       title(st, end, 'BANG.', to.x, to.y - S * 0.9, S, BLOOD, 0.4);
       shake(ctx, 8, end);
       return end;
@@ -751,29 +1079,20 @@ export const makima: HeroFx = {
     if (tier === 1) {
       // Kendali: benang rantai menjerat sasaran lalu menariknya ke sisi Makima.
       veil(st, t0, 1500, '#1a0308', 0.4);
-      eyes(st, t0, from, 1400);
       st.act(t0 + 200, 1200, (g, p) => {
         g.globalAlpha = 1 - ease.in(clamp((p - 0.8) / 0.2));
         const pulled = ease.io(clamp((p - 0.45) / 0.3));
         const end = { x: lerp(to.x, from.x + Math.cos(ang) * S, pulled), y: lerp(to.y, from.y + Math.sin(ang) * S, pulled), size: S };
         chain(g, from, end, ease.out(clamp(p * 3)), CHAIN, 1, S * 0.35 * (1 - clamp(p * 2.5)));
-        g.strokeStyle = BLOOD;
-        g.lineWidth = 3;
-        if (p > 0.33) {
-          g.beginPath();
-          g.ellipse(end.x, end.y, S * 0.42, S * 0.16, 0, 0, TAU);
-          g.stroke();
-        }
       });
       const end = t0 + 780;
-      st.act(end, 600, (g, p) => shockRing(g, to.x, to.y, p, S * 1.2, BLOOD, 4));
+      crush(st, end, to, BLOOD, '#ffd6dc');
       title(st, t0 + 500, 'CONTROL', to.x, to.y - S * 0.9, S, BLOOD, 0.3);
       return end;
     }
 
     // Kontrak: rantai datang dari segala arah, mengikat, lalu sasaran berganti pihak.
     veil(st, t0, 2300, '#22040a', 0.68);
-    eyes(st, t0 + 100, from, 2000);
     for (let i = 0; i < 6; i++) {
       const origin = polar(to, (i / 6) * TAU + 0.4, S * 3.2);
       st.act(t0 + 350 + i * 80, 1500 - i * 80, (g, p) => {
@@ -783,8 +1102,7 @@ export const makima: HeroFx = {
     }
     const end = t0 + 1250;
     st.freeze(end, 130);
-    st.act(end, 900, (g, ms) => sealCircle(g, to.x, to.y, S * 0.85, ms, BLOOD, 1 - ease.in(clamp(ms / 900))));
-    hit(st, end, to, BLOOD, '#ffc24a', 1.1, 0);
+    crush(st, end, to, BLOOD, '#ffc24a');
     title(st, end + 60, 'CONTRACT', to.x, to.y - S * 1.1, S, BLOOD, 0.4);
     flash(ctx, BLOOD, end, 0.45);
     shake(ctx, 8, end);
@@ -794,24 +1112,61 @@ export const makima: HeroFx = {
 
 // ----- Erza -----
 // Tiap serangan didahului pergantian zirah (cahaya Requip), lalu pedang, tombak, atau tebasan besar.
-const SCARLET = '#ff3355';
 const STEEL = '#e6eefc';
 
-/** Cahaya ganti zirah: cincin naik mengelilingi Erza. */
-function requip(st: Stage, at: number, from: Point, color: string) {
+/** Ganti zirah: kolom cahaya, lempeng logam terbang menyatu ke tubuh, lalu kilat. */
+function requip(st: Stage, at: number, from: Point, color: string, name: string) {
   const S = from.size;
-  st.act(at, 520, (g, p) => {
-    g.globalCompositeOperation = 'lighter';
-    glow(g, from.x, from.y, S * 1.1 * ease.pulse(p, 0.4, 0.6), color, 0.8);
-    for (let i = 0; i < 3; i++) {
-      const q = clamp(p * 1.5 - i * 0.18);
-      g.strokeStyle = rgba(i % 2 ? '#ffffff' : color, Math.sin(Math.PI * q));
-      g.lineWidth = 3;
+  st.act(at, 620, (g, p) => {
+    lightPillar(g, from.x, from.y + S * 0.45, p, S * 0.95, S * 3, color);
+    glow(g, from.x, from.y, S * 1.3 * ease.pulse(p, 0.5, 0.7), color, 0.85);
+  });
+  const rand = rng(97);
+  const plates = Array.from({ length: 16 }, (_, i) => ({ a: (i / 16) * TAU + rand(), d: S * (1.6 + rand()), tx: (rand() - 0.5) * S * 0.5, ty: (rand() - 0.5) * S * 0.7, size: S * (0.09 + rand() * 0.09), spin: rand() * 7 }));
+  st.act(at, 470, (g, p) => {
+    const q = ease.io(clamp(p * 1.15));
+    g.globalCompositeOperation = 'source-over';
+    for (const pl of plates) {
+      const x = lerp(from.x + Math.cos(pl.a) * pl.d, from.x + pl.tx, q), y = lerp(from.y + Math.sin(pl.a) * pl.d, from.y + pl.ty, q);
+      g.save();
+      g.translate(x, y);
+      g.rotate(pl.spin * (1 - q));
+      g.fillStyle = STEEL;
+      g.strokeStyle = color;
+      g.lineWidth = 1.5;
+      g.globalAlpha = clamp(p * 5) * (1 - ease.in(clamp((p - 0.8) / 0.2)));
       g.beginPath();
-      g.ellipse(from.x, from.y + S * (0.45 - q * 0.9), S * 0.55, S * 0.2, 0, 0, TAU);
+      g.moveTo(-pl.size, -pl.size * 0.4);
+      g.lineTo(pl.size * 0.3, -pl.size * 0.8);
+      g.lineTo(pl.size, pl.size * 0.2);
+      g.lineTo(-pl.size * 0.2, pl.size * 0.7);
+      g.closePath();
+      g.fill();
       g.stroke();
+      g.restore();
     }
   });
+  st.act(at + 430, 420, (g, p) => {
+    shockRing(g, from.x, from.y, p, S * 1.5, color, 5);
+    glow(g, from.x, from.y, S * 0.9 * (1 - p), '#ffffff', 1 - p);
+  });
+  title(st, at + 200, name, from.x, from.y + S * 0.95, S, color, 0.25);
+}
+
+/** Sayap zirah: deretan bilah yang mekar di kiri dan kanan. */
+function bladeWings(g: G, x: number, y: number, S: number, open: number, alpha: number) {
+  if (open <= 0 || alpha <= 0.02) return;
+  g.save();
+  g.globalAlpha = alpha;
+  for (const m of [-1, 1]) {
+    for (let i = 0; i < 6; i++) {
+      const a = -1.15 + i * 0.32;
+      const root = S * 0.3, len = S * (2 - i * 0.17) * open;
+      const tx = x + m * (root + Math.cos(a) * len), ty = y + Math.sin(a) * len - S * 0.15;
+      weapon(g, tx, ty, Math.atan2(ty - y, tx - x), len * 0.9, STEEL, '#56678f');
+    }
+  }
+  g.restore();
 }
 
 export const erza: HeroFx = {
@@ -821,77 +1176,247 @@ export const erza: HeroFx = {
     const { st, from, to, ang, others, t0, S } = s;
 
     if (tier === 0) {
-      // Heaven's Wheel: pedang-pedang berputar melingkar, lalu meluncur ke tiap sasaran.
-      requip(st, t0, from, '#8fc7ff');
+      // Zirah Roda Surga: sayap bilah mekar, lingkaran pedang berputar di belakang, lalu hujan pedang menancap.
+      veil(st, t0, 2300, '#061226', 0.5);
+      requip(st, t0, from, '#7fc4ff', "HEAVEN'S WHEEL");
       const marks = [to, ...others];
-      const count = 8;
+      const count = 14;
+      const volley = t0 + 1050;
+      st.act(t0 + 430, 1500, (g, p, ms) => bladeWings(g, from.x, from.y, S, ease.back(clamp(ms / 350)), 1 - ease.in(clamp((p - 0.75) / 0.25))));
+      const wheel = (i: number, ms: number) => polar({ ...from, y: from.y - S * 0.35 }, (i / count) * TAU + ms / 420, S * 1.45);
       for (let i = 0; i < count; i++) {
         const m = marks[i % marks.length];
-        const orbit = (ms: number) => polar(from, (i / count) * TAU + ms / 260, S * 0.85);
-        st.act(t0 + 250, 560 + i * 45, (g, p, ms) => {
-          const at = orbit(ms);
-          g.globalAlpha = ease.out(clamp(p * 4));
-          glow(g, at.x, at.y, S * 0.3, '#8fc7ff', 0.6);
-          weapon(g, at.x, at.y, Math.atan2(m.y - at.y, m.x - at.x), S * 0.7, STEEL, '#3b4a6b');
+        const launch = volley + i * 38;
+        const born = t0 + 500 + i * 22;
+        st.act(born, launch - born, (g, p, ms) => {
+          const at = wheel(i, ms + born);
+          const aim = ease.io(clamp((p - 0.55) / 0.45));
+          // Ujung pedang berbalik dari arah keluar lingkaran menuju sasaran.
+          const out = Math.atan2(at.y - (from.y - S * 0.35), at.x - from.x);
+          const goal = Math.atan2(m.y - at.y, m.x - at.x);
+          const dir = out + Math.atan2(Math.sin(goal - out), Math.cos(goal - out)) * aim;
+          g.globalAlpha = clamp(p * 6);
+          glow(g, at.x, at.y, S * 0.35, '#7fc4ff', 0.55);
+          weapon(g, at.x, at.y, dir, S * 0.75, STEEL, '#56678f');
         });
-        const launch = t0 + 810 + i * 45;
-        st.act(launch, 220, (g, p) => {
-          const a = orbit(560 + i * 45), dir = Math.atan2(m.y - a.y, m.x - a.x);
-          const x = lerp(a.x, m.x, ease.in(p)), y = lerp(a.y, m.y, ease.in(p));
-          bladeLine(g, a.x, a.y, x, y, 1, 0.7 * (1 - p), { color: '#8fc7ff', width: S * 0.1 });
-          weapon(g, x, y, dir, S * 0.7, STEEL, '#3b4a6b');
+        const hitX = m.x + ((i % 3) - 1) * S * 0.16, hitY = m.y + ((i % 5) - 2) * S * 0.09;
+        st.act(launch, 180, (g, p) => {
+          const a = wheel(i, launch), dir = Math.atan2(hitY - a.y, hitX - a.x);
+          const x = lerp(a.x, hitX, ease.in(p)), y = lerp(a.y, hitY, ease.in(p));
+          bladeLine(g, a.x, a.y, x, y, 1, 0.8 * (1 - p * 0.5), { color: '#7fc4ff', width: S * 0.16 });
+          weapon(g, x, y, dir, S * 0.8, STEEL, '#56678f');
         });
-        st.act(launch + 220, 400, (g, ms) => burst(g, m.x, m.y, ms, { colors: ['#8fc7ff', '#ffffff'], count: 10, speed: S * 0.8, life: 350, seed: 60 + i }));
+        st.act(launch + 180, 700, (g, p) => {
+          const a = wheel(i, launch);
+          g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+          weapon(g, hitX, hitY, Math.atan2(hitY - a.y, hitX - a.x), S * 0.65, STEEL, '#56678f'); // tertancap
+        });
+        st.act(launch + 180, 350, (g, ms) => burst(g, hitX, hitY, ms, { colors: ['#7fc4ff', '#ffffff'], count: 9, speed: S * 0.9, life: 320, seed: 60 + i }));
       }
-      const end = t0 + 1060;
-      for (const m of marks) hit(st, end, m, '#8fc7ff', STEEL, 0.8, m === to ? 80 : 0);
-      shake(ctx, 6, end);
-      return end;
-    }
-
-    if (tier === 1) {
-      // Giant: tombak raksasa dilempar lurus.
-      requip(st, t0, from, '#ffb347');
-      const back = polar(from, ang, -S * 0.5);
-      st.act(t0 + 300, 420, (g, p) => {
-        glow(g, back.x, back.y, S * 0.7 * ease.in(p), '#ffb347', 0.8);
-        weapon(g, back.x + Math.cos(ang) * S * 0.8, back.y + Math.sin(ang) * S * 0.8, ang, S * 1.9 * ease.out(clamp(p * 2)), STEEL, '#7a4a1c', true);
+      const end = volley + 14 * 38 + 180;
+      for (const m of marks) hit(st, end, m, '#7fc4ff', STEEL, m === to ? 1.3 : 0.9, m === to ? 110 : 0);
+      st.act(end, 600, (g, p) => {
+        for (let i = 0; i < 4; i++) bladeLine(g, to.x - Math.cos(i * 0.785) * S * 2, to.y - Math.sin(i * 0.785) * S * 2, to.x + Math.cos(i * 0.785) * S * 2, to.y + Math.sin(i * 0.785) * S * 2, ease.out(clamp(p * 3)), 1 - p, { color: '#7fc4ff', width: S * 0.18 });
       });
-      const end = t0 + 930;
-      st.act(t0 + 720, 210, (g, p) => {
-        const x = lerp(back.x, to.x, ease.in(p)), y = lerp(back.y, to.y, ease.in(p));
-        if (p > 0) beamLine(g, back.x, back.y, x, y, 1, p * 210, { layers: ['#ff7a1a', '#ffd27a', '#ffffff'], width: S * 0.22, fade: 0.8 });
-        weapon(g, x, y, ang, S * 1.9, STEEL, '#7a4a1c', true);
-      });
-      hit(st, end, to, '#ff9a3a', '#ffe2b0', 1.4, 110);
-      st.act(end, 1000, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 1.6, size: S * 0.07, count: 14, life: 950, color: '#8a6a4a' }));
-      title(st, end + 40, "GIANT'S ARMOR", to.x, to.y - S, S, '#ffb347', 0.28);
+      shake(ctx, 4, volley + 200);
       shake(ctx, 10, end);
       return end;
     }
 
-    // Nakagami: tenaga dipusatkan ke ujung tombak, satu tebasan menembus sampai ke belakang sasaran.
-    requip(st, t0, from, SCARLET);
-    veil(st, t0, 2100, '#1d0208', 0.55);
-    st.act(t0 + 300, 750, (g, p, ms) => {
-      spiralOrb(g, from.x + Math.cos(ang) * S * 0.45, from.y + Math.sin(ang) * S * 0.45, S * 0.45 * ease.in(p), ms, { color: SCARLET, core: '#ffe0e6', arms: 4, spin: 2.5 });
-      embers(g, from.x, from.y + S * 0.35, ms, { colors: [SCARLET, '#ff9a3a'], count: 24, width: S * 0.8, rise: S * 1.4, size: S * 0.1 });
+    if (tier === 1) {
+      // Zirah Raksasa: tombak sebesar tiga petak ditarik ke belakang, dilempar dengan kerucut angin, lalu menancap.
+      veil(st, t0, 2200, '#1f1004', 0.5);
+      requip(st, t0, from, '#ffb347', "GIANT'S ARMOR");
+      const L = S * 2.8;
+      const back = polar(from, ang, -S * 0.9);
+      const release = t0 + 1150;
+      const end = release + 190;
+      st.act(t0 + 450, release - t0 - 450, (g, p, ms) => {
+        const pull = ease.io(p);
+        const x = lerp(from.x, back.x, pull) + Math.sin(ms / 16) * S * 0.03 * p;
+        const y = lerp(from.y, back.y, pull);
+        const tip = { x: x + Math.cos(ang) * L * 0.6, y: y + Math.sin(ang) * L * 0.6 };
+        glow(g, x, y, S * 1.5 * p, '#ff9a3a', 0.7);
+        giantLance(g, tip.x, tip.y, ang, L * ease.back(clamp(p * 2.2)), S);
+        for (let i = 0; i < 3; i++) {
+          const q = (p * 2.5 + i / 3) % 1;
+          shockRing(g, tip.x, tip.y, 1 - q, S * 1.1, '#ffd27a', 3);
+        }
+      });
+      title(st, release - 250, 'HAAA!', from.x, from.y - S, S, '#ffd27a', 0.34);
+      const tipStart = polar(back, ang, L * 0.6);
+      const tipEnd = polar(to, ang, S * 0.35);
+      st.act(release, end - release, (g, p, ms) => {
+        const x = lerp(tipStart.x, tipEnd.x, ease.in(p)), y = lerp(tipStart.y, tipEnd.y, ease.in(p));
+        beamLine(g, back.x, back.y, x, y, 1, ms, { layers: ['#ff7a1a', '#ffd27a', '#ffffff'], width: S * 0.5, fade: 0.85 });
+        giantLance(g, x, y, ang, L, S);
+      });
+      // Kerucut angin di sepanjang lintasan.
+      for (const [i, k] of [0.25, 0.55, 0.85].entries()) {
+        st.act(release + i * 55, 420, (g, p) => {
+          g.translate(lerp(back.x, to.x, k), lerp(back.y, to.y, k));
+          g.rotate(ang);
+          g.globalCompositeOperation = 'lighter';
+          g.strokeStyle = rgba('#ffe2b0', 1 - p);
+          g.lineWidth = 5 * (1 - p) + 1;
+          g.beginPath();
+          g.ellipse(0, 0, S * 0.3 * (0.5 + p), S * (0.6 + i * 0.2) * ease.out(p), 0, 0, TAU);
+          g.stroke();
+        });
+      }
+      st.act(end, 900, (g, p, ms) => {
+        const wob = Math.sin(ms / 22) * 0.07 * (1 - p); // tombak bergetar setelah menancap
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.65) / 0.35));
+        giantLance(g, tipEnd.x, tipEnd.y, ang + wob, L, S);
+      });
+      hit(st, end, to, '#ff9a3a', '#ffe2b0', 1.8, 150);
+      st.act(end, 700, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.4, outer: S * 3.2, color: '#ffd27a', count: 46, width: 3.2, seed: 119, arc: [ang - 0.7, ang + 0.7] }));
+      st.act(end, 1000, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2, size: S * 0.09, count: 20, life: 950, color: '#8a6a4a' }));
+      flash(ctx, '#ffe2b0', end, 0.45);
+      shake(ctx, 14, end);
+      return end;
+    }
+
+    // Zirah Nakagami: tombak emas ditarik ke belakang sambil menyedot tenaga, lalu satu tusukan melepas gelombang tombak menembus.
+    veil(st, t0, 3000, '#1a1002', 0.72);
+    requip(st, t0, from, GOLD, 'NAKAGAMI ARMOR');
+    const release = t0 + 1550;
+    const end = release + 170;
+    const L = S * 3;
+    const hold = polar(from, ang, -S * 0.55);
+    const reach = polar(from, ang, S * 0.6);
+    st.act(t0 + 450, release - t0 + 200, (g, p, ms) => {
+      // Tarik ke belakang, bergetar, lalu tusuk ke depan saat dilepas.
+      const pull = ease.out(clamp(ms / 450));
+      const thrust = ease.out(clamp((ms - (release - t0 - 450)) / 130));
+      const jitter = Math.sin(ms / 15) * S * 0.035 * clamp(ms / 1100) * (1 - thrust);
+      const x = lerp(lerp(from.x, hold.x, pull), reach.x, thrust) + jitter;
+      const y = lerp(lerp(from.y, hold.y, pull), reach.y, thrust) + jitter;
+      const tip = { x: x + Math.cos(ang) * L * 0.55, y: y + Math.sin(ang) * L * 0.55 };
+      g.globalAlpha = 1 - ease.in(clamp((p - 0.88) / 0.12));
+      goldSpear(g, tip.x, tip.y, ang, L * ease.back(clamp(p * 4)), S);
     });
-    const end = t0 + 1180;
-    const far = polar(to, ang, S * 2.6);
-    st.act(end - 130, 800, (g, p, ms) => {
-      const fade = 1 - ease.in(clamp((p - 0.35) / 0.65));
-      beamLine(g, from.x, from.y, far.x, far.y, ease.out(clamp(p * 5)), ms, { layers: [SCARLET, '#ff9aaa', '#ffffff'], width: S * 0.8 * fade + 2, wobble: S * 0.06, fade });
+    st.act(t0 + 550, 1000, (g, p, ms) => {
+      const k = ease.out(p);
+      const tip = polar(hold, ang, L * 0.55);
+      // Tenaga tersedot ke ujung tombak.
+      for (let i = 0; i < 22; i++) {
+        const t = (i / 22) * TAU + i, q = (p * 2.2 + i * 0.137) % 1;
+        const r = S * 3.4 * (1 - q);
+        bladeLine(g, tip.x + Math.cos(t) * (r + S * 0.6), tip.y + Math.sin(t) * (r + S * 0.6), tip.x + Math.cos(t) * r, tip.y + Math.sin(t) * r, 1, q, { color: GOLD, width: S * 0.1 });
+      }
+      spiralOrb(g, tip.x, tip.y, S * 0.42 * k, ms * 2, { color: GOLD, core: '#fff6d0', arms: 5, twist: 5, spin: 3 });
+      embers(g, from.x, from.y + S * 0.35, ms, { colors: [GOLD, '#ff9a3a'], count: 34, width: S, rise: S * 2, size: S * 0.11 });
     });
-    st.act(end, 500, (g, p) => slash(g, to.x, to.y, p, { length: S * 3, angle: ang + Math.PI / 2, color: SCARLET, width: S * 0.42, curve: 0.3 }));
-    hit(st, end, to, SCARLET, '#ffd0d8', 1.5, 140);
-    for (const [i, v] of others.entries()) hit(st, end + 80 + i * 70, v, SCARLET, '#ffd0d8', 0.9, 0);
-    title(st, end + 60, 'NAKAGAMI!', to.x, to.y - S * 1.2, S, SCARLET, 0.4);
-    flash(ctx, '#ffd0d8', end, 0.55);
-    shake(ctx, 13, end);
+    title(st, release - 300, 'NAKAGAMI STRIKE!', from.x, from.y - S * 1.5, S, GOLD, 0.38);
+    const start = polar(reach, ang, L * 0.55);
+    const far = polar(to, ang, S * 3.4);
+    st.act(release, 900, (g, p, ms) => {
+      const travel = ease.out(clamp(p * 2.6));
+      const fade = 1 - ease.in(clamp((p - 0.45) / 0.55));
+      const x = lerp(start.x, far.x, travel), y = lerp(start.y, far.y, travel);
+      beamLine(g, start.x, start.y, x, y, 1, ms, { layers: ['#e89b00', GOLD, '#fffbe6'], width: S * 0.9 * fade + 2, wobble: S * 0.07, fade });
+      // Mata tombak cahaya raksasa di kepala gelombang.
+      g.translate(x, y);
+      g.rotate(ang);
+      g.globalCompositeOperation = 'lighter';
+      for (const [scale, color] of [[1, rgba(GOLD, fade)], [0.6, rgba('#ffffff', fade)]] as const) {
+        const R = S * 2.4 * scale;
+        g.fillStyle = color;
+        g.beginPath();
+        g.moveTo(R * 0.75, 0);
+        g.quadraticCurveTo(-R * 0.1, -R * 0.16, -R * 0.45, -R * 0.55);
+        g.quadraticCurveTo(-R * 0.3, -R * 0.1, -R * 0.75, 0);
+        g.quadraticCurveTo(-R * 0.3, R * 0.1, -R * 0.45, R * 0.55);
+        g.quadraticCurveTo(-R * 0.1, R * 0.16, R * 0.75, 0);
+        g.fill();
+      }
+    });
+    st.freeze(end, 190);
+    st.act(end, 700, (g, p) => bladeLine(g, from.x, from.y, far.x, far.y, 1, 1 - ease.in(p), { color: '#ffffff', width: S * 0.3 * (1 - p) }));
+    hit(st, end, to, GOLD, '#fff6d0', 2.1, 0);
+    for (const [i, v] of others.entries()) hit(st, end + 90 + i * 80, v, GOLD, '#fff6d0', 1.1, 0);
+    st.act(end, 1100, (g, p, ms) => embers(g, to.x, to.y, ms, { colors: [GOLD, '#ffffff'], count: 40, width: S * 2.4, rise: S * 2.2, size: S * 0.1 * (1 - p * 0.5) }));
+    for (let i = 1; i <= 2; i++) st.act(end + i * 130, 700, (g, p) => shockRing(g, to.x, to.y, p, S * (2.2 + i * 0.8), GOLD, 8));
+    flash(ctx, '#fff0b8', end, 0.7);
+    shake(ctx, 18, end);
+    shake(ctx, 8, end + 430);
     return end;
   },
 };
+
+/** Tombak raksasa (rancangan sendiri): mata tombak lebar bersayap di ujung (x, y), gagang ke belakang. */
+function giantLance(g: G, x: number, y: number, a: number, length: number, S: number) {
+  if (length < S * 0.3) return;
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.globalCompositeOperation = 'source-over';
+  g.lineJoin = 'round';
+  g.fillStyle = '#6b3d14';
+  g.fillRect(-length, -S * 0.09, length * 0.72, S * 0.18);
+  g.shadowColor = '#ffb347';
+  g.shadowBlur = S * 0.35;
+  g.fillStyle = STEEL;
+  g.strokeStyle = '#8a4a10';
+  g.lineWidth = Math.max(1.5, S * 0.045);
+  const head = length * 0.42;
+  g.beginPath();
+  g.moveTo(0, 0);
+  g.lineTo(-head * 0.6, -S * 0.46);
+  g.lineTo(-head * 0.72, -S * 0.16);
+  g.lineTo(-head * 1.05, -S * 0.5);
+  g.lineTo(-head * 0.9, 0);
+  g.lineTo(-head * 1.05, S * 0.5);
+  g.lineTo(-head * 0.72, S * 0.16);
+  g.lineTo(-head * 0.6, S * 0.46);
+  g.closePath();
+  g.fill();
+  g.stroke();
+  g.shadowBlur = 0;
+  g.beginPath();
+  g.moveTo(-head * 0.08, 0);
+  g.lineTo(-head * 0.85, 0);
+  g.stroke();
+  g.restore();
+}
+
+/** Tombak emas Nakagami (rancangan sendiri): mata tombak ramping di ujung (x, y), gagang panjang ke belakang. */
+function goldSpear(g: G, x: number, y: number, a: number, length: number, S: number) {
+  if (length < S * 0.3) return;
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.globalCompositeOperation = 'source-over';
+  g.lineJoin = 'round';
+  g.shadowColor = GOLD;
+  g.shadowBlur = S * 0.4;
+  const metal = g.createLinearGradient(0, -S * 0.25, 0, S * 0.25);
+  metal.addColorStop(0, '#fff6c8');
+  metal.addColorStop(0.5, GOLD);
+  metal.addColorStop(1, '#b47a00');
+  g.fillStyle = metal;
+  g.strokeStyle = '#7a4d00';
+  g.lineWidth = Math.max(1, S * 0.025);
+  const head = S * 1.15;
+  const shape = (pts: [number, number][]) => {
+    g.beginPath();
+    pts.forEach(([px, py], i) => (i ? g.lineTo(px, py) : g.moveTo(px, py)));
+    g.closePath();
+    g.fill();
+    g.stroke();
+  };
+  shape([[-length, -S * 0.085], [-head, -S * 0.085], [-head, S * 0.085], [-length, S * 0.085]]); // gagang
+  shape([[0, 0], [-head * 0.62, -S * 0.3], [-head, -S * 0.09], [-head, S * 0.09], [-head * 0.62, S * 0.3]]); // mata tombak
+  for (const m of [-1, 1]) shape([[-head * 0.95, m * S * 0.06], [-head * 1.35, m * S * 0.34], [-head * 1.15, m * S * 0.06]]); // sirip
+  shape([[-length - S * 0.22, 0], [-length, -S * 0.11], [-length + S * 0.16, 0], [-length, S * 0.11]]); // pangkal
+  g.shadowBlur = 0;
+  g.beginPath();
+  g.moveTo(-head * 0.06, 0);
+  g.lineTo(-head * 0.9, 0);
+  g.stroke();
+  g.restore();
+}
 
 // ----- Gilgamesh -----
 // Gerbang emas terbuka di udara dan menembakkan senjata, rantai langit, lalu pedang pemisah dunia.

@@ -356,6 +356,7 @@ function card(piece: Piece) {
   const notes = [
     piece.frozen && (piece.freezeLeft && piece.freezeLeft > 1 ? tr(`Frozen for ${piece.freezeLeft} turns.`, `Beku ${piece.freezeLeft} giliran.`) : tr('Frozen.', 'Sedang beku.')),
     piece.shielded && tr('Shielded.', 'Dilindungi perisai.'),
+    piece.counterLeft && tr(`Full Counter for ${piece.counterLeft} more turn(s).`, `Full Counter aktif ${piece.counterLeft} giliran lagi.`),
     piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
     piece.immuneLeft && tr('Immune to enemy effects.', 'Kebal efek musuh.'),
     piece.stripped && tr('Passive removed.', 'Pasif sudah dihapus.'),
@@ -456,7 +457,7 @@ function render() {
       if (piece) {
         const shown = shownOf(piece);
         const name = shown.name;
-        label += `, ${name}, ${COLOR_NAME[piece.color]}${piece.frozen ? tr(', frozen', ', beku') : ''}${piece.shielded ? tr(', shielded', ', perisai') : ''}${piece.burnLeft ? tr(', burning', ', terbakar') : ''}`;
+        label += `, ${name}, ${COLOR_NAME[piece.color]}${piece.frozen ? tr(', frozen', ', beku') : ''}${piece.shielded ? tr(', shielded', ', perisai') : ''}${piece.counterLeft ? tr(', countering', ', memantulkan') : ''}${piece.burnLeft ? tr(', burning', ', terbakar') : ''}`;
         const span = document.createElement('span');
         if (piece.wall) {
           span.className = 'wall';
@@ -472,7 +473,6 @@ function render() {
         cell.append(span);
         addStatus(cell, piece);
         if (piece.color === state.timeStop) cell.classList.add('timestop');
-        if (piece.shielded) cell.classList.add('shielded');
       }
       cell.ariaLabel = label;
       cell.title = piece ? label : '';
