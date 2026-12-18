@@ -12,6 +12,17 @@ const ICE = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
   <path d="M1 99 7 72 14 90 21 66 29 92 34 99ZM66 99 73 78 79 93 88 62 93 88 99 76 99 99Z" fill="#cdefff" stroke="#fff" stroke-width="1.5"/>
 </svg>`;
 
+/** Genjutsu: pusaran merah dengan tiga tomoe mengurung bidaknya; wajah tetap terlihat. */
+const GENJUTSU = `<svg viewBox="0 0 100 100">
+  <rect x="1" y="1" width="98" height="98" fill="#7a0614" fill-opacity=".3"/>
+  <path d="M0 22q25-12 50 0t50 0M0 80q25 12 50 0t50 0" fill="none" stroke="#1a0206" stroke-opacity=".7" stroke-width="3"/>
+  <g class="spin" fill="#14020a">
+    <circle cx="50" cy="50" r="43" fill="none" stroke="#e0142c" stroke-width="3.5"/>
+    <circle cx="50" cy="50" r="36" fill="none" stroke="#14020a" stroke-width="1.6"/>
+    ${[0, 120, 240].map((a) => `<path transform="rotate(${a} 50 50)" stroke="#e0142c" stroke-width="1.2" d="M50 1a8 8 0 1 1-8 8c5 2 9 1 10-3 1-2 0-4-2-5z"/>`).join('')}
+  </g>
+</svg>`;
+
 /** Kubah Full Counter: segi enam pantul dengan kilau, dan sisa gilirannya. */
 const COUNTER = `<svg viewBox="0 0 100 100">
   <polygon points="50,3 91,26 91,74 50,97 9,74 9,26" fill="#3dffa0" fill-opacity=".16" stroke="#3dffa0" stroke-width="5" stroke-linejoin="round"/>
@@ -65,7 +76,10 @@ export function addStatus(cell: HTMLElement, piece: Piece) {
   if (piece.frozen) {
     cell.classList.add('frozen');
     if (piece.chained) cell.classList.add('chained');
-    else cell.append(layer('st-ice', ICE));
+    else if (piece.illusion) {
+      cell.classList.add('genjutsu');
+      cell.append(layer('st-genjutsu', GENJUTSU));
+    } else cell.append(layer('st-ice', ICE));
   }
   if (piece.shielded) {
     cell.classList.add('shielded');

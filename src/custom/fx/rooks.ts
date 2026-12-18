@@ -18,7 +18,7 @@ const fire = (g: G, x: number, y: number, S: number, ms: number, colors: string[
   flames(g, x, y, ms, { colors, width: S * 0.9, rise: S * 1.5, size: S * 0.15, count: 28, alpha: clamp(alpha) });
 
 /** Bola energi yang membesar (dan bergetar) sebelum dilepas. */
-function charge(st: Stage, at: number, dur: number, p0: Point, r: number, color: string, core = '#ffffff') {
+export function charge(st: Stage, at: number, dur: number, p0: Point, r: number, color: string, core = '#ffffff') {
   st.act(at, dur, (g, p, ms) => {
     const k = ease.out(p);
     glow(g, p0.x, p0.y, r * 3 * k, color, 0.6);
@@ -32,7 +32,7 @@ function charge(st: Stage, at: number, dur: number, p0: Point, r: number, color:
 }
 
 /** Sinar tebal dari `a` menembus ke `b` dengan bola di kepalanya. */
-function beamShot(st: Stage, at: number, dur: number, a: Point, b: Point, width: number, layers: [string, string, string]) {
+export function beamShot(st: Stage, at: number, dur: number, a: Point, b: Point, width: number, layers: [string, string, string]) {
   st.act(at, dur, (g, p, ms) => {
     const reach = ease.out(clamp(p * 3));
     if (reach <= 0) return;
@@ -45,7 +45,7 @@ function beamShot(st: Stage, at: number, dur: number, a: Point, b: Point, width:
 }
 
 /** Bola raksasa yang meledak menjadi kubah cahaya. */
-function dome(st: Stage, at: number, to: Point, r: number, color: string, rim: string) {
+export function dome(st: Stage, at: number, to: Point, r: number, color: string, rim: string) {
   st.act(at, 900, (g, p) => {
     const radius = Math.max(0, r * ease.back(clamp(p * 2.2)));
     const fade = 1 - ease.in(clamp((p - 0.45) / 0.55));
@@ -63,7 +63,7 @@ function dome(st: Stage, at: number, to: Point, r: number, color: string, rim: s
 }
 
 /** Petir bergerigi dari langit ke satu titik. */
-function strike(st: Stage, at: number, to: Point, color: string) {
+export function strike(st: Stage, at: number, to: Point, color: string) {
   const S = to.size;
   st.act(at, 420, (g, p, ms) => {
     const rand = rng(41 + Math.floor(ms / 50) * 17);
@@ -92,7 +92,7 @@ function dustTrail(st: Stage, at: number, from: Point, to: Point, count = 5) {
 }
 
 /** Sekutu yang baru mendapat Perisai dari jurus ini. */
-const newShields = (ctx: FxContext) =>
+export const newShields = (ctx: FxContext) =>
   ctx.after.pieces.filter((x) => x.color === ctx.me.color && x.shielded && !ctx.before.pieces.find((o) => o.id === x.id)?.shielded).map((x) => ctx.spot(x.square)).filter((v): v is Point => !!v);
 
 /** Kepalan yang melesat lurus dengan ekor tekanan udara. */
@@ -109,7 +109,7 @@ function punch(st: Stage, at: number, dur: number, from: Point, to: Point, r: nu
 }
 
 /** Cincin angin lonjong yang tegak lurus arah pukulan. */
-function windCone(st: Stage, at: number, from: Point, ang: number, color: string, count = 4) {
+export function windCone(st: Stage, at: number, from: Point, ang: number, color: string, count = 4) {
   const S = from.size;
   for (let i = 0; i < count; i++) {
     st.act(at + i * 60, 420, (g, p) => {
@@ -127,7 +127,7 @@ function windCone(st: Stage, at: number, from: Point, ang: number, color: string
 }
 
 /** Jejak tebasan berbentuk bulan sabit, mengikuti ujung bilah dari sudut `a0` ke `a1` mengelilingi `c`. */
-function swingArc(st: Stage, at: number, swing: number, c: Point, radius: number, a0: number, a1: number, color: string) {
+export function swingArc(st: Stage, at: number, swing: number, c: Point, radius: number, a0: number, a1: number, color: string) {
   const ccw = a1 < a0;
   st.act(at, swing + 420, (g, p, ms) => {
     const head = lerp(a0, a1, ease.in(clamp(ms / swing)));
@@ -286,7 +286,7 @@ const goku: HeroFx = {
 
 // ----- Eren -----
 /** Titan setinggi tiga petak (rancangan sendiri), pinggang di (0,0); `side` = arah hadap, `swing` = ayunan tinju 0..1. */
-function titan(g: G, x: number, y: number, S: number, alpha: number, side: number, ms: number) {
+export function titan(g: G, x: number, y: number, S: number, alpha: number, side: number, ms: number) {
   if (alpha <= 0.02 || S <= 1) return;
   g.save();
   g.translate(x, y);
@@ -568,7 +568,7 @@ function aura(g: G, x: number, y: number, S: number, ms: number, outer: string, 
 }
 
 /** Kilat kecil yang meloncat-loncat di sekitar satu titik. */
-function sparks(g: G, x: number, y: number, r: number, ms: number, color: string, alpha: number, count = 6) {
+export function sparks(g: G, x: number, y: number, r: number, ms: number, color: string, alpha: number, count = 6) {
   if (alpha <= 0.02) return;
   const rand = rng(67 + Math.floor(ms / 55) * 29);
   g.globalCompositeOperation = 'lighter';
@@ -1484,7 +1484,7 @@ const reiner: HeroFx = {
 const GATE_RED = '#ff2a1a';
 
 /** Harimau dari tekanan udara (rancangan sendiri): wajah bertaring yang menghadap ke arah laju. */
-function tiger(g: G, x: number, y: number, r: number, a: number, alpha: number) {
+export function tiger(g: G, x: number, y: number, r: number, a: number, alpha: number) {
   if (r <= 1 || alpha <= 0.02) return;
   glow(g, x, y, r * 1.8, '#bfe6ff', 0.75 * alpha);
   g.save();

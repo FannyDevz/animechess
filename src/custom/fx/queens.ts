@@ -50,7 +50,7 @@ export function hit(st: Stage, at: number, to: Point, a: string, b: string, size
 }
 
 /** Rantai mata-mata lonjong dari `a` ke `b`; `reach` = bagian yang sudah terjulur. */
-function chain(g: G, a: Point, b: Point, reach: number, color: string, alpha = 1, bow = 0) {
+export function chain(g: G, a: Point, b: Point, reach: number, color: string, alpha = 1, bow = 0) {
   const len = Math.hypot(b.x - a.x, b.y - a.y);
   const link = a.size * 0.17;
   const count = Math.floor((len * reach) / (link * 0.75));

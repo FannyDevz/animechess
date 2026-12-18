@@ -27,7 +27,7 @@ function content() {
     <p class="credit">${tr('Changing the language reloads the page; a game in progress starts over.', 'Ganti bahasa memuat ulang halaman; permainan yang berjalan diulang.')}</p>
     ${soundSetting('music', tr('Music', 'Musik'))}
     ${soundSetting('sound', tr('Sound effects', 'Efek suara'))}
-    <p class="subtitle">${tr('Color theme', 'Tema warna')}</p>
+    <p class="subtitle">${tr('Accent color', 'Warna aksen')}</p>
     <div class="themes">${themes}</div>
     <p class="credit">${tr('Normal mode bot', 'Bot mode Normal')}: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js</a> (<a href="/engine/Copying.txt" target="_blank">GPLv3</a>)</p>
     <button type="button" class="choose-cancel" data-close>${tr('Close', 'Tutup')}</button>`;

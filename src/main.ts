@@ -3,7 +3,7 @@ import { localizePage } from './i18n-dom';
 import { mountTopbar } from './topbar';
 import { mountMusic } from './custom/music';
 import { playMove } from './custom/move-sound';
-import { Chess, type Color, type PieceSymbol, type Square } from 'chess.js';
+import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { chooseMove } from './bot';
 import { confirmNewGame, confirmResign } from './confirm';
 import { banner } from './custom/cutin';
@@ -46,6 +46,44 @@ let resignedBy: Color | null = null; // pemain yang menyerah
 let room: RoomState | null = null;
 let stopWatching = () => {};
 let sending = false; // langkah sedang dikirim ke server
+let redos: Move[][] = []; // langkah yang dibatalkan lewat Undo, per giliran pemain
+
+/** Undo/redo hanya lawan bot; setelah menyerah tidak bisa dibatalkan. */
+const canUndo = () => !isOnline && !resignedBy && game.history({ verbose: true }).some((m) => m.color === player);
+const canRedo = () => !isOnline && !resignedBy && redos.length > 0;
+
+/** Sesudah papan diubah oleh Undo/Redo. */
+function travelled() {
+  selected = null;
+  const moves = game.history({ verbose: true });
+  lastMove = moves.at(-1) ?? null;
+  announced = '';
+  error = '';
+  document.querySelector('.cutin')?.remove();
+  render();
+  void botTurn();
+}
+
+/** Mundur sampai giliran pemain sebelumnya (balasan bot ikut dibatalkan). */
+function undo() {
+  if (!canUndo() || promotionEl.open) return;
+  round++; // buang jawaban bot yang masih berjalan
+  const group: Move[] = [];
+  do {
+    const move = game.undo();
+    if (!move) break;
+    group.unshift(move);
+  } while (game.turn() !== player);
+  redos.push(group);
+  travelled();
+}
+
+function redo() {
+  if (!canRedo() || promotionEl.open) return;
+  round++;
+  for (const { from, to, promotion } of redos.pop()!) game.move({ from, to, promotion });
+  travelled();
+}
 
 
 function coord(kind: 'rank' | 'file', text: string) {
@@ -127,6 +165,9 @@ function render() {
     ? resignedBy === player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
     : statusText(game, player, isOnline ? 'friend' : 'bot');
   byId('resign').hidden = Boolean(resignedBy) || game.isGameOver() || (isOnline && !room?.opponentJoined);
+  byId('undo').hidden = byId('redo').hidden = isOnline;
+  byId<HTMLButtonElement>('undo').disabled = !canUndo();
+  byId<HTMLButtonElement>('redo').disabled = !canRedo();
   if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
   else if (room && !room.opponentJoined) status = tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
   statusEl.textContent = error || status;
@@ -171,6 +212,7 @@ async function onSquare(square: Square) {
   if (thisRound !== round) return;
   const chosen = { from: move.from, to: move.to, promotion };
   error = '';
+  redos = [];
   play(chosen);
   if (room) void sendMove(chosen);
   else void botTurn();
@@ -224,6 +266,7 @@ function resetBoard() {
   game.reset();
   selected = null;
   lastMove = null;
+  redos = [];
   error = '';
 }
 
@@ -346,8 +389,19 @@ byId('resign').addEventListener('click', async () => {
   }
   round++; // buang jawaban bot yang masih berjalan
   resignedBy = player;
+  redos = [];
   selected = null;
   render();
+});
+byId('undo').addEventListener('click', undo);
+byId('redo').addEventListener('click', redo);
+for (const [id, name] of [['undo', 'Undo'], ['redo', 'Redo']] as const) byId(id).title = byId(id).ariaLabel = name;
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (!(event.metaKey || event.ctrlKey) || (key !== 'z' && key !== 'y') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (key === 'y' || event.shiftKey) redo();
+  else undo();
 });
 byId('copy').addEventListener('click', async () => {
   linkEl.select();

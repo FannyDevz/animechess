@@ -1,11 +1,12 @@
 import { tr } from './i18n';
 
+/** Tema hanya mengganti warna aksen; tampilan dasarnya selalu sama. */
 export const THEMES = [
-  { id: 'kobalt', name: tr('Cobalt', 'Kobalt') },
-  { id: 'malam', name: tr('Night', 'Malam') },
-  { id: 'sakura', name: 'Sakura' },
-  { id: 'matcha', name: 'Matcha' },
-  { id: 'senja', name: tr('Sunset', 'Senja') },
+  { id: 'merah', name: tr('Red', 'Merah') },
+  { id: 'biru', name: tr('Blue', 'Biru') },
+  { id: 'hijau', name: tr('Green', 'Hijau') },
+  { id: 'ungu', name: tr('Purple', 'Ungu') },
+  { id: 'jingga', name: tr('Orange', 'Jingga') },
 ] as const;
 
 export function currentTheme(): string {

@@ -13,6 +13,7 @@ import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
 import { banner, cutIn, cutInMs } from './cutin';
 import { chooseDead, deadChoices } from './donors';
 import { rarityTag } from './rarity';
+import { bindTips, hideTip, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
 import { characterOf, shownAs, type PieceType } from './characters';
@@ -160,8 +161,43 @@ async function chooseCapture(action: Action & { kind: 'move' }) {
   run({ ...action, tier: picks });
 }
 
+// ----- Undo / redo (hanya lawan bot) -----
+
+/** Keadaan yang bisa dikembalikan. `state` tidak pernah diubah di tempat, jadi cukup disimpan acuannya. */
+const snapshot = () => ({ state, lastSquares, log: [...log], played: [...played] });
+let undos: ReturnType<typeof snapshot>[] = [];
+let redos: ReturnType<typeof snapshot>[] = [];
+
+function travel(from: typeof undos, to: typeof undos) {
+  const saved = from.pop();
+  if (!saved) return;
+  to.push(snapshot());
+  // Buang jawaban bot yang masih berjalan, beserta sisa efek dan pita.
+  round++;
+  worker?.terminate();
+  worker = null;
+  fxUntil = 0;
+  document.querySelectorAll('.fx, .cutin').forEach((el) => el.remove());
+  ({ state, lastSquares, log, played } = saved);
+  shownEnergy = {};
+  checkShown = '';
+  resignedColor = null;
+  inspected = null;
+  select(null);
+  if (state.bonus && !botTurn()) select(legalActions(state).find((a) => a.kind === 'move')?.from ?? null);
+  render();
+  askBot();
+}
+const undo = () => travel(undos, redos);
+const redo = () => travel(redos, undos);
+
 function run(action: Action) {
   const before = state;
+  // Disimpan tiap aksi pemain, jadi Undo ikut membatalkan balasan bot sesudahnya.
+  if (vsBot() && !botTurn()) {
+    undos.push(snapshot());
+    redos = [];
+  }
   const power = powerOf(action);
   const delay = announce(action);
   record(action);
@@ -198,8 +234,8 @@ function announce(action: Action): number {
   const big = power === 2;
   const title = action.kind === 'skill' ? skillName(piece) : attackName(piece, power);
   // Skill Raja selalu diumumkan dengan pita ultimate berlabel, termasuk saat bot atau lawan online memakainya.
-  const tag = kingRuleOf(piece) && action.kind === 'skill' ? '♚ King skill' : undefined;
-  if (big) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, title, tag);
+  const tag = kingRuleOf(piece) && action.kind === 'skill' ? tr('♚ King skill', '♚ Skill Raja') : undefined;
+  if (big) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, title, tag, shownOf(piece).name);
   playSkillSfx(piece.hero ?? '', action.kind, power);
   return big ? cutInMs(tag) : 0;
 }
@@ -407,9 +443,10 @@ function announceEnd() {
   const who = winner === 'draw' ? '' : vsBot() || isOnline ? (mine ? 'You win!' : vsBot() ? 'Bot wins' : 'Your friend wins') : `${toEnglish(COLOR_NAME[winner])} wins!`;
   const side = winner === 'draw' ? 'w' : winner === 'w' ? 'w' : 'b';
   // Pukulan terakhir punya cut-in sendiri; tunggu sampai selesai.
+  const from = round; // Undo sebelum pitanya muncul membatalkannya
   if (resignedColor) banner('resign', 'RESIGNED', who, side);
-  else if (winner === 'draw') afterFx(1400, () => banner('draw', 'DRAW', 'Nobody wins'));
-  else afterFx(1400, () => banner('mate', 'VICTORY', who, side));
+  else if (winner === 'draw') afterFx(1400, () => from === round && banner('draw', 'DRAW', 'Nobody wins'));
+  else afterFx(1400, () => from === round && banner('mate', 'VICTORY', who, side));
 }
 
 let checkShown = ''; // skak yang sudah diumumkan
@@ -429,7 +466,26 @@ function announceCheck(): string | undefined {
   return state.pieces.find((p) => p.type === 'k' && p.color === color)?.square;
 }
 
+/** Info saat bidak disorot. Disembunyikan selagi membidik supaya petak sasaran tidak tertutup. */
+function pieceTip(cell: HTMLElement): string | null {
+  const piece = pieceAt(state, cell.dataset.square!);
+  if (!piece || piece.wall || usingSkill) return null;
+  const source = attackerOf(piece);
+  return tipFor({
+    type: piece.type, hero: state.heroes[piece.color], id: ownForm(piece) || kingRuleOf(piece) ? piece.hero! : source.hero, evolved: !!source.evolved,
+    notes: [
+      piece.frozen && tr('Frozen.', 'Sedang beku.'),
+      piece.shielded && tr('Shielded.', 'Dilindungi perisai.'),
+      piece.counterLeft && tr('Full Counter active.', 'Full Counter aktif.'),
+      piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
+      piece.stripped && tr('Passive removed.', 'Pasif sudah dihapus.'),
+      piece.disarmed && tr('Can no longer capture.', 'Tidak bisa menangkap lagi.'),
+    ].filter((n): n is string => !!n),
+  });
+}
+
 function render() {
+  hideTip();
   announceEnd();
   const checked = announceCheck();
   const targets = new Set(options().map(nextSquare));
@@ -475,7 +531,6 @@ function render() {
         if (piece.color === state.timeStop) cell.classList.add('timestop');
       }
       cell.ariaLabel = label;
-      cell.title = piece ? label : '';
       if (file === files[0]) cell.append(coord('rank', rank));
       if (rank === ranks[7]) cell.append(coord('file', file));
       cell.addEventListener('click', () => onSquare(square));
@@ -487,6 +542,10 @@ function render() {
 
   byId('status').textContent = status();
   byId('pass').hidden = !state.bonus || !!state.winner || waiting();
+  for (const [id, stack] of [['undo', undos], ['redo', redos]] as const) {
+    byId(id).hidden = !vsBot();
+    byId<HTMLButtonElement>(id).disabled = !stack.length;
+  }
   byId('resign').hidden = !!state.winner || (isOnline && !room?.opponentJoined);
   byId('share').hidden = !room;
   if (room) byId<HTMLInputElement>('link').value = `${location.origin}${location.pathname}?room=${room.id}`;
@@ -547,6 +606,8 @@ function restart() {
   // Online belum mengirim susunan karakter: kedua tim memakai aturan bawaan dengan karakter pengganti.
   state = room || isOnline ? newGame({ ...(room?.heroes ?? prefs.heroes) }) : newGame({ ...prefs.heroes }, prefs.lineups);
   played = [];
+  undos = [];
+  redos = [];
   select(null);
   inspected = null;
   lastSquares = [];
@@ -555,6 +616,17 @@ function restart() {
   askBot();
 }
 
+byId('undo').addEventListener('click', undo);
+byId('redo').addEventListener('click', redo);
+for (const [id, name] of [['undo', 'Undo'], ['redo', 'Redo']] as const) byId(id).title = byId(id).ariaLabel = name;
+document.addEventListener('keydown', (event) => {
+  const key = event.key.toLowerCase();
+  if (!(event.metaKey || event.ctrlKey) || (key !== 'z' && key !== 'y') || document.querySelector('dialog[open]')) return;
+  event.preventDefault();
+  if (key === 'y' || event.shiftKey) redo();
+  else undo();
+});
+bindTips(boardEl, '.square', pieceTip);
 byId('pass').addEventListener('click', () => {
   const pass = legalActions(state).find((a) => a.kind === 'pass');
   if (pass && !waiting()) run(pass);
@@ -705,6 +777,9 @@ byId('resign').addEventListener('click', async () => {
     return;
   }
   const loser = vsBot() ? prefs.color : state.turn;
+  // Menyerah tidak bisa dibatalkan.
+  undos = [];
+  redos = [];
   resignedColor = loser;
   state = { ...state, winner: loser === 'w' ? 'b' : 'w' };
   log.push(tr(`${COLOR_NAME[loser]} resigned.`, `${COLOR_NAME[loser]} menyerah.`));

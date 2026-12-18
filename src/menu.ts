@@ -3,6 +3,7 @@ import { lang, tr } from './i18n';
 import { bust, portrait } from './custom/art';
 import { home, stage } from './home';
 import { rarityTag } from './custom/rarity';
+import { bindTips, hideTip, tipFor } from './custom/tip';
 import { mountTopbar } from './topbar';
 import { characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType } from './custom/characters';
 import { kingSheetOf, passiveName, sheetOf, type Sheet } from './custom/rules/describe';
@@ -63,8 +64,8 @@ function versus(current: Mode) {
     ${back('mode')}
     <h2>${current === 'custom' ? 'Custom' : 'Normal'}</h2>
     <div class="pick-cards">
-      ${card(bot, '🤖', tr('VS Bot', 'Lawan Bot'), current === 'custom' ? tr('Pick heroes and team, then a level.', 'Pilih karakter dan tim, lalu level.') : tr('Pick a level and your color.', 'Pilih level dan warna.'))}
-      ${card(`#host/${current}`, '🧑‍🤝‍🧑', tr('With a friend', 'Dengan teman'), tr('Online. Send a link, then pick sides once they join.', 'Online. Kirim link, pilih sisi setelah teman bergabung.'))}
+      ${card(bot, 'BOT', tr('VS Bot', 'Lawan Bot'), current === 'custom' ? tr('Pick heroes and team, then a level.', 'Pilih karakter dan tim, lalu level.') : tr('Pick a level and your color.', 'Pilih level dan warna.'))}
+      ${card(`#host/${current}`, '2P', tr('With a friend', 'Dengan teman'), tr('Online. Send a link, then pick sides once they join.', 'Online. Kirim link, pilih sisi setelah teman bergabung.'))}
     </div>
     ${current === 'custom' ? `<a class="button" href="#karakter/lokal">${tr('2 players, 1 screen', '2 pemain 1 layar')}</a>` : ''}`;
 }
@@ -90,7 +91,7 @@ function choices(type: PieceType, lineup: Lineup) {
     .map((id) => {
       const hero = heroOf(type === 'q' ? id : lineup.q);
       const shown = shownAs(type, hero, id);
-      return `<button type="button" data-choose="${type}:${id}" aria-pressed="${pressed(id)}" title="${shown.anime}">
+      return `<button type="button" data-choose="${type}:${id}" aria-pressed="${pressed(id)}" aria-label="${shown.name} (${shown.anime})">
         ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span>${rarityTag(id)}</button>`;
     })
     .join('')}</div>`;
@@ -102,7 +103,7 @@ function slotStrip(type: SlotType, lineup: Lineup, hero: Hero) {
   const all = `<button type="button" data-slot="${type}:all" aria-pressed="${slots[type] === 'all'}">${tr('All', 'Semua')}</button>`;
   const each = lineup[type].map((id, i) => {
     const shown = shownAs(type, hero, id);
-    return `<button type="button" data-slot="${type}:${i}" aria-pressed="${slots[type] === i}" title="${shown.name}">
+    return `<button type="button" data-slot="${type}:${i}" aria-pressed="${slots[type] === i}" aria-label="${shown.name}">
       ${portrait(shown.image, team)}<span>${files[i]}</span></button>`;
   });
   return `<div class="slots" role="group" aria-label="${tr('Which piece', 'Bidak mana')}">${all}${each.join('')}</div>`;
@@ -360,6 +361,15 @@ function render() {
 // Jeda sebentar supaya bunyi tombol mulai sempat terdengar sebelum halaman berganti.
 const play = (mode: string) => void setTimeout(() => location.assign(mode === 'custom' ? '/custom.html' : '/normal.html'), 450);
 
+// Info jurus dan pasif saat pilihan karakter atau bidaknya disorot.
+bindTips(app, '[data-choose], [data-slot]', (el) => {
+  const lineup = loadPrefs().lineups[team];
+  const [type, which] = (el.dataset.choose ?? el.dataset.slot!).split(':') as [PieceType, string];
+  if (which === 'all') return null;
+  const id = el.dataset.choose ? which : lineup[type as SlotType][Number(which)];
+  return tipFor({ type, hero: heroOf(type === 'q' ? id : lineup.q), id });
+});
+
 app.addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest('button');
   if (!button) return;
@@ -407,6 +417,7 @@ app.addEventListener('click', (event) => {
 });
 
 window.addEventListener('hashchange', () => {
+  hideTip();
   enterLobby(location.hash.slice(1));
   render();
   window.scrollTo(0, 0);

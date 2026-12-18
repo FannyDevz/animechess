@@ -95,7 +95,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     }
     // Tampilan beku juga menunggu pukulannya mendarat.
     const target = cell(piece.square);
-    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
+    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', piece.illusion && !old.illusion && 'genjutsu', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
     if (!target || !fresh.length || impact <= 0) continue;
     target.classList.remove(...fresh);
     setTimeout(() => target.classList.add(...fresh), impact * SLOW);
@@ -205,7 +205,8 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   for (const piece of after.pieces) {
     const old = before.pieces.find((p) => p.id === piece.id);
     if (!old) continue;
-    if (piece.frozen && !old.frozen && !piece.chained) freezeOver(piece.square, impact);
+    if (piece.frozen && !old.frozen && !piece.chained && !piece.illusion) freezeOver(piece.square, impact);
+    if (piece.illusion && !old.illusion) entrance(piece.square, impact);
     if (piece.burnLeft && !old.burnLeft) ignite(piece.square, impact, !!piece.blackFire);
     if (piece.shielded && !old.shielded) icon(piece.square, 'shield', impact + 120);
     // Evolusi: animasi khas wujud baru, atau aura emas.
@@ -236,6 +237,16 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     st.act(delay, 420, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.3, '#bfe9ff', 5));
     st.act(delay, 500, (g, p) => glow(g, at.x, at.y, at.size * 0.9, '#d6f4ff', ease.out(1 - p)));
     st.act(delay + 80, 750, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', '#8fd4ff'], count: 22, speed: at.size * 1.1, life: 650, seed: 71 }));
+  }
+
+  /** Genjutsu: pandangan menggelap, pusaran merah menyempit ke korban. */
+  function entrance(square: string, delay: number) {
+    const at = spot(square);
+    if (!at) return;
+    const st = ctx.stage();
+    st.act(delay, 700, (g, p) => glow(g, at.x, at.y, at.size * (1.6 - p), '#e0142c', 0.8 * (1 - p)));
+    st.act(delay, 600, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.5, '#e0142c', 4));
+    st.act(delay + 150, 800, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#14020a', '#e0142c'], count: 20, speed: at.size * 0.9, life: 700, seed: 41 }));
   }
 
   /** Api menyambar petak; hitam untuk Amaterasu. */

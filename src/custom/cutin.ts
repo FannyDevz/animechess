@@ -1,13 +1,13 @@
-// "Cut-in" ala anime: pita miring berisi karakter dan nama jurus saat jurus dipakai.
-import { toEnglish } from '../i18n';
-import { bust, HERO_COLOR, lookKey } from './art';
+// "Cut-in" ala manga: panel berisi potret, label, nama jurus, dan nama karakter saat jurus pamungkas dipakai.
+import { toEnglish, tr } from '../i18n';
+import { HERO_COLOR, lookKey, poster } from './art';
 import { characterOf, type Hero, type PieceType } from './characters';
 
-/** `tag`: label kecil di pita (mis. "♚ Skill Raja"); pita dengan label ditahan lebih lama dan berbingkai emas. */
+/** `tag`: label untuk Skill Raja; pita dengan `tag` ditahan lebih lama dan bergaris emas. `who` = nama karakter. */
 /** Lama pita tampil (sama dengan durasi CSS .cutin dan .cutin-king); efek jurus menunggu selama ini. */
 export const cutInMs = (tag?: string) => (tag ? 1900 : 1300);
 
-export function cutIn(type: PieceType, hero: Hero, color: 'w' | 'b', shown = '', title?: string, tag?: string) {
+export function cutIn(type: PieceType, hero: Hero, color: 'w' | 'b', shown = '', title?: string, tag?: string, who = '') {
   document.querySelector('.cutin')?.remove();
   const el = document.createElement('div');
   el.className = `cutin ${color === 'w' ? 'from-left' : 'from-right'}`;
@@ -16,15 +16,15 @@ export function cutIn(type: PieceType, hero: Hero, color: 'w' | 'b', shown = '',
   const name = document.createElement('strong');
   name.textContent = toEnglish(title ?? characterOf(type, hero).skillName);
   if (name.textContent.length > 14) name.classList.add('long'); // judul panjang mengecil supaya muat di pita
-  el.innerHTML = `<div class="band">${bust(shown)}</div>`; // SVG buatan sendiri
-  el.firstElementChild!.append(name);
-  if (tag) {
-    el.classList.add('cutin-king');
-    const label = document.createElement('small');
-    label.className = 'band-tag';
-    label.textContent = tag;
-    el.firstElementChild!.append(label);
-  }
+  el.innerHTML = `<div class="band"><div class="band-art">${poster(shown)}</div><div class="band-text"></div></div>`; // gambar roster sendiri
+  const label = document.createElement('small');
+  label.className = 'band-tag';
+  label.textContent = tag ?? tr('Ultimate', 'Jurus Pamungkas');
+  const owner = document.createElement('span');
+  owner.className = 'band-who';
+  owner.textContent = who;
+  el.querySelector('.band-text')!.append(label, name, owner);
+  if (tag) el.classList.add('cutin-king');
   el.addEventListener('animationend', (event) => event.target === el && el.remove());
   document.body.append(el);
 }

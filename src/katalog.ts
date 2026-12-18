@@ -9,10 +9,11 @@ import { imageOf, portrait, WALL_SVG } from './custom/art';
 import { cutIn, cutInMs } from './custom/cutin';
 import { playFx } from './custom/fx';
 import { RARITY_NAME, rarityOf, rarityTag, type Rarity } from './custom/rarity';
+import { bindTips, tipFor } from './custom/tip';
 import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
-import { actionsFor, apply, attackerOf, formOf, kingRuleOf, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
+import { actionsFor, apply, attackerOf, formOf, immuneTo, kingRuleOf, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
 type Kind = PieceType;
@@ -32,6 +33,13 @@ let aiming = false;
 let rarity: Rarity | 'all' = 'all';
 let picked: string[] = [];
 let log: string[] = [];
+/** Pesan di atas papan setelah sebuah simulasi; kosong = petunjuk biasa. */
+let notice = '';
+let tab = 'skills';
+let autoPlaying = false;
+/** Nomor simulasi yang berjalan; dinaikkan untuk membatalkan yang tertunda. */
+let token = 0;
+let replay: (() => void) | null = null;
 
 /** Musuh dan sekutu di sekitar d4, supaya hampir semua pola punya sasaran. */
 const ENEMIES: [PieceType, string][] = [
@@ -78,7 +86,16 @@ const heroPiece = () => state.pieces.find((p) => p.hero === hero && p.color === 
 const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
 const art = (piece: Piece) => portrait(shownOf(piece).image, piece.color);
 
+/** Batalkan simulasi yang tertunda dan bersihkan sisa efeknya. */
+function stop() {
+  token++;
+  autoPlaying = false;
+  notice = '';
+  document.querySelectorAll('.fx, .cutin').forEach((el) => el.remove());
+}
+
 function reset(message = '') {
+  stop();
   state = board();
   selected = null;
   aiming = false;
@@ -86,6 +103,20 @@ function reset(message = '') {
   log = message ? [message] : [];
   render();
 }
+
+const sleep = (ms: number) => new Promise((done) => setTimeout(done, ms));
+function say(text: string) {
+  notice = text;
+  log.unshift(text);
+  render();
+}
+/** Di layar sempit tombolnya ada di bawah papan: bawa papan ke layar sebelum efek diukur. */
+function showBoard() {
+  const box = boardEl.getBoundingClientRect();
+  if (box.top < 0 || box.bottom > innerHeight) boardEl.scrollIntoView({ block: 'center' });
+}
+/** Animasi perubahan status/evolusi tanpa aksi permainan. */
+const animate = (before: State) => playFx(boardEl, before, state, { kind: 'attack', from: HOME, targets: [] }, { power: -1, art: ghostArt(before) });
 
 // ----- Ringkasan hasil aksi -----
 
@@ -131,7 +162,7 @@ function perform(action: Action, label: string) {
   const powered = !!next?.ready && (action.kind === 'attack' || (action.kind === 'move' && !!target && target.color !== piece.color && next.attack.hit.kind === 'capture' && !state.bonus));
   const kingSkill = action.kind === 'skill' && kingRuleOf(piece) ? kingSheetOf(piece.hero!)!.ability.name : '';
   const power = kingSkill ? 2 : powered ? next!.tier : -1;
-  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece), kingSkill ? '♚ King skill' : undefined);
+  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece), kingSkill ? tr('♚ King skill', '♚ Skill Raja') : undefined, shownOf(piece).name);
   const name = piece.hero ? shownOf(piece).name.split(' ')[0] : `${GLYPHS[piece.type]}︎`;
   const what = kingSkill || (powered ? attackLabel(piece) : tr('move', 'gerak'));
   state = apply(state, action);
@@ -139,11 +170,13 @@ function perform(action: Action, label: string) {
   // Musuh diam: giliran hitam diisi langkah Raja bolak-balik supaya hitungan Beku/Bakar tetap berjalan.
   for (let i = 0; i < 3 && state.turn === 'b' && !state.winner; i++) state = enemyIdle(state);
   if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
-  log.push(`${label || `${name} (${what})`}: ${result}`);
+  notice = `${label || `${name} (${what})`}: ${result}`;
+  log.unshift(notice);
   selected = state.bonus ? (state.pieces.find((p) => p.id === state.bonus!.ids[0])?.square ?? null) : null;
   aiming = false;
   picked = [];
   render();
+  showBoard();
   playSkillSfx(piece.hero ?? '', action.kind, power);
   playFx(boardEl, before, state, action, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
 }
@@ -159,8 +192,8 @@ function enemyIdle(s: State): State {
   return { ...s, turn: 'w', ply: s.ply + 1 };
 }
 
-/** Demo serangan ke-`tier`: susun ulang papan, lalu pakai aksi dengan efek terbanyak. */
-function demo(tier: number) {
+/** Papan baru dengan jurus ke-`tier` siap pakai, beserta semua aksinya. */
+function prepare(tier: number) {
   state = board();
   if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
   const piece = heroPiece()!;
@@ -171,12 +204,22 @@ function demo(tier: number) {
     : next.attack.hit.kind === 'capture'
     ? all.filter((a) => a.kind === 'move' && pieceAt(state, a.to)?.color === 'b')
     : all.filter((a) => a.kind === 'attack');
-  log = [];
-  if (!pool.length) {
-    log.push(tr('No target for this attack on the test board.', 'Serangan ini tidak punya target di papan uji.'));
-    render();
-    return;
-  }
+  selected = null;
+  aiming = false;
+  picked = [];
+  const name = next ? sheetOf(hero, evolved)!.attacks[tier].name : kingSheetOf(hero)!.ability.name;
+  return { next, pool, name };
+}
+
+const NO_TARGET = () => tr('No target for this skill on the test board.', 'Jurus ini tidak punya target di papan uji.');
+
+/** Simulasi otomatis: susun ulang papan, lalu pakai aksi dengan efek terbanyak. */
+async function demo(tier: number) {
+  const mine = ++token;
+  document.querySelectorAll('.fx, .cutin').forEach((el) => el.remove());
+  replay = () => { stop(); void demo(tier); };
+  const { pool, name } = prepare(tier);
+  if (!pool.length) return say(`${name}: ${NO_TARGET()}`);
   const score = (a: Action) => {
     const after = apply(state, a);
     const now = new Map(after.pieces.map((p) => [p.id, p]));
@@ -187,45 +230,170 @@ function demo(tier: number) {
     }, (after.bonus ? 1 : 0) + (after.pieces.length > state.pieces.length ? 2 : 0) + after.pieces.filter((p) => p.doomLeft || p.copied).length * 2 + (after.skipNext === 'b' ? 3 : 0));
   };
   const best = pool.map((a) => [a, score(a)] as const).sort((a, b) => b[1] - a[1])[0][0];
+  notice = `▶ ${name}`;
   render();
-  const title = next ? `${tr('Attack', 'Serangan')} ${tier + 1} — ${sheetOf(hero, evolved)!.attacks[tier].name}` : kingSheetOf(hero)!.ability.name;
-  setTimeout(() => perform(best, `Demo ${title}`), 250);
+  await sleep(350);
+  if (mine === token) perform(best, name);
 }
 
-/** Uji pasif: musuh menyerang karakter ini. */
-function attacked(how: 'rook' | 'pawn' | 'shot') {
-  const enemies: [PieceType, string][] = how === 'rook' ? [['r', 'd8']] : how === 'pawn' ? [['p', 'e5'], ['p', 'c5']] : [];
-  state = board([], enemies);
-  if (how === 'shot') {
-    // Penembak roster hitam: Vegeta (Galick Gun) di d8.
-    state.pieces.push({ id: 99, color: 'b', type: 'r', square: 'd8', home: 'd8', hero: 'vegeta', shielded: false, frozen: false, revived: false });
-  }
-  state.turn = 'b';
-  log = [];
-  const all = state.pieces.filter((p) => p.color === 'b').flatMap((p) => actionsFor(state, p.square));
-  const hit = how === 'shot'
-    ? all.find((a) => a.kind === 'attack' && a.targets[0] === HOME)
-    : all.find((a) => a.kind === 'move' && a.to === HOME);
+/** Simulasi manual: susun ulang papan, pemain sendiri yang memilih target. */
+function manual(tier: number) {
+  stop();
+  replay = () => manual(tier);
+  const { next, pool, name } = prepare(tier);
+  if (!pool.length) return say(`${name}: ${NO_TARGET()}`);
+  // Jurus tanpa petak target langsung dijalankan.
+  const instant = pool.find((a) => a.kind !== 'move' && a.kind !== 'pass' && !a.targets.length);
+  if (instant) return perform(instant, name);
+  selected = HOME;
+  aiming = next?.attack.hit.kind !== 'capture';
+  notice = `✋ ${name}: ${aiming ? tr('pick a target square.', 'pilih petak target.') : tr('pick an enemy to capture.', 'pilih musuh untuk ditangkap.')}`;
   render();
-  if (!hit) {
-    log.push(tr('The enemy cannot attack this hero (passive or immunity).', 'Musuh tidak bisa menyerang karakter ini (pasif atau kekebalan).'));
-    state.turn = 'w';
-    render();
-    return;
-  }
-  setTimeout(() => {
-    const before = state;
-    state = apply(state, hit);
-    const survived = state.pieces.some((p) => p.hero === hero && p.color === 'w');
-    log.push(`${tr('Enemy attacks', 'Musuh menyerang')}: ${survived ? tr('the hero survived (evade or passive)!', 'karakter selamat (mengelak atau pasif)!') : describe(before, state)}`);
-    if (state.turn === 'w' || state.winner) {
-      render();
-    } else {
-      state = { ...state, turn: 'w' };
-      render();
+  showBoard();
+  void pickFallen();
+}
+
+/** Semua jurus bergantian; "Ulang terus" memutarnya lagi sampai dihentikan. */
+async function playAll() {
+  if (autoPlaying) return reset();
+  stop();
+  autoPlaying = true;
+  const total = kind === 'k' ? 1 : (sheetOf(hero, evolved)?.attacks.length ?? 0);
+  do {
+    for (let tier = 0; tier < total; tier++) {
+      void demo(tier);
+      const mine = token;
+      await sleep(tier === total - 1 ? 5500 : 3800);
+      if (mine !== token) return; // dihentikan atau diganti
     }
-    playFx(boardEl, before, state, hit, { power: hit.kind === 'attack' ? 0 : -1, art: ghostArt(before) });
-  }, 250);
+  } while (byId<HTMLInputElement>('loop').checked && autoPlaying);
+  autoPlaying = false;
+  render();
+}
+
+// ----- Status pada karakter -----
+
+type StatusKind = 'burn' | 'blackfire' | 'freeze' | 'genjutsu' | 'chain' | 'shield' | 'counter';
+const FROZEN_OFF = { frozen: false, freezeLeft: undefined, chained: undefined, illusion: undefined };
+const BURN_OFF = { burnLeft: undefined, blackFire: undefined };
+
+const has: Record<StatusKind, (p: Piece) => boolean> = {
+  burn: (p) => !!p.burnLeft && !p.blackFire,
+  blackfire: (p) => !!p.burnLeft && !!p.blackFire,
+  freeze: (p) => p.frozen && !p.chained && !p.illusion,
+  genjutsu: (p) => p.frozen && !!p.illusion,
+  chain: (p) => p.frozen && !!p.chained,
+  shield: (p) => p.shielded,
+  counter: (p) => !!p.counterLeft,
+};
+const STATUS_ON: Record<StatusKind, Partial<Piece>> = {
+  burn: { burnLeft: 3, blackFire: undefined },
+  blackfire: { burnLeft: 3, blackFire: true },
+  freeze: { ...FROZEN_OFF, frozen: true, freezeLeft: 2 },
+  genjutsu: { ...FROZEN_OFF, frozen: true, freezeLeft: 2, illusion: true },
+  chain: { ...FROZEN_OFF, frozen: true, freezeLeft: 3, chained: true },
+  shield: { shielded: true, shieldLeft: 2 },
+  counter: { counterLeft: 3 },
+};
+const STATUS_OFF: Record<StatusKind, Partial<Piece>> = {
+  burn: BURN_OFF, blackfire: BURN_OFF, freeze: FROZEN_OFF, genjutsu: FROZEN_OFF, chain: FROZEN_OFF,
+  shield: { shielded: false, shieldLeft: undefined, shieldSkin: undefined }, counter: { counterLeft: undefined },
+};
+const statusName = (s: StatusKind) => document.querySelector(`[data-status="${s}"]`)!.textContent!;
+
+function toggleStatus(status: StatusKind | 'clear') {
+  stop();
+  let piece = heroPiece();
+  if (!piece) {
+    state = board();
+    piece = heroPiece()!;
+  }
+  replay = status === 'clear' ? replay : () => { reset(); toggleStatus(status); };
+  selected = null;
+  aiming = false;
+  const before = state;
+  const off = status !== 'clear' && has[status](piece);
+  const change: Partial<Piece> = status === 'clear' ? { ...FROZEN_OFF, ...BURN_OFF, ...STATUS_OFF.shield, ...STATUS_OFF.counter }
+    : off ? STATUS_OFF[status]
+    : { ...STATUS_ON[status], ...(status === 'shield' ? { shieldSkin: hero } : {}) };
+  const id = piece.id;
+  state = { ...state, turn: 'w', pieces: state.pieces.map((p) => (p.id === id ? { ...p, ...change } : p)) };
+  if (status === 'clear') return say(tr('All statuses removed.', 'Semua status dilepas.'));
+  const resisted = !off && ((status === 'freeze' || status === 'chain') ? immuneTo(state, piece, 'freeze')
+    : status === 'genjutsu' ? immuneTo(state, piece, 'illusion')
+    : (status === 'burn' || status === 'blackfire') && immuneTo(state, piece, 'burn'));
+  say(`${statusName(status)}: ${off ? tr('removed', 'dilepas') : tr('applied', 'dipasang')}${resisted ? tr(' (in a real game this hero is immune)', ' (di permainan asli karakter ini kebal)') : ''}`);
+  showBoard();
+  if (!off) animate(before);
+}
+
+// ----- Diserang musuh -----
+
+type Attacker = Exclude<PieceType, 'k'> | 'shot';
+/** Petak awal yang dicoba untuk tiap penyerang, sampai ada yang bisa mengenai d4. */
+const FROM: Record<Attacker, string[]> = { p: ['e5', 'c5'], n: ['e6', 'c6', 'f5', 'b5'], b: ['f6', 'b6', 'g7'], r: ['d6', 'd7', 'd8'], q: ['d6', 'f6', 'd5'], shot: ['d8'] };
+
+async function attacked(how: Attacker) {
+  const keep = heroPiece();
+  stop();
+  const mine = token;
+  replay = () => void attacked(how);
+  let hit: Action | undefined;
+  for (const square of FROM[how]) {
+    state = board([], how === 'shot' ? [] : [[how, square]]);
+    // Penembak roster hitam: Vegeta (Galick Gun).
+    if (how === 'shot') state.pieces.push({ id: 99, color: 'b', type: 'r', square, home: square, hero: 'vegeta', shielded: false, frozen: false, revived: false });
+    // Status yang sedang terpasang ikut dibawa.
+    const piece = heroPiece()!;
+    // Jatah pasif yang sudah terpakai tidak diisi ulang ("Susun ulang" yang mengisinya lagi).
+    if (keep?.used) piece.used = { ...keep.used };
+    if (keep) for (const status of Object.keys(has) as StatusKind[]) if (has[status](keep)) Object.assign(piece, STATUS_ON[status], status === 'shield' ? { shieldSkin: hero } : {});
+    state.turn = 'b';
+    const all = state.pieces.filter((p) => p.color === 'b').flatMap((p) => actionsFor(state, p.square));
+    hit = all.find((a) => (how === 'shot' ? a.kind === 'attack' && a.targets[0] === HOME : a.kind === 'move' && a.to === HOME));
+    if (hit) break;
+  }
+  selected = null;
+  aiming = false;
+  picked = [];
+  if (!hit) {
+    state.turn = 'w';
+    return say(tr('The enemy cannot attack this hero (shield, passive or immunity).', 'Musuh tidak bisa menyerang karakter ini (perisai, pasif, atau kekebalan).'));
+  }
+  notice = tr('The enemy attacks…', 'Musuh menyerang…');
+  render();
+  showBoard();
+  await sleep(500);
+  if (mine !== token) return;
+  const before = state;
+  state = apply(state, hit);
+  const survived = state.pieces.some((p) => p.hero === hero && p.color === 'w');
+  const result = describe(before, state);
+  if (!state.winner) state = { ...state, turn: 'w' };
+  say(survived
+    ? tr('The hero survived (shield, evade or passive). Attack again to see it once the charge is spent.', 'Karakter selamat (perisai, mengelak, atau pasif). Serang lagi untuk melihat saat jatahnya habis.')
+    : `${tr('The hero fell.', 'Karakter gugur.')} ${result}`);
+  playFx(boardEl, before, state, hit, { power: hit.kind === 'attack' ? 0 : -1, art: ghostArt(before) });
+}
+
+/** Animasi berubah ke wujud evolusi (khusus Pion). */
+async function evolveDemo() {
+  stop();
+  const mine = token;
+  replay = () => void evolveDemo();
+  evolved = false;
+  state = board();
+  selected = null;
+  aiming = false;
+  render();
+  showBoard();
+  await sleep(350);
+  if (mine !== token) return;
+  const before = state;
+  evolved = true;
+  state = board();
+  say(tr('Evolved!', 'Berevolusi!'));
+  animate(before);
 }
 
 // ----- Klik papan -----
@@ -238,6 +406,7 @@ function options(): Action[] {
 const nextSquare = (a: Action) => (a.kind === 'move' ? a.to : a.kind === 'pass' ? '' : a.targets[picked.length]);
 
 function onSquare(square: string) {
+  if (autoPlaying) return reset();
   const piece = pieceAt(state, square);
   const choice = options().filter((a) => nextSquare(a) === square);
   if (choice.length) {
@@ -308,34 +477,37 @@ function render() {
   byId<HTMLInputElement>('evolve').checked = evolved;
   byId('card-move').textContent = sheet ? `${tr('Moves', 'Gerak')}: ${sheet.move}.` : kingSheet ? `${tr('Moves', 'Gerak')}: ${kingSheet.move}.` : '';
   const next = piece ? nextAttack(state, piece) : null;
-  const list = byId('attacks');
   const rows = kingSheet ? [{ name: kingSheet.ability.name, cost: -1, text: `${kingSheet.ability.text}. ${kingSheet.ability.when}.` }] : (sheet?.attacks ?? []);
-  list.replaceChildren(...rows.map((a, i) => {
+  byId('attacks').replaceChildren(...rows.map((a, i) => {
     const li = document.createElement('li');
     if (next?.tier === i) li.className = 'next';
     // Teks dari rules/describe.ts, bukan masukan pengguna.
-    li.innerHTML = `<strong>${a.name}</strong>${a.cost >= 0 ? ` (${a.cost} ${tr('energy', 'energi')})` : ''}: ${a.text} `;
-    const button = Object.assign(document.createElement('button'), { type: 'button', className: 'small', textContent: '▶ Demo' });
-    button.addEventListener('click', () => demo(i));
-    li.append(button);
+    li.innerHTML = `<div class="skill-head"><strong>${a.name}</strong>${a.cost >= 0 ? `<i>${a.cost} ${tr('energy', 'energi')}</i>` : ''}</div><p>${a.text}</p>
+      <div class="skill-actions">
+        <button type="button" data-auto="${i}">▶ ${tr('Auto', 'Otomatis')}</button>
+        <button type="button" data-manual="${i}">✋ Manual</button>
+      </div>`;
     return li;
   }));
+  byId('play-all').textContent = autoPlaying ? tr('■ Stop', '■ Hentikan') : tr('▶ Play every skill', '▶ Putar semua jurus');
   byId('passives').innerHTML = (sheet?.passives ?? kingSheet?.passives ?? [])
     .map((p) => `<p class="passive">${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.</p>`)
-    .join('') + (sheet?.evolve ? `<p class="passive">${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : '');
+    .join('') + (sheet?.evolve ? `<p>${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : '') || `<p>${tr('No passive.', 'Tidak ada pasif.')}</p>`;
 
-  const aim = byId<HTMLButtonElement>('aim');
-  const attacks = piece && !state.bonus ? actionsFor(state, piece.square).filter((a) => a.kind === 'attack' || a.kind === 'skill') : [];
-  aim.disabled = !attacks.length && !aiming;
-  aim.textContent = aiming ? tr('Cancel', 'Batal')
-    : piece && next ? `${tr('Use', 'Pakai')} ${attackLabel(piece)} (${next.cost})`
-    : kingSheet ? `${tr('Use', 'Pakai')} ${kingSheet.ability.name}`
-    : tr('Use attack', 'Pakai serangan');
-  byId('status').textContent = state.winner ? tr('A King fell. Press Reset board.', 'Raja jatuh. Tekan Susun ulang papan.')
+  document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
+  document.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== tab));
+  document.querySelectorAll<HTMLButtonElement>('[data-status]').forEach((b) => {
+    const s = b.dataset.status as StatusKind | 'clear';
+    if (s !== 'clear') b.setAttribute('aria-pressed', String(!!piece && has[s](piece)));
+  });
+  byId<HTMLButtonElement>('replay').disabled = !replay;
+
+  byId('status').textContent = state.winner ? tr('A King fell. Press Reset board.', 'Raja jatuh. Tekan Susun ulang.')
     : state.bonus ? tr('Extra move: pick a square, or Skip 1 turn.', 'Gerak tambahan: pilih petak, atau Lewati 1 giliran.')
+    : notice ? notice
     : aiming ? tr('Pick a target square.', 'Pilih petak target.')
     : selected ? tr('Pick a square to move or capture.', 'Pilih petak untuk gerak atau menangkap.')
-    : tr('Click your hero (d4) to try its moves.', 'Klik karakter (d4) untuk mencoba geraknya.');
+    : tr('Pick a simulation, or click your hero (d4) to play freely.', 'Pilih simulasi, atau klik karakter (d4) untuk bermain bebas.');
   byId('history').replaceChildren(...log.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
 
   byId('heroes').querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hero === hero)));
@@ -363,6 +535,16 @@ function heroList() {
     </button>`).join('') || `<p class="hero-empty">${tr('No hero matches.', 'Tidak ada karakter yang cocok.')}</p>`;
 }
 
+/** Kolom kiri bergantian: daftar karakter, atau detail karakter yang dipilih. */
+let listScroll = 0;
+function showView(view: 'list' | 'detail') {
+  const main = document.querySelector<HTMLElement>('main.catalog')!;
+  if (view === 'detail') listScroll = byId('heroes').scrollTop;
+  main.dataset.view = view;
+  if (view === 'list') byId('heroes').scrollTop = listScroll;
+  else main.querySelector('aside')!.scrollTop = 0;
+}
+
 function pick(id: string) {
   hero = id;
   evolved = false;
@@ -375,32 +557,61 @@ byId('tabs').addEventListener('click', (event) => {
   const k = (event.target as HTMLElement).closest<HTMLElement>('[data-kind]')?.dataset.kind as Kind | undefined;
   if (!k || k === kind) return;
   kind = k;
+  replay = null;
   heroList();
   pick(ROSTER[kind][0].id);
 });
 byId('heroes').addEventListener('click', (event) => {
   const id = (event.target as HTMLElement).closest<HTMLElement>('[data-hero]')?.dataset.hero;
-  if (id) pick(id);
+  if (!id) return;
+  replay = null;
+  tab = 'skills';
+  pick(id);
+  showView('detail');
+  byId('back').focus({ preventScroll: true });
+});
+byId('back').addEventListener('click', () => {
+  replay = null;
+  reset();
+  showView('list');
+  byId('heroes').querySelector<HTMLElement>(`[data-hero="${hero}"]`)?.focus({ preventScroll: true });
 });
 byId('search').addEventListener('input', heroList);
+bindTips(byId('heroes'), '[data-hero]', (el) => tipFor({ type: kind, hero: 'penyihir', id: el.dataset.hero! }));
 byId('rarity').addEventListener('click', (event) => {
   const r = (event.target as HTMLElement).closest<HTMLElement>('[data-filter]')?.dataset.filter as Rarity | 'all' | undefined;
   if (!r) return;
   rarity = r;
   heroList();
 });
+byId('panel-tabs').addEventListener('click', (event) => {
+  const name = (event.target as HTMLElement).closest<HTMLElement>('[data-tab]')?.dataset.tab;
+  if (!name) return;
+  tab = name;
+  render();
+});
+byId('attacks').addEventListener('click', (event) => {
+  const button = (event.target as HTMLElement).closest<HTMLElement>('button');
+  if (!button) return;
+  if (button.dataset.manual) return manual(Number(button.dataset.manual));
+  stop();
+  void demo(Number(button.dataset.auto));
+});
+byId('play-all').addEventListener('click', () => void playAll());
+document.querySelector('[data-panel="status"]')!.addEventListener('click', (event) => {
+  const status = (event.target as HTMLElement).closest<HTMLElement>('[data-status]')?.dataset.status as StatusKind | 'clear' | undefined;
+  if (status) toggleStatus(status);
+});
+document.querySelector('[data-panel="hit"]')!.addEventListener('click', (event) => {
+  const how = (event.target as HTMLElement).closest<HTMLElement>('[data-hit]')?.dataset.hit as Attacker | undefined;
+  if (how) void attacked(how);
+});
+byId('evolve-demo').addEventListener('click', () => void evolveDemo());
+byId('replay').addEventListener('click', () => replay?.());
 byId('evolve').addEventListener('change', () => {
   evolved = byId<HTMLInputElement>('evolve').checked;
   reset();
 });
-byId('aim').addEventListener('click', () => {
-  aiming = !aiming;
-  selected = aiming ? (heroPiece()?.square ?? null) : null;
-  picked = [];
-  render();
-  void pickFallen();
-});
-
 /** Predator dan dadu Yumeko: pilih dulu yang gugur lewat modal, baru petaknya di papan. */
 async function pickFallen() {
   const piece = aiming && selected ? pieceAt(state, selected) : undefined;
@@ -419,10 +630,8 @@ async function pickFallen() {
   if (ready) return perform(ready, '');
   render();
 }
-byId('hit-rook').addEventListener('click', () => attacked('rook'));
-byId('hit-pawn').addEventListener('click', () => attacked('pawn'));
-byId('hit-shot').addEventListener('click', () => attacked('shot'));
 byId('wait').addEventListener('click', () => {
+  stop();
   const before = state;
   if (state.bonus) {
     const piece = state.pieces.find((p) => p.id === state.bonus!.ids[0]);
@@ -434,9 +643,8 @@ byId('wait').addEventListener('click', () => {
     if (step) state = apply(state, step);
   }
   if (state.turn === 'b' && !state.winner) state = enemyIdle(state);
-  log.push(`${tr('Turn skipped', 'Giliran dilewati')}: ${describe(before, state)}`);
   selected = null;
-  render();
+  say(`${tr('Turn skipped', 'Giliran dilewati')}: ${describe(before, state)}`);
 });
 byId('reset').addEventListener('click', () => reset());
 
@@ -445,6 +653,10 @@ localizePage();
 mountTopbar();
 byId<HTMLInputElement>('search').placeholder = tr('Search heroes', 'Cari karakter');
 const fromHash = location.hash.slice(1);
-for (const [k] of KINDS) if ((ROSTER[k] as readonly { id: string }[]).some((c) => c.id === fromHash)) [kind, hero] = [k, fromHash];
+for (const [k] of KINDS) {
+  if (!(ROSTER[k] as readonly { id: string }[]).some((c) => c.id === fromHash)) continue;
+  [kind, hero] = [k, fromHash];
+  showView('detail');
+}
 heroList();
 reset();

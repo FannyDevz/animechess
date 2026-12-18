@@ -9,6 +9,9 @@ import {
 } from './canvas';
 import { anos, erza, gilgamesh, luffy, madaraBasic, makima, meliodas, subaru } from './queens';
 import { rooks, saitamaAttack } from './rooks';
+import { bishops } from './bishops';
+import { knights } from './knights';
+import { pawns } from './pawns';
 import { flash, ghost, shake, type FxContext, type Point } from './kit';
 
 export interface HeroFx {
@@ -4004,4 +4007,4 @@ const madara: HeroFx = {
   },
 };
 
-export const HERO_FX: Record<string, HeroFx> = { naruto, tanjiro, deku, saitama, sasuke, sukuna, madara, gojo, subaru, luffy, meliodas, anos, makima, erza, gilgamesh, ...rooks, ...kings };
+export const HERO_FX: Record<string, HeroFx> = { naruto, tanjiro, deku, saitama, sasuke, sukuna, madara, gojo, subaru, luffy, meliodas, anos, makima, erza, gilgamesh, ...rooks, ...bishops, ...knights, ...pawns, ...kings };

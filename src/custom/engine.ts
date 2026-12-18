@@ -34,6 +34,8 @@ export interface Piece {
   freezeLeft?: number;
   /** Beku karena rantai (Enkidu): rantainya terlihat selama beku. */
   chained?: boolean;
+  /** Beku karena ilusi (genjutsu): tampilannya berbeda dari es. */
+  illusion?: boolean;
   shieldLeft?: number;
   /** Karakter pemberi Perisai; menentukan tampilannya di petak (zirah Reiner, kristal Eren). */
   shieldSkin?: string;
@@ -194,6 +196,9 @@ const passivesOf = (piece: Piece): Passive[] =>
   piece.stripped ? [] : [...(formOf(piece)?.passives ?? kingRuleOf(piece)?.passives ?? [])];
 const has = <K extends Passive['p']>(piece: Piece, kind: K) =>
   passivesOf(piece).find((p): p is Extract<Passive, { p: K }> => p.p === kind);
+
+/** Apakah bidak ini kebal terhadap status dari lawan (dipakai papan uji katalog). */
+export const immuneTo = (state: State, piece: Piece, status: Status) => resists(state, piece, status, piece.color === 'w' ? 'b' : 'w');
 
 /** Serangan berikutnya sebuah bidak roster, dan apakah energinya cukup. */
 export function nextAttack(state: State, piece: Piece) {
@@ -703,12 +708,13 @@ function freeze(state: State, target: Piece, turns: number, source: Color, statu
   if (resists(state, target, status, source)) return;
   target.frozen = true;
   target.chained = undefined;
+  target.illusion = status === 'illusion' || undefined;
   target.freezeLeft = Math.max(target.freezeLeft ?? 1, turns);
 }
 
 function respawn(state: State, piece: Piece) {
   const square = respawnSquare(state, piece);
-  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, shieldLeft: undefined, counterLeft: undefined, burnLeft: undefined });
+  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, illusion: undefined, shieldLeft: undefined, counterLeft: undefined, burnLeft: undefined });
 }
 
 /** Menghidupkan Pion yang gugur di petak `square`. */
@@ -1027,7 +1033,7 @@ function endTurn(state: State) {
         const left = (p.freezeLeft ?? 1) - 1;
         p.frozen = left > 0;
         p.freezeLeft = left > 0 ? left : undefined;
-        if (!p.frozen) p.chained = undefined;
+        if (!p.frozen) p.chained = p.illusion = undefined;
       }
       if (p.immuneLeft) p.immuneLeft = p.immuneLeft > 1 ? p.immuneLeft - 1 : undefined;
       const medic = has(p, 'medic');

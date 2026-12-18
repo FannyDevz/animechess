@@ -6,7 +6,7 @@
     <title>Anime Chess · Custom</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#2a37c9" />
+    <meta name="theme-color" content="#f4f1ea" />
   </head>
   <body>
     <main class="game">
@@ -31,6 +31,8 @@
         </div>
         <p id="summary"></p>
         <div class="end-row">
+          <button id="undo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
+          <button id="redo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button>
           <button id="resign" type="button" class="danger" data-id="Menyerah">Resign</button>
           <button id="new-game" type="button" data-id="Permainan baru">New game</button>
         </div>

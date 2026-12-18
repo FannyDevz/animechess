@@ -5,38 +5,82 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Anime Chess · Catalog</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#2a37c9" />
+    <meta name="theme-color" content="#f4f1ea" />
   </head>
   <body>
-    <main class="catalog">
+    <main class="catalog" data-view="list">
+      <div class="side">
       <section class="catalog-list">
         <h1 data-id="Katalog efek">Effects catalog</h1>
-        <p class="subtitle" data-id="Pilih karakter, lalu tekan Demo untuk melihat tiap serangan di papan uji. Klik bidak di papan untuk mencoba sendiri; musuh tidak bergerak.">Pick a hero, then press Demo to watch each attack on the test board. Click pieces on the board to try it yourself; enemies never move.</p>
+        <p class="subtitle" data-id="Pilih karakter, lalu simulasikan jurus dan efeknya di papan uji. Musuh tidak bergerak sendiri.">Pick a hero, then simulate its skills and effects on the test board. Enemies never move on their own.</p>
         <div class="tabs" id="tabs" role="tablist"></div>
         <input id="search" type="search" data-id-placeholder="Cari karakter" placeholder="Search heroes" />
         <div id="rarity" class="rarity-filter" role="group" aria-label="Rarity"></div>
         <div id="heroes" class="catalog-heroes"></div>
       </section>
-      <div id="board" role="group" aria-label="Test board"></div>
       <aside>
-        <div id="card-art"></div>
-        <strong id="card-name"></strong>
-        <label id="evolve-row"><input id="evolve" type="checkbox" /> <span data-id="Wujud evolusi">Evolved form</span></label>
-        <p id="card-move"></p>
-        <ol id="attacks" class="attacks demo-list"></ol>
-        <div id="passives"></div>
-        <div class="demo-buttons">
-          <button id="aim" type="button"></button>
-          <button id="hit-rook" type="button" data-id="Uji pasif: diserang Benteng">Test passive: attacked by a Rook</button>
-          <button id="hit-pawn" type="button" data-id="Uji pasif: diserang Pion">Test passive: attacked by a Pawn</button>
-          <button id="hit-shot" type="button" data-id="Uji pasif: ditembak">Test passive: shot from range</button>
-          <button id="wait" type="button" data-id="Lewati 1 giliran">Skip 1 turn</button>
-          <button id="reset" type="button" data-id="Susun ulang papan">Reset board</button>
+        <button id="back" type="button" data-id="← Daftar karakter">← Hero list</button>
+        <div class="hero-head">
+          <div id="card-art"></div>
+          <div><strong id="card-name"></strong><p id="card-move"></p></div>
         </div>
-        <label><input id="infinite" type="checkbox" checked /> <span data-id="Energi tak terbatas">Unlimited energy</span></label>
-        <p id="status" role="status" aria-live="polite"></p>
-        <ol id="history"></ol>
+        <div id="evolve-row">
+          <label><input id="evolve" type="checkbox" /> <span data-id="Wujud evolusi">Evolved form</span></label>
+          <button id="evolve-demo" type="button" data-id="▶ Animasi evolusi">▶ Evolve animation</button>
+        </div>
+        <div class="panel-tabs" id="panel-tabs" role="tablist">
+          <button type="button" role="tab" data-tab="skills" data-id="Jurus">Skills</button>
+          <button type="button" role="tab" data-tab="status" data-id="Status">Status</button>
+          <button type="button" role="tab" data-tab="hit" data-id="Diserang">Attacked</button>
+          <button type="button" role="tab" data-tab="info" data-id="Info">Info</button>
+        </div>
+        <div data-panel="skills">
+          <div class="auto-row">
+            <button id="play-all" type="button"></button>
+            <label><input id="loop" type="checkbox" /> <span data-id="Ulang terus">Loop</span></label>
+          </div>
+          <ol id="attacks" class="skills"></ol>
+        </div>
+        <div data-panel="status">
+          <p class="hint" data-id="Tekan untuk memasang atau melepas status pada karakter, lalu uji dengan Lewati 1 giliran atau tab Diserang.">Tap to add or remove a status on the hero, then try Skip 1 turn or the Attacked tab.</p>
+          <div class="tests">
+            <button type="button" data-status="burn" data-id="Terbakar">Burning</button>
+            <button type="button" data-status="blackfire" data-id="Api hitam">Black fire</button>
+            <button type="button" data-status="freeze" data-id="Beku">Frozen</button>
+            <button type="button" data-status="genjutsu">Genjutsu</button>
+            <button type="button" data-status="chain" data-id="Terantai">Chained</button>
+            <button type="button" data-status="shield" data-id="Perisai">Shield</button>
+            <button type="button" data-status="counter">Full Counter</button>
+            <button type="button" data-status="clear" data-id="Bersihkan">Clear</button>
+          </div>
+        </div>
+        <div data-panel="hit">
+          <p class="hint" data-id="Musuh menyerang karakter ini. Status yang sedang terpasang tetap berlaku.">An enemy attacks the hero. Any status on the hero stays in effect.</p>
+          <div class="tests">
+            <button type="button" data-hit="p" data-id="♟ Oleh Pion">♟ By a Pawn</button>
+            <button type="button" data-hit="n" data-id="♞ Oleh Kuda">♞ By a Knight</button>
+            <button type="button" data-hit="b" data-id="♝ Oleh Gajah">♝ By a Bishop</button>
+            <button type="button" data-hit="r" data-id="♜ Oleh Benteng">♜ By a Rook</button>
+            <button type="button" data-hit="q" data-id="♛ Oleh Ratu">♛ By a Queen</button>
+            <button type="button" data-hit="shot" data-id="🎯 Ditembak jauh">🎯 Shot from range</button>
+          </div>
+        </div>
+        <div data-panel="info">
+          <div id="passives"></div>
+        </div>
+        <details class="fold"><summary data-id="Riwayat">History</summary><ol id="history"></ol></details>
       </aside>
+      </div>
+      <section class="lab">
+        <p id="status" role="status" aria-live="polite"></p>
+        <div id="board" role="group" aria-label="Test board"></div>
+        <div class="lab-bar">
+          <button id="replay" type="button" data-id="↻ Ulangi" disabled>↻ Replay</button>
+          <button id="wait" type="button" data-id="Lewati 1 giliran">Skip 1 turn</button>
+          <button id="reset" type="button" data-id="Susun ulang">Reset board</button>
+          <label><input id="infinite" type="checkbox" checked /> <span data-id="Energi tak terbatas">Unlimited energy</span></label>
+        </div>
+      </section>
     </main>
     <script type="module" src="/src/katalog.ts"></script>
   </body>

@@ -37,8 +37,9 @@ const svg = (viewBox: string, inner: string) => `<svg viewBox="${viewBox}" aria-
 export const bust = (shown: string) => svg('-6 -4 112 104', figure(shown));
 
 export function portrait(shown: string, color: Color): string {
-  const [back, ring] = color === 'w' ? ['#fff4cc', '#ffd12e'] : ['#3a1f5c', '#ff4d6d'];
-  return svg('-4 -4 108 108', `<circle cx="50" cy="50" r="50" fill="${back}" stroke="${ring}" stroke-width="7"/>` + figure(shown, true));
+  // Putih berbingkai warna aksen, Hitam berbingkai tinta.
+  const [back, ring] = color === 'w' ? ['#fff', 'var(--accent, #d92d24)'] : ['#cfc8bc', 'var(--ink, #14110f)'];
+  return svg('-4 -4 108 108', `<circle cx="50" cy="50" r="50" fill="${back}" style="stroke: ${ring}" stroke-width="8"/>` + figure(shown, true));
 }
 
 /** Tembok hasil transmutasi: pilar batu bersisi dengan urat cahaya biru, serasi dengan efek skill Raja. */
