@@ -18,7 +18,9 @@ function setup(list: string[], extra: Partial<State> = {}): State {
   return Object.assign(state, extra);
 }
 const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
-const attack = (from: string, ...targets: string[]): Action => ({ kind: 'attack', from, targets });
+/** Jurus spesial (Serangan 2 atau 3), dipilih langsung. */
+const special = (tier: number, from: string, ...targets: string[]): Action => ({ kind: 'attack', from, targets, tier });
+const moveWith = (tier: number, from: string, to: string): Action => ({ kind: 'move', from, to, tier });
 const KINGS = ['wk a1', 'bk h8'];
 /** Langkah Raja hitam bolak-balik supaya putih jalan lagi. */
 const wait = (state: State) => apply(state, move(pieceAt(state, 'h8') ? 'h8' : 'h7', pieceAt(state, 'h8') ? 'h7' : 'h8'));
@@ -29,47 +31,46 @@ describe('aturan Pion roster', () => {
     expect(ROSTER_PAWNS.filter((p) => !PAWN_RULES[p.id]).map((p) => p.id)).toEqual([]);
   });
 
-  it('serangan bergiliran dengan biaya 0, 1, 3 energi', () => {
-    let state = setup([...KINGS, 'wp e2 naruto', 'bp e3', 'bp e5', 'bn e7', 'bb d7', 'br f7', 'wn b1']);
-    state = apply(state, move('e2', 'e3'));
+  it('Serangan 1 otomatis gratis; Serangan 2 dan 3 dipilih sendiri dan berbayar', () => {
+    let state = setup([...KINGS, 'wp b2 naruto', 'bp c3', 'bp d5', 'bp e6', 'bp e7', 'br d7', 'bb f8', 'wn b1']);
+    state = apply(state, move('b2', 'c3'));
     expect(state.energy.w).toBe(10);
-    expect(at(state, 'e3')?.tier).toBe(1);
+    expect(at(state, 'c3')?.tier ?? 0).toBe(0); // tidak ada urutan 1→2→3 lagi
     state = wait(state);
-    // Ōdama Rasengan: tangkap + dorong musuh di belakangnya.
-    state = apply(state, move('e3', 'e4'));
+    state = apply(state, move('c3', 'c4'));
     state = wait(state);
-    state = apply(state, move('e4', 'e5'));
+    // Ōdama Rasengan (Serangan 2): tangkap + dorong musuh di belakangnya, 1 energi.
+    state = apply(state, moveWith(1, 'c4', 'd5'));
     expect(state.energy.w).toBe(10 - 1);
-    expect(at(state, 'e5')?.tier).toBe(2);
+    expect(at(state, 'e6')).toBeUndefined();
+    expect(at(state, 'f7')).toBeDefined();
     state = wait(state);
-    // Rasenshuriken: tangkap Kuda + 1 musuh di sebelahnya (Benteng paling berharga).
-    state = apply(state, move('e5', 'e6'));
+    state = apply(state, move('d5', 'd6'));
     state = wait(state);
-    state = apply(state, move('e6', 'e7'));
+    // Rasenshuriken (Serangan 3): tangkap Pion + 1 musuh di sebelahnya (Benteng paling berharga).
+    state = apply(state, moveWith(2, 'd6', 'e7'));
     expect(at(state, 'e7')?.hero).toBe('naruto');
-    expect(at(state, 'f7')).toBeUndefined();
-    expect(at(state, 'd7')).toBeDefined();
-    expect(at(state, 'e7')?.tier).toBe(0);
+    expect(at(state, 'd7')).toBeUndefined();
+    expect(at(state, 'f8')).toBeDefined();
   });
 
   it('energi kurang: tetap menangkap biasa tanpa efek dan tingkat tidak naik', () => {
-    let state = setup([...KINGS, 'wp e4 naruto', 'bp e5', 'bp e6', 'wn b1'], { energy: { w: 0, b: 10 } });
-    state.pieces[2].tier = 1;
-    state = apply(state, move('e4', 'e5'));
-    expect(at(state, 'e6')?.color).toBe('b');
-    expect(at(state, 'e5')?.tier).toBe(1);
+    let state = setup([...KINGS, 'wp e4 naruto', 'bp f5', 'bp g6', 'wn b1'], { energy: { w: 0, b: 10 } });
+    expect(() => apply(state, moveWith(1, 'e4', 'f5'))).toThrow(); // Serangan 2 butuh 1 energi
+    state = apply(state, move('e4', 'f5'));
+    expect(at(state, 'g6')?.color).toBe('b');
   });
 
   it('Tembak: Deku mengenai target 2 petak di depan tanpa pindah', () => {
-    const state = apply(setup([...KINGS, 'wp e2 deku', 'bn e4']), attack('e2', 'e4'));
+    const state = apply(setup([...KINGS, 'wp e2 deku', 'bn e4']), special(1, 'e2', 'e4'));
     expect(at(state, 'e4')).toBeUndefined();
     expect(at(state, 'e2')?.hero).toBe('deku');
   });
 
   it('Gon tidak bisa ditangkap Pion dari serong', () => {
-    const state = setup([...KINGS, 'wp d4', 'wp e4', 'bp e5 gon'], { turn: 'w' });
+    const state = setup([...KINGS, 'wp d4', 'wr a5', 'bp e5 gon'], { turn: 'w' });
     expect(actionsFor(state, 'd4').some((a) => a.kind === 'move' && a.to === 'e5')).toBe(false);
-    expect(actionsFor(state, 'e4').some((a) => a.kind === 'move' && a.to === 'e5')).toBe(true);
+    expect(actionsFor(state, 'a5').some((a) => a.kind === 'move' && a.to === 'e5')).toBe(true);
   });
 
   it('Mengelak: Deku selamat sekali dan mundur, penyerang tetap di tempat', () => {
@@ -81,8 +82,7 @@ describe('aturan Pion roster', () => {
 
   it('Bakar: korban mati setelah 2 giliran pemiliknya', () => {
     let state = setup([...KINGS, 'wp e2 natsu', 'bn e4']);
-    state.pieces[2].tier = 1;
-    state = apply(state, attack('e2', 'e4'));
+    state = apply(state, special(1, 'e2', 'e4'));
     expect(at(state, 'e4')?.burnLeft).toBe(2);
     state = apply(state, move('e4', 'g5'));
     expect(at(state, 'g5')?.burnLeft).toBe(1);
@@ -93,8 +93,7 @@ describe('aturan Pion roster', () => {
 
   it('Beku beberapa giliran: Rem membekukan target 2 giliran', () => {
     let state = setup([...KINGS, 'wp e2 rem', 'bn e4']);
-    state.pieces[2].tier = 1;
-    state = apply(state, attack('e2', 'e4'));
+    state = apply(state, special(1, 'e2', 'e4'));
     expect(actionsFor(state, 'e4')).toEqual([]);
     state = apply(state, move('h8', 'h7'));
     state = apply(state, move('a1', 'a2'));
@@ -105,13 +104,12 @@ describe('aturan Pion roster', () => {
   });
 
   it('Gerak lagi: Yuji (Black Flash) boleh gerak sekali lagi lalu giliran berpindah', () => {
-    let state = setup([...KINGS, 'wp e4 yuji', 'bp e5']);
-    state.pieces[2].tier = 1;
-    state = apply(state, move('e4', 'e5'));
+    let state = setup([...KINGS, 'wp e4 yuji', 'bp f5']);
+    state = apply(state, moveWith(1, 'e4', 'f5'));
     expect(state.turn).toBe('w');
     expect(legalActions(state).some((a) => a.kind === 'pass')).toBe(true);
-    expect(legalActions(state).every((a) => a.from === 'e5')).toBe(true);
-    state = apply(state, move('e5', 'e6'));
+    expect(legalActions(state).every((a) => a.from === 'f5')).toBe(true);
+    state = apply(state, move('f5', 'f6'));
     expect(state.turn).toBe('b');
     expect(state.bonus).toBeUndefined();
   });
@@ -142,10 +140,9 @@ describe('aturan Pion roster', () => {
   });
 
   it('Raja tidak ikut mati karena efek tambahan', () => {
-    let state = setup(['wk a1', 'wp e4 naruto', 'bp e5', 'bk f5']);
-    state.pieces[1].tier = 2;
-    state = apply(state, move('e4', 'e5'));
-    expect(at(state, 'f5')?.type).toBe('k');
+    let state = setup(['wk a1', 'wp e4 naruto', 'bp f5', 'bk g5']);
+    state = apply(state, moveWith(2, 'e4', 'f5'));
+    expect(at(state, 'g5')?.type).toBe('k');
     expect(state.winner).toBeNull();
   });
 

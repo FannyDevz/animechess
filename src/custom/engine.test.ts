@@ -28,15 +28,16 @@ describe('aturan dasar', () => {
     expect(apply(setup(KINGS), move('a1', 'a2')).energy.b).toBe(10);
   });
 
-  it('gerakan baru pion, benteng, ratu, gajah', () => {
+  it('gerak standar pion, benteng, ratu, gajah', () => {
     const state = setup([...KINGS, 'wp d2', 'wr h1', 'wq c4', 'wb f3']);
     const targets = (from: string) => actionsFor(state, from).flatMap((a) => (a.kind === 'move' ? [a.to] : []));
-    expect(targets('d2').sort()).toEqual(['c3', 'd3', 'e3']);
-    expect(targets('h1')).toContain('h5');
-    expect(targets('h1')).not.toContain('h6');
-    expect(targets('c4')).toContain('c7');
-    expect(targets('c4')).not.toContain('c8');
-    expect(targets('f3')).toEqual(expect.arrayContaining(['f4', 'e3', 'h5']));
+    // Gerak standar: Pion maju 1 atau 2 dari petak awal, Benteng/Ratu/Gajah sejauh mungkin.
+    expect(targets('d2').sort()).toEqual(['d3', 'd4']);
+    expect(targets('h1')).toContain('h8');
+    expect(targets('c4')).toContain('c8');
+    expect(targets('c4')).toContain('h4');
+    expect(targets('f3')).toEqual(expect.arrayContaining(['g4', 'h5', 'e4']));
+    expect(targets('f3')).not.toContain('f4'); // Gajah tidak jalan lurus
   });
 
   it('menang dengan mengalahkan Raja', () => {

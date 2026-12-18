@@ -221,12 +221,12 @@ function power({ hit, effects = [] }: Attack): number {
 }
 
 /**
- * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa gratis. Serangan 1 gratis kecuali sangat kuat (2),
+ * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa dan Serangan 1 (otomatis saat menangkap) selalu gratis,
  * Serangan 2 = 1–3, Serangan 3 = 3–6. `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
  */
 export function attackCost(attack: Attack, tier: number, cooled = false): number {
   if (attack.hit.kind === 'capture' && !attack.effects?.length) return 0;
   const score = Math.round(power(attack)) - (cooled ? 1 : 0);
-  if (tier === 0) return score >= 3 ? 2 : 0;
+  if (tier === 0) return 0;
   return tier === 1 ? Math.min(3, Math.max(1, score)) : Math.min(6, Math.max(3, score + 1));
 }

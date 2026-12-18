@@ -34,11 +34,11 @@ a { color: inherit; text-underline-offset: 3px; }
 .wrap { width: var(--page); margin-inline: auto; }
 
 /* ===== Tombol: satu bentuk untuk seluruh aplikasi ===== */
-.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button {
+.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, .king-bar, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button {
   border: var(--line); border-radius: 0; background: var(--surface); color: var(--ink); box-shadow: var(--shadow); font: 800 1rem var(--body); cursor: pointer; text-decoration: none; transition: translate 0.08s, box-shadow 0.08s, background 0.12s;
 }
-:is(.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button):hover:not(:disabled) { background-color: var(--tint); }
-:is(.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button):active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--ink); }
+:is(.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, .king-bar, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button):hover:not(:disabled) { background-color: var(--tint); }
+:is(.button, .lang, .segmented button, #new-game, #use-skill, #copy, #pass, #resign, #undo, #redo, .king-bar, button.level, .themes button, .confirm-actions button, main.catalog button:not(.square):not(.choice), #promotion-choices button):active:not(:disabled) { translate: 3px 3px; box-shadow: 1px 1px 0 var(--ink); }
 /* Aksi utama: warna aksen. */
 .button.primary, #use-skill, main.catalog #play-all, main.catalog .skill-actions button[data-auto], .confirm-actions .confirm-ok { background: var(--accent) !important; color: var(--on-accent) !important; }
 :is(.button.primary, #use-skill, .confirm-actions .confirm-ok):hover:not(:disabled) { filter: brightness(1.1); }
@@ -380,6 +380,25 @@ summary { cursor: pointer; }
   .band, .figure svg, .check { animation: none; }
   * { transition: none !important; }
 }
+
+/* ===== Bar Kemampuan Raja ===== */
+.king-bar { display: grid; gap: 6px; width: 100%; padding: 10px 12px; text-align: left; }
+.king-bar[hidden] { display: none; }
+.king-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.king-head small { font-size: 0.75rem; font-weight: 700; color: var(--muted); }
+.king-meter { display: block; height: 14px; border: var(--line); background: #fff; }
+.king-meter i { display: block; height: 100%; background: var(--ink); transition: width 0.3s; }
+.king-bar.ready .king-meter i { background: var(--accent); animation: king-ready 1.2s ease-in-out infinite; }
+.king-bar.ready:not(:disabled) .king-head small { color: var(--accent); }
+@keyframes king-ready { 50% { opacity: 0.55; } }
+@media (prefers-reduced-motion: reduce) { .king-bar.ready .king-meter i { animation: none; } }
+
+/* Sidebar menggelap saat giliran hitam (mode Custom). */
+body[data-turn='b'] aside { background: #1b1b1b; color: #f4f1ea; --muted: #bdb8ab; }
+body[data-turn='b'] aside .fold, body[data-turn='b'] aside #card { background: #2a2a2a; border-color: #f4f1ea; }
+body[data-turn='b'] aside .fold > summary, body[data-turn='b'] aside #card strong, body[data-turn='b'] aside h2 { color: #f4f1ea; }
+body[data-turn='b'] aside #status { border-color: #f4f1ea; }
+body[data-turn='b'] aside .king-meter { border-color: #f4f1ea; }
 
 /* ===== Info karakter saat disorot ===== */
 .tip { position: fixed; z-index: 18; width: min(320px, calc(100vw - 16px)); max-height: calc(100vh - 16px); overflow: hidden; pointer-events: none; display: grid; gap: 8px; align-content: start; padding: 10px 12px; background: var(--surface); border: var(--line); box-shadow: 5px 5px 0 var(--ink); font-size: 0.78rem; line-height: 1.4; }

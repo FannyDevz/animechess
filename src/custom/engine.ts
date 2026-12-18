@@ -99,8 +99,8 @@ export interface State {
 }
 
 /**
- * Pilihan jurus roster: 0–2 = Serangan 1–3, dan -1 = tangkapan biasa tanpa serangan.
- * Tanpa `tier`, tangkapan memakai serangan giliran berikutnya kalau energinya cukup (perilaku lama).
+ * Jurus roster: Serangan 1 otomatis (tanpa `tier`) setiap kali bidak menangkap lewat gerak biasa. Serangan 2 dan 3 adalah
+ * jurus spesial yang dipilih sendiri (`tier` 1 atau 2) dan memakai energi. `tier` -1 = tangkapan biasa tanpa efek.
  */
 export type Action =
   | { kind: 'move'; from: string; to: string; tier?: number }
@@ -313,15 +313,6 @@ function patternReady(state: State, piece: Piece, pattern: Pattern): boolean {
   return !last || (!!pattern.every && state.ply + 1 - last >= pattern.every * 2);
 }
 
-function formTargets(state: State, piece: Piece, form: Form, withOnce = true): string[] {
-  const out = new Set<string>();
-  for (const pattern of form.move) {
-    if (pattern.once && (!withOnce || !patternReady(state, piece, pattern))) continue;
-    patternTargets(state, piece, pattern, out);
-  }
-  return [...out];
-}
-
 // ----- Daftar aksi -----
 
 const isEnemy = (state: State, piece: Piece, target: Piece | undefined): target is Piece =>
@@ -351,10 +342,22 @@ function castles(state: State, king: Piece): { to: string; rook: Piece; rookTo: 
   });
 }
 
-function rawMoveTargets(state: State, piece: Piece): string[] {
-  const form = ownForm(piece);
-  if (form) return formTargets(state, piece, form);
+/** Gerak khusus yang tetap dipertahankan di luar gerak standar: sekali pakai, atau teleport ke sekutu. */
+const isSpecialMove = (p: Pattern) => !!p.once || !!p.toAllies;
 
+function rawMoveTargets(state: State, piece: Piece): string[] {
+  const out = new Set(standardTargets(state, piece));
+  const form = ownForm(piece);
+  if (form) {
+    for (const pattern of form.move) {
+      if (isSpecialMove(pattern) && patternReady(state, piece, pattern)) patternTargets(state, piece, pattern, out);
+    }
+  }
+  return [...out];
+}
+
+/** Gerak standar catur sesuai peran bidak. Pion yang berevolusi bergerak seperti Ratu. */
+function standardTargets(state: State, piece: Piece): string[] {
   const out: string[] = [];
   const tryAdd = (square: string | null): boolean => {
     if (!square) return false;
@@ -373,12 +376,26 @@ function rawMoveTargets(state: State, piece: Piece): string[] {
   };
   const jump = (steps: Step[]) => steps.forEach((s) => tryAdd(offset(piece.square, s)));
 
-  switch (piece.type) {
-    case 'p': jump([-1, 0, 1].map((dx) => [dx, forward(piece.color)] as const)); break;
+  // Death Knight panggilan (bertipe Kuda) bergerak seperti Raja.
+  const role = piece.summonEnd ? 'k' : piece.type === 'p' && piece.evolved ? 'q' : piece.type;
+  switch (role) {
+    case 'p': {
+      const ahead = offset(piece.square, [0, forward(piece.color)]);
+      if (ahead && !pieceAt(state, ahead)) {
+        out.push(ahead);
+        const far = offset(piece.square, [0, 2 * forward(piece.color)]);
+        if (far && piece.square[1] === (piece.color === 'w' ? '2' : '7') && !pieceAt(state, far)) out.push(far);
+      }
+      for (const dx of [-1, 1]) {
+        const diagonal = offset(piece.square, [dx, forward(piece.color)]);
+        if (diagonal && canStrike(state, piece, pieceAt(state, diagonal))) out.push(diagonal);
+      }
+      break;
+    }
     case 'n': jump(KNIGHT); break;
-    case 'b': slide(DIAGONAL, 7); jump(STRAIGHT); break;
-    case 'r': slide(STRAIGHT, 4); break;
-    case 'q': slide(AROUND, 3); break;
+    case 'b': slide(DIAGONAL, 7); break;
+    case 'r': slide(STRAIGHT, 7); break;
+    case 'q': slide(AROUND, 7); break;
     case 'k': jump(AROUND); break;
   }
   return out;
@@ -453,8 +470,8 @@ function lineTargets(state: State, piece: Piece, dir: Step, range: number, over:
 const revivable = (state: State, color: Color) => [...state.fallen].reverse().filter((p) => p.color === color && p.type !== 'q' && p.type !== 'k');
 
 /** Pilihan target serangan roster (selain tangkapan lewat gerak). */
-function attackTargets(state: State, piece: Piece): string[][] {
-  const next = nextAttack(state, piece);
+function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): string[][] {
+  const next = attackInfo(state, piece, tier);
   if (!next || !next.ready || coolingDown(state, piece)) return [];
   const { hit } = next.attack;
   const dirs = (list: readonly Step[]) => list.map((d) => rel(piece.color, d));
@@ -515,10 +532,8 @@ function bonusTargets(state: State, piece: Piece): string[] {
   if (piece.frozen) return [];
   const out = new Set<string>();
   const as = state.bonus?.as;
-  const form = ownForm(piece);
   if (as) patternTargets(state, piece, as, out);
-  else if (form) formTargets(state, piece, form, false).forEach((s) => out.add(s));
-  else moveTargets(state, piece).forEach((s) => out.add(s));
+  else standardTargets(state, piece).forEach((s) => out.add(s));
   return [...out].filter((s) => !pieceAt(state, s));
 }
 
@@ -552,12 +567,29 @@ export function actionsFor(state: State, from: string): Action[] {
       ...kingTargets(state, piece, king).map((targets): Action => ({ kind: 'skill', from, targets })),
     ];
   }
-  return [
-    ...moves.map((to): Action => ({ kind: 'move', from, to })),
-    ...(formOf(piece)
-      ? attackTargets(state, piece).map((targets): Action => ({ kind: 'attack', from, targets }))
-      : skillTargets(state, piece).map((targets): Action => ({ kind: 'skill', from, targets }))),
-  ];
+  const form = formOf(piece);
+  if (!form) {
+    return [
+      ...moves.map((to): Action => ({ kind: 'move', from, to })),
+      ...skillTargets(state, piece).map((targets): Action => ({ kind: 'skill', from, targets })),
+    ];
+  }
+  return [...moves.map((to): Action => ({ kind: 'move', from, to })), ...specialActions(state, piece, steps)];
+}
+
+/** Jurus spesial (Serangan 2 dan 3) yang siap dipakai: tangkapan bertenaga lewat gerak, atau serangan tersendiri. */
+export function specialActions(state: State, piece: Piece, steps = moveTargets(state, piece)): Action[] {
+  const out: Action[] = [];
+  for (const tier of [1, 2]) {
+    const info = attackInfo(state, piece, tier);
+    if (!info?.ready) continue;
+    if (info.attack.hit.kind === 'capture') {
+      for (const to of steps) if (isEnemy(state, piece, pieceAt(state, to))) out.push({ kind: 'move', from: piece.square, to, tier });
+    } else {
+      for (const targets of attackTargets(state, piece, tier)) out.push({ kind: 'attack', from: piece.square, targets, tier });
+    }
+  }
+  return out;
 }
 
 export const legalActions = (state: State): Action[] => {
@@ -751,7 +783,7 @@ const clone = (s: State): State => ({
 /** Menandai gerak sekali pakai kalau tujuan hanya bisa dicapai lewat pola itu. */
 function markOnce(state: State, piece: Piece, to: string) {
   const form = ownForm(piece);
-  if (!form || formTargets(state, piece, form, false).includes(to)) return;
+  if (!form || standardTargets(state, piece).includes(to)) return;
   const pattern = form.move.find((p) => {
     if (!p.once || !patternReady(state, piece, p)) return false;
     const out = new Set<string>();
@@ -782,8 +814,8 @@ function run(state: State, id: number, to: string, power = false): State {
   if (!saved) piece.square = to;
   if (attack) {
     applyEffects(next, attack.attack.effects ?? [], { me: piece, from, target: to, dir: toward(from, to), range: distance(from, to), back });
-    piece.tier = (attack.tier + 1) % 3;
   }
+  piece.tier = 0;
   if (!ownForm(piece) && piece.type === 'p' && !piece.hero && piece.square[1] === lastRank(piece.color)) {
     piece.type = 'r';
     piece.promoted = true;
@@ -958,7 +990,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
 function attack(state: State, from: string, targets: string[]): State {
   const next = clone(state);
   const me = pieceAt(next, from)!;
-  const { tier, attack, cost } = nextAttack(next, me)!;
+  const { attack, cost } = nextAttack(next, me)!;
   next.energy[me.color] -= cost;
   if (has(me, 'cooldown')) use(me, 'cool', next.ply + 1);
   const [first] = targets;
@@ -1017,7 +1049,7 @@ function attack(state: State, from: string, targets: string[]): State {
       break;
   }
   applyEffects(next, attack.effects ?? [], { me, from, target, dir, range, back, pick });
-  me.tier = (tier + 1) % 3;
+  me.tier = 0;
   back.forEach((p) => respawn(next, p));
   return next;
 }
@@ -1363,27 +1395,23 @@ function kingAct(state: State, piece: Piece, targets: string[]): State {
   return next;
 }
 
-const sameAction = (a: Action, b: Action) => JSON.stringify(a) === JSON.stringify(b);
+const sameAction = (a: Action, b: Action) =>
+  a.kind === b.kind && a.from === b.from && ((a as { to?: string }).to ?? '') === ((b as { to?: string }).to ?? '')
+  && ((a as { targets?: string[] }).targets ?? []).join() === ((b as { targets?: string[] }).targets ?? []).join()
+  && ((a as { tier?: number }).tier || 0) === ((b as { tier?: number }).tier || 0);
 
 export function apply(state: State, action: Action): State {
   const { tier } = action as { tier?: number };
-  const { tier: _, ...plain } = action as Action & { tier?: number };
-  let basis = state;
-  if (tier !== undefined) {
-    const piece = pieceAt(state, action.from);
+  if (tier !== undefined && (!Number.isInteger(tier) || tier < -1 || tier > 2)) throw new Error('Aksi tidak sah.');
+  const piece = pieceAt(state, action.from);
+  const legal = actionsFor(state, action.from);
+  if (tier === -1) {
+    // Tangkapan biasa tanpa efek: hanya untuk bidak roster yang menangkap.
     const target = action.kind === 'move' ? pieceAt(state, action.to) : undefined;
-    const roster = !!piece && !!formOf(piece);
-    const capture = !!target && !!piece && target.color !== piece.color;
-    if (!roster || !Number.isInteger(tier) || tier < -1 || tier > 2) throw new Error('Aksi tidak sah.');
-    // -1 hanya untuk tangkapan biasa; 0–2 untuk tangkapan bertenaga atau serangan tersendiri.
-    if (action.kind === 'move' ? !capture : action.kind !== 'attack' || tier < 0) throw new Error('Aksi tidak sah.');
-    if (tier >= 0) {
-      basis = withTier(state, action.from, tier);
-      const info = nextAttack(basis, pieceAt(basis, action.from)!);
-      if (action.kind === 'move' && !(info?.ready && info.attack.hit.kind === 'capture')) throw new Error('Serangan itu belum bisa dipakai.');
-    }
-  }
-  if (!actionsFor(basis, action.from).some((a) => sameAction(a, plain))) throw new Error('Aksi tidak sah.');
+    const ok = !!piece && !!formOf(piece) && !!target && target.color !== piece.color
+      && legal.some((a) => a.kind === 'move' && a.to === (action as { to: string }).to && !a.tier);
+    if (!ok) throw new Error('Aksi tidak sah.');
+  } else if (!legal.some((a) => sameAction(a, action))) throw new Error('Aksi tidak sah.');
   return advance(state, action);
 }
 

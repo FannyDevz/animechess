@@ -1,0 +1,82 @@
+<!doctype html><html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Revisi sistem combat Custom</title>
+<style>
+:root{--ink:#141414;--paper:#f4f1ea;--accent:#d9392b}
+body{margin:0;background:var(--paper);color:var(--ink);font:15px/1.55 system-ui,sans-serif}
+main{max-width:1040px;margin:0 auto;padding:24px 16px 80px}
+h1{font-size:2rem;border-bottom:6px solid var(--ink);padding-bottom:8px}
+h2{margin-top:40px;background:var(--ink);color:#fff;padding:6px 12px;font-size:1.15rem}
+h3{margin-top:24px}
+.box{border:3px solid var(--ink);background:#fff;box-shadow:5px 5px 0 var(--ink);padding:12px 16px;margin:14px 0}
+.q{border-color:var(--accent)} .q b{color:var(--accent)}
+table{border-collapse:collapse;width:100%;background:#fff;font-size:.88rem;margin:10px 0}
+th,td{border:2px solid var(--ink);padding:5px 8px;text-align:left;vertical-align:top}
+th{background:#e8e2d3} td:first-child{font-weight:800;white-space:nowrap}
+small{color:#666} code{background:#e8e2d3;padding:0 4px}
+li{margin:4px 0}
+</style></head><body><main>
+<h1>Revisi sistem combat — mode Custom</h1>
+<p>Dokumen rencana. Belum ada kode yang diubah. Tulis di chat nomor baris (mis. <b>A7</b>, <b>B3</b>) dan perubahan yang kamu mau. Kolom kosong di kanan tabel bisa kamu pakai sebagai catatan sendiri.</p>
+
+<h2>1. Aturan baru</h2>
+<div class="box"><ol>
+<li><b>Gerak standar catur</b> untuk semua bidak sesuai perannya: Pion maju 1 (2 dari petak awal) dan menangkap serong; Kuda L; Gajah diagonal sejauh mungkin; Benteng lurus sejauh mungkin; Ratu semua arah sejauh mungkin; Raja 1 petak (rokade tetap ada). Pion yang berevolusi bergerak seperti Ratu. En passant tidak dipakai.</li>
+<li><b>Jurus 1 = otomatis</b> setiap kali bidak menangkap lewat gerak biasa. Gratis, tidak perlu memilih. Isinya efek tambahan saat menangkap (dorong, bakar, beku, perisai, gerak lagi, dan sebagainya), atau tidak ada efek.</li>
+<li><b>Jurus 2 dan 3 = jurus spesial</b>, butuh energi. Cara pakai: pilih jurusnya di kartu bidak (hanya aktif kalau energi cukup dan ada sasaran) lalu pilih sasaran. Tidak ada urutan 1→2→3 lagi; jurus 2 dan 3 bebas dipilih kapan saja.</li>
+<li><b>Jurus 2 dan 3 tidak ikut bergerak</b>, kecuali jurusnya memang berupa gerak (meluncur, lompat, atau tangkapan bertenaga). Tembak, tarik, area, dan jurus diri sendiri dipakai di tempat dan langsung menghabiskan giliran.</li>
+<li><b>Energi:</b> hanya jurus 2 dan 3 yang memakai energi. Angka biaya dan kecepatan isi energi disesuaikan di akhir.</li>
+<li><b>Kemampuan Raja</b> tetap berdasar giliran, tanpa energi. Ditampilkan sebagai bar di sidebar: terisi seiring giliran, bisa diklik saat penuh, dan boleh tidak diklik.</li>
+<li><b>Giliran hitam:</b> kartu aturan dan riwayat di sidebar berubah jadi gelap saat giliran hitam, dan terang saat giliran putih.</li>
+</ol></div>
+
+<h2>2. Gerak khusus yang terpengaruh</h2>
+<p>Gerak ekstra setiap karakter (mis. Killua 1 petak segala arah, Mikasa lurus 1 petak, Sanji lurus 2 petak) dihapus karena gerak sudah standar. Ada 9 gerak khusus sekali pakai yang bukan sekadar variasi arah:</p>
+<table><tr><th>Karakter</th><th>Gerak khusus sekarang</th><th>Usulan</th><th>Catatan</th></tr>
+<tr><td>Naruto</td><td>Bunshin: maju 2 petak sekali</td><td>Hilang (digantikan langkah ganda Pion standar)</td><td></td></tr>
+<tr><td>Megumi</td><td>Bayangan: gerak khusus Pion</td><td>Hilang</td><td></td></tr>
+<tr><td>Zoro</td><td>Buta: lompatan Kuda ganda sekali</td><td>Dipertahankan sebagai gerak sekali pakai</td><td></td></tr>
+<tr><td>Minato</td><td>Hiraishin: teleport dalam 2 petak, tiap 3 giliran</td><td>Dipertahankan sebagai gerak khusus (pasif)</td><td></td></tr>
+<tr><td>Kurapika</td><td>Emperor Time: gerak khusus sekali</td><td>Dipertahankan</td><td></td></tr>
+<tr><td>Goku</td><td>Instant Transmission: teleport ke sebelah sekutu</td><td>Dipertahankan</td><td></td></tr>
+<tr><td>All Might</td><td>Rescue: teleport ke sebelah sekutu</td><td>Dipertahankan</td><td></td></tr>
+<tr><td>Escanor</td><td>Siang/malam: jarak gerak berubah</td><td>Hilang (jarak sudah standar); siang/malam tetap memengaruhi jurusnya kalau ada</td><td></td></tr>
+<tr><td>Sasuke</td><td>Amenotejikara: tukar tempat, sekali</td><td>Dipertahankan</td><td></td></tr></table>
+
+<h2>3. Jurus 1 yang berubah</h2>
+<h3>A. Ditukar (30 bentuk)</h3>
+<p>Jurus tangkapan di slot 2 atau 3 naik jadi jurus 1. Jurus lama (jarak jauh dan sebagainya) pindah ke slot spesial; biayanya dihitung ulang otomatis dari kekuatannya.</p>
+<table><tr><th>No</th><th>Karakter</th><th>Jurus 1 lama</th><th>Jadi jurus 1</th><th>Hasil</th><th>Catatan</th></tr><tr><td>A1</td><td>Hisoka</td><td>Sharp Card <small>(tembak)</small></td><td>Texture Surprise <small>(jurus 3)</small></td><td>jurus 1 = Texture Surprise; Sharp Card jadi jurus 3</td><td></td></tr><tr><td>A2</td><td>Shinobu</td><td>Poison Sting <small>(tembak)</small></td><td>Butterfly Dance <small>(jurus 2)</small></td><td>jurus 1 = Butterfly Dance; Poison Sting jadi jurus 2</td><td></td></tr><tr><td>A3</td><td>Gojo</td><td>Blue <small>(tarik)</small></td><td>Red <small>(jurus 2)</small></td><td>jurus 1 = Red; Blue jadi jurus 2</td><td></td></tr><tr><td>A4</td><td>Frieren</td><td>Zoltraak <small>(tembak)</small></td><td>Defensive Magic <small>(jurus 2)</small></td><td>jurus 1 = Defensive Magic; Zoltraak jadi jurus 2</td><td></td></tr><tr><td>A5</td><td>Mustang</td><td>Snap Flame <small>(tembak)</small></td><td>Wall of Fire <small>(jurus 2)</small></td><td>jurus 1 = Wall of Fire; Snap Flame jadi jurus 2</td><td></td></tr><tr><td>A6</td><td>Robin</td><td>Clutch <small>(tembak)</small></td><td>Gigantesco Mano <small>(jurus 3)</small></td><td>jurus 1 = Gigantesco Mano; Clutch jadi jurus 3</td><td></td></tr><tr><td>A7</td><td>Vegeta</td><td>Galick Gun <small>(tembak)</small></td><td>Big Bang Attack <small>(jurus 2)</small></td><td>jurus 1 = Big Bang Attack; Galick Gun jadi jurus 2</td><td></td></tr><tr><td>A8</td><td>Luffy</td><td>Gum-Gum Pistol <small>(tembak)</small></td><td>Gear Second <small>(jurus 2)</small></td><td>jurus 1 = Gear Second; Gum-Gum Pistol jadi jurus 2</td><td></td></tr><tr><td>A9</td><td>Sukuna</td><td>Dismantle <small>(tembak)</small></td><td>Cleave <small>(jurus 2)</small></td><td>jurus 1 = Cleave; Dismantle jadi jurus 2</td><td></td></tr><tr><td>A10</td><td>Erza</td><td>Heaven's Wheel Armor <small>(tembak)</small></td><td>Nakagami Armor <small>(jurus 3)</small></td><td>jurus 1 = Nakagami Armor; Heaven's Wheel Armor jadi jurus 3</td><td></td></tr><tr><td>A11</td><td>Naruto (evolusi)</td><td>Tailed Beast Bomb <small>(tembak)</small></td><td>Tailed Beast Rasenshuriken <small>(jurus 3)</small></td><td>jurus 1 = Tailed Beast Rasenshuriken; Tailed Beast Bomb jadi jurus 3</td><td></td></tr><tr><td>A12</td><td>Deku</td><td>Delaware Smash <small>(tembak)</small></td><td>Manchester Smash <small>(jurus 2)</small></td><td>jurus 1 = Manchester Smash; Delaware Smash jadi jurus 2</td><td></td></tr><tr><td>A13</td><td>Deku (evolusi)</td><td>Blackwhip <small>(tarik)</small></td><td>United States of Smash <small>(jurus 3)</small></td><td>jurus 1 = United States of Smash; Blackwhip jadi jurus 3</td><td></td></tr><tr><td>A14</td><td>Anya (evolusi)</td><td>Bond Pounce <small>(lompat)</small></td><td>Stella Star <small>(jurus 3)</small></td><td>jurus 1 = Stella Star; Bond Pounce jadi jurus 3</td><td></td></tr><tr><td>A15</td><td>Ichigo (evolusi)</td><td>Cero <small>(tembak)</small></td><td>Sonído <small>(jurus 2)</small></td><td>jurus 1 = Sonído; Cero jadi jurus 2</td><td></td></tr><tr><td>A16</td><td>Asta (evolusi)</td><td>Black Meteorite <small>(lompat)</small></td><td>Devil Union Slash <small>(jurus 3)</small></td><td>jurus 1 = Devil Union Slash; Black Meteorite jadi jurus 3</td><td></td></tr><tr><td>A17</td><td>Denji (evolusi)</td><td>Hell Chain <small>(tarik)</small></td><td>Devil Eater <small>(jurus 2)</small></td><td>jurus 1 = Devil Eater; Hell Chain jadi jurus 2</td><td></td></tr><tr><td>A18</td><td>Armin (evolusi)</td><td>Scalding Steam <small>(diri sendiri)</small></td><td>Stomp <small>(jurus 2)</small></td><td>jurus 1 = Stomp; Scalding Steam jadi jurus 2</td><td></td></tr><tr><td>A19</td><td>Zenitsu</td><td>Thunderclap and Flash <small>(meluncur)</small></td><td>Sixfold <small>(jurus 2)</small></td><td>jurus 1 = Sixfold; Thunderclap and Flash jadi jurus 2</td><td></td></tr><tr><td>A20</td><td>Kirito (evolusi)</td><td>Starburst Stream <small>(sekitar)</small></td><td>The Eclipse <small>(jurus 2)</small></td><td>jurus 1 = The Eclipse; Starburst Stream jadi jurus 2</td><td></td></tr><tr><td>A21</td><td>Nezuko (evolusi)</td><td>Crimson Blood Flame <small>(diri sendiri)</small></td><td>Demon Claw <small>(jurus 2)</small></td><td>jurus 1 = Demon Claw; Crimson Blood Flame jadi jurus 2</td><td></td></tr><tr><td>A22</td><td>Yor (evolusi)</td><td>Night Thorn <small>(lompat)</small></td><td>Perfect Kill <small>(jurus 3)</small></td><td>jurus 1 = Perfect Kill; Night Thorn jadi jurus 3</td><td></td></tr><tr><td>A23</td><td>Inosuke (evolusi)</td><td>Double Fang <small>(sekitar)</small></td><td>Boar Storm <small>(jurus 3)</small></td><td>jurus 1 = Boar Storm; Double Fang jadi jurus 3</td><td></td></tr><tr><td>A24</td><td>Bakugo</td><td>AP Shot <small>(tembak)</small></td><td>Explosion <small>(jurus 2)</small></td><td>jurus 1 = Explosion; AP Shot jadi jurus 2</td><td></td></tr><tr><td>A25</td><td>Bakugo (evolusi)</td><td>Cluster <small>(tembak)</small></td><td>Howitzer Impact <small>(jurus 2)</small></td><td>jurus 1 = Howitzer Impact; Cluster jadi jurus 2</td><td></td></tr><tr><td>A26</td><td>Todoroki (evolusi)</td><td>Glacier <small>(tembak)</small></td><td>Great Glacial Heatwave <small>(jurus 3)</small></td><td>jurus 1 = Great Glacial Heatwave; Glacier jadi jurus 3</td><td></td></tr><tr><td>A27</td><td>Mob</td><td>Psychic Push <small>(sekitar)</small></td><td>Emotional Burst <small>(jurus 3)</small></td><td>jurus 1 = Emotional Burst; Psychic Push jadi jurus 3</td><td></td></tr><tr><td>A28</td><td>Mob (evolusi)</td><td>Psychic Wave <small>(diri sendiri)</small></td><td>Crush <small>(jurus 2)</small></td><td>jurus 1 = Crush; Psychic Wave jadi jurus 2</td><td></td></tr><tr><td>A29</td><td>Yuno (evolusi)</td><td>Spirit Dive <small>(tembak)</small></td><td>Star Magic <small>(jurus 2)</small></td><td>jurus 1 = Star Magic; Spirit Dive jadi jurus 2</td><td></td></tr><tr><td>A30</td><td>Kaneki (evolusi)</td><td>Dragon Tentacles <small>(tarik)</small></td><td>Centipede <small>(jurus 2)</small></td><td>jurus 1 = Centipede; Dragon Tentacles jadi jurus 2</td><td></td></tr></table>
+<h3>B. Jurus 1 dibuat ulang (13 bentuk)</h3>
+<p>Ketiga jurusnya tembak, area, atau diri sendiri, jadi tidak ada yang bisa ditukar. Jurus 1 baru adalah efek saat menangkap (usulan saya, silakan diganti). Jurus lama tetap ada sebagai jurus spesial.</p>
+<table><tr><th>No</th><th>Karakter</th><th>Jurus lama</th><th>Usulan jurus 1 baru (otomatis saat menangkap)</th><th>Hasil</th><th>Catatan</th></tr><tr><td>B1</td><td>Megumin</td><td>Explosion / Explosion / Explosion</td><td>Ledakan Kecil: bakar 1 musuh di sebelah target</td><td>Explosion tetap jadi jurus spesial</td><td></td></tr><tr><td>B2</td><td>Itachi</td><td>Great Fireball / Tsukuyomi  / Amaterasu</td><td>Katon: bakar 1 musuh di sebelah target</td><td>Great Fireball tetap jadi jurus spesial</td><td></td></tr><tr><td>B3</td><td>Tatsumaki</td><td>Throw / Forced Pull / Telekinetic Storm</td><td>Lempar: dorong 1 musuh di sebelah target 2 petak</td><td>Throw tetap jadi jurus spesial</td><td></td></tr><tr><td>B4</td><td>Goku</td><td>Ki Blast / Kamehameha / Spirit Bomb</td><td>Kiai: dorong musuh di belakang target 1 petak</td><td>Ki Blast tetap jadi jurus spesial</td><td></td></tr><tr><td>B5</td><td>Anos</td><td>Jio Graze / Resurrection / Venuzdonoa</td><td>Jio: dorong 1 musuh di sebelah target 1 petak</td><td>Jio Graze tetap jadi jurus spesial</td><td></td></tr><tr><td>B6</td><td>Makima</td><td>Bang / Control / Contract</td><td>Kendali: bekukan 1 musuh di sebelah target 1 giliran</td><td>Bang tetap jadi jurus spesial</td><td></td></tr><tr><td>B7</td><td>Gilgamesh</td><td>Gate of Babylon / Enkidu / Enuma Elish</td><td>Gerbang Pedang: dorong musuh di belakang target 2 petak</td><td>Gate of Babylon tetap jadi jurus spesial</td><td></td></tr><tr><td>B8</td><td>Zenitsu (evolusi)</td><td>Honoikazuchi no Kami / Honoikazuchi no Kami / Honoikazuchi no Kami</td><td>Kilat Beruntun: boleh gerak sekali lagi (tanpa menangkap)</td><td>Honoikazuchi no Kami tetap jadi jurus spesial</td><td></td></tr><tr><td>B9</td><td>Gohan (evolusi)</td><td>Special Beam Cannon / Beast Masenko / Rage Burst</td><td>Ledakan Ki: dorong musuh di belakang target 2 petak</td><td>Special Beam Cannon tetap jadi jurus spesial</td><td></td></tr><tr><td>B10</td><td>Hinata (evolusi)</td><td>Rotation / Air Palm / Full Twin Lions</td><td>Rotasi: perisai untuk diri sendiri 1 giliran</td><td>Rotation tetap jadi jurus spesial</td><td></td></tr><tr><td>B11</td><td>Megumi (evolusi)</td><td>Domain / Shadow Stab / Summon Mahoraga</td><td>Bayangan: bekukan 1 musuh di sebelah target 1 giliran</td><td>Domain tetap jadi jurus spesial</td><td></td></tr><tr><td>B12</td><td>Usopp (evolusi)</td><td>Observation Haki / Pop Green / Sogeking Snipe</td><td>Tembak lalu mundur: kembali ke petak sebelum menyerang</td><td>Observation Haki tetap jadi jurus spesial</td><td></td></tr><tr><td>B13</td><td>Mash (evolusi)</td><td>Straight Punch / Hand Chop / Cream Puff</td><td>Pukulan Lurus: dorong musuh di belakang target 1 petak</td><td>Straight Punch tetap jadi jurus spesial</td><td></td></tr></table>
+<h3>C. Hanya biaya</h3>
+<table><tr><th>No</th><th>Karakter</th><th>Perubahan</th><th>Catatan</th></tr><tr><td>C1</td><td>Gon (evolusi)</td><td>Giant Rock jurus 1 jadi gratis (sekarang 2 energi)</td><td></td></tr></table>
+<p>Karakter lain (±60 bentuk) jurus 1-nya sudah berupa tangkapan dengan atau tanpa efek, jadi tidak berubah selain jadi otomatis dan gratis.</p>
+
+<h2>4. Perubahan tampilan</h2>
+<div class="box"><ul>
+<li><b>Kartu bidak:</b> jurus 1 ditandai "Otomatis saat menangkap". Jurus 2 dan 3 punya tombol sendiri dengan biaya energi; yang belum bisa dipakai redup disertai alasannya (energi kurang atau tidak ada sasaran).</li>
+<li><b>Dialog pilih jurus saat menangkap</b> tidak diperlukan lagi untuk jurus 1. Menangkap lewat gerak biasa langsung memicunya. Dialog hanya muncul kalau jurus 2 atau 3 bertipe tangkapan bertenaga dan kamu memilihnya dari kartu.</li>
+<li><b>Bar Kemampuan Raja</b> di sidebar, dengan label nama kemampuan dan sisa giliran. Saat penuh berdenyut dan bisa diklik.</li>
+<li><b>Kartu aturan dan riwayat</b> berganti warna menurut giliran.</li>
+<li><b>Katalog efek:</b> daftar jurus diberi label "1 otomatis", "2 spesial", "3 spesial". Simulasi otomatis dan manual tetap, jurus 1 dipicu lewat gerak menangkap di papan uji.</li>
+<li><b>Kotak info saat disorot</b> dan teks kartu ikut menampilkan susunan baru.</li>
+</ul></div>
+
+<h2>5. Pekerjaan teknis</h2>
+<div class="box"><ul>
+<li>Engine: gerak standar menggantikan pola gerak per karakter; jurus 1 otomatis saat menangkap; jurus 2 dan 3 dipilih eksplisit (tanpa siklus 1→2→3); biaya jurus 1 selalu 0.</li>
+<li>Data aturan karakter: tukar urutan jurus (30 bentuk), tulis jurus 1 baru (13 bentuk), hapus pola gerak lama.</li>
+<li>Bot dan server aksi: mengikuti aksi baru; tes yang ada disesuaikan dan ditambah tes untuk gerak standar, jurus 1 otomatis, dan jurus spesial.</li>
+<li>Efek visual jurus yang ditukar tidak berubah; efek visual jurus 1 baru (13 bentuk) dibuat setelahnya.</li>
+</ul></div>
+
+<h2>6. Pertanyaan terbuka</h2>
+<div class="box q"><ol>
+<li><b>Gerak khusus (bagian 2):</b> setuju usulan dipertahankan untuk Zoro, Minato, Kurapika, Goku, All Might, Sasuke, dan dihapus untuk Naruto, Megumi, Escanor?</li>
+<li><b>Pion standar:</b> tidak boleh menangkap lurus ke depan. Setuju? (Sekarang boleh.)</li>
+<li><b>Pion evolusi</b> bergerak seperti Ratu penuh. Setuju, atau dibatasi jaraknya?</li>
+<li><b>Jurus 1 yang menyuruh gerak lagi</b> (Levi, Zenitsu evolusi, dan lain-lain): tetap boleh?</li>
+<li><b>Jurus spesial yang terlalu kuat kalau dipakai tiap giliran</b> akan diatur lewat energi di akhir, atau perlu cooldown juga?</li>
+</ol></div>
+</main></body></html>

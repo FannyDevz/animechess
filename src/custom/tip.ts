@@ -21,15 +21,15 @@ export function tipFor({ type, hero, id, evolved = false, notes = [] }: TipSubje
   const shown = shownAs(type, hero, id, evolved);
   const sheet = id ? sheetOf(id, evolved) : null;
   const king = id && type === 'k' ? kingSheetOf(id) : null;
-  const skill = (name: string, cost: number | null, text: string) =>
-    `<li><span><b>${name}</b>${cost === null ? '' : `<i>${cost} ${tr('energy', 'energi')}</i>`}</span>${text}</li>`;
+  const skill = (name: string, cost: number | string | null, text: string) =>
+    `<li><span><b>${name}</b>${cost === null ? '' : `<i>${typeof cost === 'number' ? `${cost} ${tr('energy', 'energi')}` : cost}</i>`}</span>${text}</li>`;
   const passive = (name: string, text: string) => `<p><b>${tr('Passive', 'Pasif')} — ${name}:</b> ${text}.</p>`;
   let body: string;
   if (king) {
     body = `<ul>${skill(king.ability.name, null, `${king.ability.text}. <em>${king.ability.when}.</em>`)}</ul>
       ${king.passives.map((p) => passive(passiveName(id, false), p)).join('')}`;
   } else if (sheet) {
-    body = `<ul>${sheet.attacks.map((a) => skill(a.name, a.cost, a.text)).join('')}</ul>
+    body = `<ul>${sheet.attacks.map((a, i) => skill(a.name, i === 0 ? tr('auto · free', 'otomatis · gratis') : a.cost, a.text)).join('')}</ul>
       ${sheet.passives.map((p) => passive(passiveName(id, evolved), p)).join('')}
       ${sheet.evolve ? `<p>${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : ''}`;
   } else {

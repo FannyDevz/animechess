@@ -3,6 +3,7 @@
 import type { Action, Piece, State } from './engine';
 import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
 import { HERO_FX } from './fx/heroes';
+import { oldSlot } from './rules/order';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
 import { playMove } from './move-sound';
 
@@ -72,7 +73,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   let impact = start + 180;
   let custom = false;
   if (hero?.attack && power >= 0) {
-    const landed = hero.attack(ctx, power, !!me.evolved);
+    const landed = hero.attack(ctx, oldSlot(me.hero!, !!me.evolved, power), !!me.evolved);
     if (landed !== null) {
       impact = landed;
       custom = true;

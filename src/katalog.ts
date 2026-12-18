@@ -13,7 +13,7 @@ import { bindTips, tipFor } from './custom/tip';
 import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
-import { actionsFor, apply, attackerOf, formOf, immuneTo, kingRuleOf, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
+import { actionsFor, apply, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
 type Kind = PieceType;
@@ -30,6 +30,9 @@ let evolved = false;
 let state: State;
 let selected: string | null = null;
 let aiming = false;
+/** Jurus spesial yang sedang disimulasikan manual (0 = gerak biasa dengan Serangan 1). */
+let armed = 0;
+const tierOf = (a: Action): number => ('tier' in a ? a.tier ?? 0 : 0);
 let rarity: Rarity | 'all' = 'all';
 let picked: string[] = [];
 let log: string[] = [];
@@ -99,6 +102,7 @@ function reset(message = '') {
   state = board();
   selected = null;
   aiming = false;
+  armed = 0;
   picked = [];
   log = message ? [message] : [];
   render();
@@ -147,24 +151,24 @@ function describe(before: State, after: State): string {
 
 // ----- Menjalankan aksi -----
 
-function attackLabel(piece: Piece): string {
-  const next = nextAttack(state, piece);
+function attackLabel(piece: Piece, tier = 0): string {
   const source = attackerOf(piece);
   const sheet = sheetOf(source.hero, source.evolved);
-  return next && sheet ? sheet.attacks[next.tier].name : '';
+  return sheet?.attacks[tier]?.name ?? '';
 }
 
 function perform(action: Action, label: string) {
   const before = state;
   const piece = pieceAt(state, action.from)!;
-  const next = piece.hero ? nextAttack(state, piece) : null;
+  const used = tierOf(action);
+  const info = piece.hero ? attackOptions(state, piece)[used] : undefined;
   const target = action.kind === 'move' ? pieceAt(state, action.to) : undefined;
-  const powered = !!next?.ready && (action.kind === 'attack' || (action.kind === 'move' && !!target && target.color !== piece.color && next.attack.hit.kind === 'capture' && !state.bonus));
+  const powered = !!info?.ready && (action.kind === 'attack' || (action.kind === 'move' && !!target && target.color !== piece.color && info.attack.hit.kind === 'capture' && !state.bonus));
   const kingSkill = action.kind === 'skill' && kingRuleOf(piece) ? kingSheetOf(piece.hero!)!.ability.name : '';
-  const power = kingSkill ? 2 : powered ? next!.tier : -1;
-  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece), kingSkill ? tr('♚ King skill', '♚ Skill Raja') : undefined, shownOf(piece).name);
+  const power = kingSkill ? 2 : powered ? used : -1;
+  if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece, used), kingSkill ? tr('♚ King skill', '♚ Skill Raja') : undefined, shownOf(piece).name);
   const name = piece.hero ? shownOf(piece).name.split(' ')[0] : `${GLYPHS[piece.type]}︎`;
-  const what = kingSkill || (powered ? attackLabel(piece) : tr('move', 'gerak'));
+  const what = kingSkill || (powered ? attackLabel(piece, used) : tr('move', 'gerak'));
   state = apply(state, action);
   const result = describe(before, state);
   // Musuh diam: giliran hitam diisi langkah Raja bolak-balik supaya hitungan Beku/Bakar tetap berjalan.
@@ -174,6 +178,7 @@ function perform(action: Action, label: string) {
   log.unshift(notice);
   selected = state.bonus ? (state.pieces.find((p) => p.id === state.bonus!.ids[0])?.square ?? null) : null;
   aiming = false;
+  armed = 0;
   picked = [];
   render();
   showBoard();
@@ -197,13 +202,13 @@ function prepare(tier: number) {
   state = board();
   if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
   const piece = heroPiece()!;
-  piece.tier = tier;
-  const next = nextAttack(state, piece);
+  armed = tier;
+  const next = attackOptions(state, piece)[tier] ?? null;
   const all = actionsFor(state, HOME);
   const pool = !next ? all.filter((a) => a.kind === 'skill')
     : next.attack.hit.kind === 'capture'
-    ? all.filter((a) => a.kind === 'move' && pieceAt(state, a.to)?.color === 'b')
-    : all.filter((a) => a.kind === 'attack');
+    ? all.filter((a) => a.kind === 'move' && pieceAt(state, a.to)?.color === 'b' && tierOf(a) === tier)
+    : all.filter((a) => a.kind === 'attack' && tierOf(a) === tier);
   selected = null;
   aiming = false;
   picked = [];
@@ -401,6 +406,7 @@ async function evolveDemo() {
 function options(): Action[] {
   if (!selected || state.winner) return [];
   return actionsFor(state, selected).filter((a) => (aiming ? a.kind === 'attack' || a.kind === 'skill' : a.kind === 'move' || a.kind === 'pass'))
+    .filter((a) => a.kind === 'pass' || tierOf(a) === armed || a.kind === 'skill')
     .filter((a) => a.kind === 'move' || a.kind === 'pass' || picked.every((s, i) => a.targets[i] === s));
 }
 const nextSquare = (a: Action) => (a.kind === 'move' ? a.to : a.kind === 'pass' ? '' : a.targets[picked.length]);
@@ -476,13 +482,12 @@ function render() {
   byId('evolve-row').hidden = kind !== 'p';
   byId<HTMLInputElement>('evolve').checked = evolved;
   byId('card-move').textContent = sheet ? `${tr('Moves', 'Gerak')}: ${sheet.move}.` : kingSheet ? `${tr('Moves', 'Gerak')}: ${kingSheet.move}.` : '';
-  const next = piece ? nextAttack(state, piece) : null;
   const rows = kingSheet ? [{ name: kingSheet.ability.name, cost: -1, text: `${kingSheet.ability.text}. ${kingSheet.ability.when}.` }] : (sheet?.attacks ?? []);
   byId('attacks').replaceChildren(...rows.map((a, i) => {
     const li = document.createElement('li');
-    if (next?.tier === i) li.className = 'next';
+    if (i === 0) li.className = 'next';
     // Teks dari rules/describe.ts, bukan masukan pengguna.
-    li.innerHTML = `<div class="skill-head"><strong>${a.name}</strong>${a.cost >= 0 ? `<i>${a.cost} ${tr('energy', 'energi')}</i>` : ''}</div><p>${a.text}</p>
+    li.innerHTML = `<div class="skill-head"><strong>${a.name}</strong>${a.cost >= 0 ? `<i>${i === 0 ? tr('free · auto on capture', 'gratis · otomatis saat menangkap') : `${a.cost} ${tr('energy', 'energi')}`}</i>` : ''}</div><p>${a.text}</p>
       <div class="skill-actions">
         <button type="button" data-auto="${i}">▶ ${tr('Auto', 'Otomatis')}</button>
         <button type="button" data-manual="${i}">✋ Manual</button>

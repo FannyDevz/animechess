@@ -29,6 +29,10 @@
           <button id="use-skill" type="button" hidden></button>
           <button id="pass" type="button" data-id="Lewati gerak tambahan" hidden>Skip the extra move</button>
         </div>
+        <button id="king-bar" type="button" class="king-bar" hidden>
+          <span class="king-head"><b id="king-name"></b><small id="king-turns"></small></span>
+          <span class="king-meter" aria-hidden="true"><i id="king-fill"></i></span>
+        </button>
         <p id="summary"></p>
         <div class="end-row">
           <button id="undo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
@@ -60,12 +64,12 @@
           <summary data-id="Aturan singkat">Quick rules</summary>
           <ul>
             <li data-id="Menang dengan mengalahkan Raja. Tidak ada skak.">Win by defeating the King. There is no check.</li>
-            <li data-id="Tiap giliran: bergerak <em>atau</em> pakai skill.">Each turn: move <em>or</em> use a skill.</li>
+            <li data-id="Semua bidak bergerak seperti catur biasa. Tiap giliran: bergerak <em>atau</em> pakai jurus spesial.">All pieces move like normal chess. Each turn: move <em>or</em> use a special skill.</li>
             <li data-id="Energi +1 tiap giliran, maksimal 10.">+1 energy per turn, up to 10.</li>
-            <li data-id="Bidak anime (kecuali Raja): 3 serangan bergiliran. Serangan 1 gratis, Serangan 2 = 1 energi, Serangan 3 = 3 energi.">Anime pieces (except Kings): 3 attacks in turn. Attack 1 is free, Attack 2 costs 1 energy, Attack 3 costs 3.</li>
+            <li data-id="Bidak anime (kecuali Raja): Serangan 1 otomatis dan gratis setiap menangkap. Serangan 2 dan 3 adalah jurus spesial yang dipilih sendiri di kartu dan butuh energi; jurus yang tidak menangkap dipakai di tempat tanpa bergerak.">Anime pieces (except Kings): Attack 1 triggers automatically and free whenever you capture. Attacks 2 and 3 are special skills you pick on the card and cost energy; skills that do not capture are used in place without moving.</li>
             <li data-id="Pion anime berevolusi menjadi wujud anime-nya, bukan Benteng.">Anime Pawns evolve into their anime form, not a Rook.</li>
             <li data-id="Raja anime: Kemampuan Raja tanpa energi, aktif mulai giliran tertentu lalu tiap beberapa giliran. Memakainya menghabiskan giliran.">Anime Kings: a King Ability with no energy cost, ready from a set turn and then every few turns. Using it takes your turn.</li>
-            <li data-id="Tidak ada rokade, en passant, atau langkah dua petak.">No castling, en passant or two-square pawn moves.</li>
+            <li data-id="Pion menangkap serong dan maju 2 petak dari petak awal. Tidak ada en passant.">Pawns capture diagonally and may advance 2 squares from their start square. No en passant.</li>
             <li data-id="Lambang kecil di potret menunjukkan jenis bidak.">The small badge on a portrait shows the piece type.</li>
           </ul>
         </details>

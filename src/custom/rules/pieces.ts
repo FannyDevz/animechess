@@ -1,5 +1,6 @@
 // Aturan Kuda, Gajah, Benteng, dan Ratu roster. Gerak dasar: Kuda lompat L, Gajah diagonal + 1 petak lurus,
 // Benteng lurus maks 4 petak, Ratu segala arah maks 3 petak. Efek yang belum bisa dibuat persis disederhanakan ("Disederhanakan").
+import { reorder } from './order.ts';
 import {
   AROUND, DIAGONAL, DOUBLE_KNIGHT, KNIGHT, STRAIGHT, WITHIN_2, WITHIN_3,
   type Attack, type Effect, type Hit, type Passive, type Pattern, type PieceRule, type Step,
@@ -106,7 +107,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   megumin: rule(
     [step(DIAGONAL, 7, { mode: 'move' }), step(STRAIGHT, 1, { mode: 'move' })],
     [
-      atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
+      atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }),
       atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
       atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
     ],
@@ -115,7 +116,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   itachi: rule(
     [...bishop, step(STRAIGHT, 2)],
     [
-      atk(shoot(DIAGONAL, 3), { e: 'burn', who: 'nearTarget', n: 1 }),
+      atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }),
       atk(shoot(DIAGONAL, 7, { kill: false }), { e: 'freeze', who: 'target', turns: 3, illusion: true }),
       atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'burn', who: 'target', black: true }, { e: 'burn', who: 'nearTarget', black: true }),
     ],
@@ -136,7 +137,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   tatsumaki: rule(
     [step(DIAGONAL, 7, { over: ALL }), step(STRAIGHT, 1)],
     [
-      atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'push', who: 'target', dist: 3 }),
+      atk(capture, { e: 'push', who: 'nearTarget', dist: 2 }),
       atk(self, { e: 'pull', range: 4 }, { e: 'pull', range: 4 }),
       atk(self, { e: 'push', who: 'area3Self', dist: 2 }),
     ],
@@ -164,7 +165,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   goku: rule(
     // Disederhanakan: Spirit Bomb tanpa persiapan; Saiyan → jarak bertambah tiap tangkapan + Mengelak 1×.
     [rook({ base: 4, per: 'captures', max: 6 }), step(AROUND, 1, { toAllies: true, mode: 'move', once: 'instant', every: 5 })],
-    [atk(shoot(STRAIGHT, 3)), atk(shoot(STRAIGHT, 5, { over: 1 })), atk({ kind: 'zone', dirs: AROUND, range: 6 }, { e: 'kill', who: 'area3Target' })],
+    [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(shoot(STRAIGHT, 5, { over: 1 })), atk({ kind: 'zone', dirs: AROUND, range: 6 }, { e: 'kill', who: 'area3Target' })],
     evade(),
   ),
   eren: rule(
@@ -255,13 +256,13 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   anos: rule(
     [queen],
     // Disederhanakan: Venuzdonoa → Tembak musuh mana pun dalam garis tanpa batas.
-    [atk(shoot(STRAIGHT, 4)), atk(self, { e: 'revive', what: 'chosen' }), atk(shoot(AROUND, 7))],
+    [atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(self, { e: 'revive', what: 'chosen' }), atk(shoot(AROUND, 7))],
     { p: 'revive' },
   ),
   makima: rule(
     [queen],
     // Disederhanakan: Kendali → Tarik 1 musuh dalam 3 petak ke sebelah Makima.
-    [atk(shoot(AROUND, 4)), atk({ kind: 'pull', range: 3, kill: false }), atk(shoot(AROUND, 1, { kill: false }), { e: 'convert', who: 'target' })],
+    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1, n: 1 }), atk({ kind: 'pull', range: 3, kill: false }), atk(shoot(AROUND, 1, { kill: false }), { e: 'convert', who: 'target' })],
     { p: 'scapegoat' },
   ),
   erza: rule(
@@ -272,7 +273,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   gilgamesh: rule(
     [queen],
-    [atk(shoot(AROUND, 4, { pierce: 1 })), atk(shoot(AROUND, 4, { kill: false }), { e: 'freeze', who: 'target', turns: 3, chain: true }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
+    [atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(shoot(AROUND, 4, { kill: false }), { e: 'freeze', who: 'target', turns: 3, chain: true }), atk(shoot(STRAIGHT, 7, { pierce: ALL }))],
     immune('mind'),
   ),
 
@@ -280,3 +281,6 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   /** Death Knight panggilan Ainz: 1 petak segala arah, tanpa jurus khusus. */
   deathknight: rule([step(AROUND, 1)], [plain, plain, plain]),
 };
+
+// Urutan jurus baru (lihat order.ts).
+for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);

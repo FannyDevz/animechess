@@ -2,6 +2,7 @@
 import { tr } from '../../i18n';
 import { ROSTER, ROSTER_PAWNS, type RosterHero, type RosterKing } from '../characters';
 import { PAWN_RULES } from './pawns';
+import { reorder } from './order';
 import { PIECE_RULES } from './pieces';
 import { DEATH_NOTE_TURNS, KING_RULES, SUMMON_TURNS, WALL_TURNS, type KingAbility } from './kings';
 import {
@@ -292,14 +293,28 @@ function attackNames(texts: readonly string[]): string[] {
   return names.map((n, i) => (n.includes(' ') && /^(Same as|Sama seperti)/.test(texts[i]) ? names[0] : n));
 }
 
+const ROLE_MOVE: Record<string, () => string> = {
+  p: () => tr('like a Pawn (forward 1, or 2 from its start square; captures diagonally)', 'seperti Pion (maju 1, atau 2 dari petak awal; menangkap serong)'),
+  n: () => tr('like a Knight', 'seperti Kuda'),
+  b: () => tr('like a Bishop (diagonal, any distance)', 'seperti Gajah (diagonal sejauh mungkin)'),
+  r: () => tr('like a Rook (straight, any distance)', 'seperti Benteng (lurus sejauh mungkin)'),
+  q: () => tr('like a Queen (any direction, any distance)', 'seperti Ratu (segala arah sejauh mungkin)'),
+};
+
+/** Gerak standar sesuai peran, ditambah gerak khusus (sekali pakai atau teleport) kalau ada. */
+function moveText(hero: string, evolved: boolean, form: { move: Pattern[] }): string {
+  const role = evolved ? 'q' : (['n', 'b', 'r', 'q', 'p'] as const).find((t) => (ROSTER[t] as readonly { id: string }[]).some((c) => c.id === hero)) ?? 'p';
+  return [ROLE_MOVE[role](), ...form.move.filter((p) => p.once || p.toAllies).map(patternText)].join('; ');
+}
+
 /** Kartu aturan Pion roster, atau null kalau karakter ini belum punya aturan. */
 export function sheetOf(hero: string, evolved: boolean): Sheet | null {
   const piece = PIECE_RULES[hero];
   const other = (Object.values(ROSTER).flat() as (RosterHero | RosterKing)[]).find((c): c is RosterHero => c.id === hero && 'attacks' in c);
   if (piece) {
-    const names = other ? attackNames(other.attacks) : [1, 2, 3].map((n) => `${tr('Attack', 'Serangan')} ${n}`);
+    const names = other ? reorder(hero, false, attackNames(other.attacks)) : [1, 2, 3].map((n) => `${tr('Attack', 'Serangan')} ${n}`);
     return {
-      move: piece.move.map(patternText).join('; '),
+      move: moveText(hero, false, piece),
       attacks: piece.attacks.map((a, i) => ({ name: names[i], cost: attackCost(a, i, piece.passives.some((p) => p.p === 'cooldown')), text: attackText(a) })),
       passives: piece.passives.map(passiveText),
     };
@@ -308,9 +323,9 @@ export function sheetOf(hero: string, evolved: boolean): Sheet | null {
   const roster = ROSTER_PAWNS.find((p) => p.id === hero);
   if (!rule || !roster) return null;
   const form = evolved ? rule.evolution : rule;
-  const names = attackNames((evolved ? roster.evolution : roster).attacks);
+  const names = reorder(hero, evolved, attackNames((evolved ? roster.evolution : roster).attacks));
   return {
-    move: form.move.map(patternText).join('; '),
+    move: moveText(hero, evolved, form),
     attacks: form.attacks.map((a, i) => ({ name: names[i], cost: attackCost(a, i, form.passives.some((p) => p.p === 'cooldown')), text: attackText(a) })),
     passives: form.passives.map(passiveText),
     ...(evolved ? {} : { evolve: evolveText(rule.evolveWhen) }),

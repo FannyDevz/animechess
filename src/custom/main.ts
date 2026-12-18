@@ -9,7 +9,7 @@ import { applyTheme } from '../theme';
 import '../style.css';
 import { portrait, WALL_SVG } from './art';
 import { BOT_LEVELS } from './bot';
-import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
+import { confirmNewGame, confirmResign } from '../confirm';
 import { banner, cutIn, cutInMs } from './cutin';
 import { chooseDead, deadChoices } from './donors';
 import { rarityTag } from './rarity';
@@ -57,16 +57,24 @@ const waiting = () => botTurn() || (isOnline && (!room?.opponentJoined || sendin
 function options(): Action[] {
   if (!selected) return [];
   const piece = pieceAt(state, selected);
+  const all = actionsFor(state, selected);
+  // Jurus spesial roster yang dipilih lewat kartu: tangkapan bertenaga (gerak) atau serangan tersendiri.
   if (usingSkill && piece && formOf(piece) && armedTier !== null) {
-    const tier = armedTier;
-    return actionsFor(withTier(state, selected, tier), selected)
-      .filter((a) => a.kind === 'attack' && picked.every((s, i) => a.targets[i] === s))
-      .map((a) => ({ ...a, tier }) as Action);
+    return all.filter((a) => (a.kind === 'attack' || a.kind === 'move') && tierOf(a) === armedTier && (a.kind === 'move' || picked.every((s, i) => a.targets[i] === s)));
   }
-  return actionsFor(state, selected).filter((a) =>
-    usingSkill ? (a.kind === 'skill' || a.kind === 'attack') && picked.every((s, i) => a.targets[i] === s) : a.kind === 'move',
+  return all.filter((a) =>
+    usingSkill ? (a.kind === 'skill' || a.kind === 'attack') && picked.every((s, i) => a.targets[i] === s) : a.kind === 'move' && !tierOf(a),
   );
 }
+
+/** Tingkat jurus spesial sebuah aksi (1 atau 2); 0 untuk gerak biasa. */
+const tierOf = (a: Action): number => ('tier' in a ? a.tier ?? 0 : 0);
+
+/** Jurus spesial yang dipilih berupa tangkapan (sasarannya musuh yang dimakan lewat gerak). */
+const armedCapture = () => {
+  const piece = selected ? pieceAt(state, selected) : undefined;
+  return !!piece && usingSkill && armedTier !== null && attackOptions(state, piece)[armedTier]?.attack.hit.kind === 'capture';
+};
 
 const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
 
@@ -126,39 +134,7 @@ function onSquare(square: string) {
     picked.push(square);
     return render();
   }
-  // Menangkap dengan bidak roster: pemain memilih tangkapan biasa atau salah satu serangan.
-  if (action.kind === 'move' && !state.bonus && !usingSkill && captureChoices(action).some((c) => c.ready)) return void chooseCapture(action);
   run(action);
-}
-
-/** Serangan bertipe tangkap yang bisa dipakai saat memakan bidak di tujuan gerak ini. */
-function captureChoices(action: Action & { kind: 'move' }) {
-  const piece = pieceAt(state, action.from);
-  const victim = pieceAt(state, action.to);
-  if (!piece || !victim || victim.color === piece.color || !formOf(piece)) return [];
-  return attackOptions(state, piece).filter((o) => o.attack.hit.kind === 'capture');
-}
-
-async function chooseCapture(action: Action & { kind: 'move' }) {
-  const piece = pieceAt(state, action.from)!;
-  const sheet = sheetOf(piece.hero!, !!piece.evolved)!;
-  const energy = state.energy[piece.color];
-  const picks = await chooseDialog<number>(
-    tr('Pick how to capture', 'Pilih cara menangkap'),
-    tr(`Your energy: ${energy}. Ranged attacks are used from the Use buttons on the card.`, `Energi Anda: ${energy}. Serangan jarak jauh dipakai dari tombol Pakai di kartu.`),
-    [
-      { value: -1, label: tr('Plain capture', 'Tangkap biasa'), detail: tr('No attack and no energy spent.', 'Tanpa serangan, tanpa energi.'), badge: tr('0 energy', '0 energi') },
-      ...captureChoices(action).map((o) => ({
-        value: o.tier,
-        label: `${tr('Attack', 'Serangan')} ${o.tier + 1}: ${sheet.attacks[o.tier].name}`,
-        detail: sheet.attacks[o.tier].text,
-        badge: o.cost ? `-${o.cost} ${tr('energy', 'energi')}` : tr('Free', 'Gratis'),
-        disabled: o.ready ? '' : energy < o.cost ? tr(`Needs ${o.cost} energy`, `Butuh ${o.cost} energi`) : tr('Silenced', 'Dibungkam'),
-      })),
-    ],
-  );
-  if (picks === null || state.winner || waiting()) return;
-  run({ ...action, tier: picks });
 }
 
 // ----- Undo / redo (hanya lawan bot) -----
@@ -311,8 +287,8 @@ function status(): string {
   if (state.winner) return tr(`${COLOR_NAME[state.winner]} wins!`, `${COLOR_NAME[state.winner]} menang!`);
   if (usingSkill && formOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
-    const self = attackOptions(state, piece)[armedTier ?? piece.tier ?? 0]?.attack.hit.kind === 'self';
-    return `${attackName(piece, armedTier ?? undefined)}: ${self ? tr('click the piece itself.', 'klik bidak itu sendiri.') : tr('pick a target square.', 'pilih petak target.')}`;
+    const kind = attackOptions(state, piece)[armedTier ?? piece.tier ?? 0]?.attack.hit.kind;
+    return `${attackName(piece, armedTier ?? undefined)}: ${kind === 'self' ? tr('click the piece itself.', 'klik bidak itu sendiri.') : kind === 'capture' ? tr('pick an enemy to capture.', 'pilih musuh untuk ditangkap.') : tr('pick a target square.', 'pilih petak target.')}`;
   }
   if (usingSkill && kingRuleOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
@@ -354,17 +330,18 @@ function card(piece: Piece) {
     // Teks dibuat dari aturan di rules/describe.ts, bukan masukan pengguna.
     const ownTurn = piece.color === state.turn && !state.winner && !waiting() && !state.bonus;
     const options = attackOptions(state, piece);
+    const mineNow = ownTurn ? actionsFor(state, piece.square) : [];
     const rows = sheet.attacks.map((a, i) => {
       const info = options[i];
       let control: string;
-      if (info.attack.hit.kind === 'capture') control = `<span class="attack-hint">${tr('Chosen when you capture an enemy.', 'Dipilih saat menangkap lawan.')}</span>`;
+      if (i === 0) control = `<span class="attack-hint">${tr('Automatic whenever you capture an enemy.', 'Otomatis setiap menangkap lawan.')}</span>`;
       else {
-        const aimable = ownTurn && actionsFor(withTier(state, piece.square, i), piece.square).some((x) => x.kind === 'attack');
+        const aimable = mineNow.some((x) => (x.kind === 'attack' || x.kind === 'move') && tierOf(x) === i);
         const why = !ownTurn ? '' : !info.ready ? tr('Not enough energy', 'Energi belum cukup') : !aimable ? tr('No target', 'Tidak ada target') : '';
         const on = usingSkill && armedTier === i;
         control = `<button type="button" class="attack-use" data-arm="${i}" aria-pressed="${on}" ${aimable || on ? '' : 'disabled'}>${on ? tr('Cancel', 'Batal') : why || tr('Use', 'Pakai')}</button>`;
       }
-      return `<li${i === next.tier ? ' class="next"' : ''}><strong>${a.name}</strong> (${a.cost} ${tr('energy', 'energi')}): ${a.text}<br>${control}</li>`;
+      return `<li${i === 0 ? ' class="next"' : ''}><strong>${a.name}</strong> (${i === 0 ? tr('free', 'gratis') : `${a.cost} ${tr('energy', 'energi')}`}): ${a.text}<br>${control}</li>`;
     });
     byId('card-skill').innerHTML = `<ol class="attacks">${rows.join('')}</ol>`;
     const line = (hero: string, evolved: boolean) => (p: string) => `${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.`;
@@ -484,8 +461,30 @@ function pieceTip(cell: HTMLElement): string | null {
   });
 }
 
+/** Bar Kemampuan Raja di sidebar: terisi seiring giliran, bisa diklik saat penuh (boleh juga tidak dipakai). */
+function kingBar() {
+  const bar = byId<HTMLButtonElement>('king-bar');
+  const color = vsBot() || isOnline ? myColor() : state.turn;
+  const king = state.pieces.find((p) => p.type === 'k' && p.color === color);
+  const rule = king && kingRuleOf(king);
+  const sheet = king && rule ? kingSheetOf(king.hero!) : null;
+  bar.hidden = !king || !rule || !sheet;
+  if (!king || !rule || !sheet) return;
+  const wait = kingCooldown(state, king);
+  const period = king.used?.king ? rule.every : rule.start;
+  const mine = color === state.turn && !state.winner && !waiting() && !state.bonus;
+  const usable = mine && actionsFor(state, king.square).some((a) => a.kind === 'skill');
+  byId('king-name').textContent = `♚ ${sheet.ability.name}`;
+  byId('king-turns').textContent = wait ? tr(`${wait} turn(s) left`, `${wait} giliran lagi`) : usable ? tr('Ready — click to use', 'Siap — klik untuk memakai') : mine ? tr('Ready, no target', 'Siap, tidak ada target') : tr('Ready', 'Siap');
+  byId('king-fill').style.width = `${Math.round((1 - Math.min(1, wait / period)) * 100)}%`;
+  bar.classList.toggle('ready', !wait);
+  bar.classList.toggle('active', usingSkill && selected === king.square);
+  bar.disabled = !usable && !(usingSkill && selected === king.square);
+}
+
 function render() {
   hideTip();
+  document.body.dataset.turn = state.turn; // sidebar menggelap saat giliran hitam
   announceEnd();
   const checked = announceCheck();
   const targets = new Set(options().map(nextSquare));
@@ -508,7 +507,7 @@ function render() {
       if (square === selected || picked.includes(square)) cell.classList.add('selected');
       if (lastSquares.includes(square)) cell.classList.add('last');
       if (square === checked) cell.classList.add('check');
-      if (targets.has(square)) cell.classList.add(usingSkill ? 'aim' : piece ? 'capture' : 'target');
+      if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
       let label = square;
       if (piece) {
         const shown = shownOf(piece);
@@ -541,6 +540,7 @@ function render() {
   }
 
   byId('status').textContent = status();
+  kingBar();
   byId('pass').hidden = !state.bonus || !!state.winner || waiting();
   for (const [id, stack] of [['undo', undos], ['redo', redos]] as const) {
     byId(id).hidden = !vsBot();
@@ -640,6 +640,19 @@ byId('card-skill').addEventListener('click', (event) => {
   armedTier = on ? null : tier;
   picked = [];
   render();
+});
+byId('king-bar').addEventListener('click', () => {
+  if (usingSkill) usingSkill = false;
+  else {
+    const king = state.pieces.find((p) => p.type === 'k' && p.color === state.turn);
+    if (!king) return;
+    selected = king.square;
+    inspected = king.square;
+    usingSkill = true;
+  }
+  picked = [];
+  render();
+  void pickFallen();
 });
 byId('use-skill').addEventListener('click', () => {
   if (usingSkill) usingSkill = false;

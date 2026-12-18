@@ -17,7 +17,8 @@ function setup(list: string[], extra: Partial<State> = {}): State {
   return Object.assign(state, extra);
 }
 const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
-const attack = (from: string, ...targets: string[]): Action => ({ kind: 'attack', from, targets });
+/** Jurus spesial (Serangan 2 atau 3), dipilih langsung. */
+const special = (tier: number, from: string, ...targets: string[]): Action => ({ kind: 'attack', from, targets, tier });
 const KINGS = ['wk a1', 'bk h8'];
 const wait = (state: State) => apply(state, move(pieceAt(state, 'h8') ? 'h8' : 'h7', pieceAt(state, 'h8') ? 'h7' : 'h8'));
 const at = (state: State, square: string) => pieceAt(state, square);
@@ -52,8 +53,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Explosion Megumin mengenai sekutu juga, lalu Megumin Beku dan harus menunggu', () => {
     let state = setup([...KINGS, 'wb c1 megumin', 'wp d3', 'bn e3', 'bp e2']);
-    expect(moves(state, 'c1')).not.toContain('e3');
-    state = apply(state, attack('c1', 'd2'));
+    state = apply(state, special(1, 'c1', 'd2'));
     expect(at(state, 'd3')).toBeUndefined();
     expect(at(state, 'e3')).toBeUndefined();
     expect(at(state, 'e2')).toBeUndefined();
@@ -65,12 +65,12 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(actionsFor({ ...state, turn: 'b' }, 'c5').some((a) => a.kind === 'attack' && a.targets[0] === 'c1')).toBe(false);
   });
 
-  it('Escanor: siang maks 4 petak, malam 1 petak', () => {
+  it('Escanor bergerak seperti Benteng standar: sejauh mungkin, tanpa siang/malam', () => {
     let state = setup([...KINGS, 'wr a3 escanor']);
-    expect(moves(state, 'a3')).toContain('a7');
+    expect(moves(state, 'a3')).toContain('a8');
     state = wait(apply(state, move('a3', 'b3')));
-    expect(moves(state, 'b3')).not.toContain('b5');
-    expect(moves(state, 'b3')).toContain('b4');
+    expect(moves(state, 'b3')).toContain('b8');
+    expect(moves(state, 'b3')).toContain('h3');
   });
 
   it('Goku bisa teleport ke sebelah sekutu, lalu harus menunggu', () => {
@@ -89,8 +89,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Judgment Chain Kurapika membuat target tidak bisa menangkap', () => {
     let state = setup([...KINGS, 'wb c1 kurapika', 'bn e3', 'wp d1']);
-    state.pieces[2].tier = 2;
-    state = apply(state, attack('c1', 'e3'));
+    state = apply(state, special(2, 'c1', 'e3'));
     expect(at(state, 'e3')?.disarmed).toBe(true);
     expect(moves(state, 'e3')).not.toContain('d1');
   });
@@ -114,21 +113,19 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Iris Kebangkitan Anos menghidupkan sekutu gugur yang dipilih', () => {
     let state = setup([...KINGS, 'wq d4 anos']);
-    state.pieces[2].tier = 1;
     state.fallen = [
       { id: 90, color: 'w', type: 'r', square: 'a3', home: 'a1', hero: 'saitama', shielded: false, frozen: false, revived: false },
       { id: 91, color: 'w', type: 'n', square: 'b3', home: 'b1', hero: 'kakashi', shielded: false, frozen: false, revived: false },
     ];
-    expect(actionsFor(state, 'd4').filter((a) => a.kind === 'attack').length).toBe(2);
-    state = apply(state, attack('d4', 'dead:90'));
+    expect(actionsFor(state, 'd4').filter((a) => a.kind === 'attack' && a.tier === 1).length).toBe(2);
+    state = apply(state, special(1, 'd4', 'dead:90'));
     expect(state.pieces.some((p) => p.id === 90)).toBe(true);
     expect(state.fallen.map((p) => p.id)).toEqual([91]);
   });
 
   it('rantai Enkidu bertahan 3 giliran musuh lalu lepas', () => {
     let state = setup([...KINGS, 'wq d4 gilgamesh', 'br d6']);
-    state.pieces[2].tier = 1;
-    state = apply(state, attack('d4', 'd6'));
+    state = apply(state, special(1, 'd4', 'd6'));
     for (let i = 0; i < 3; i++) {
       expect(at(state, 'd6')?.chained && at(state, 'd6')?.frozen).toBe(true);
       state = wait(state);
@@ -140,16 +137,14 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Amaterasu Sasuke meninggalkan api hitam pada target sebelahnya', () => {
     let state = setup([...KINGS, 'wq d4 sasuke', 'br d6', 'bn e6']);
-    state.pieces[2].tier = 1;
-    state = apply(state, attack('d4', 'd6'));
+    state = apply(state, special(1, 'd4', 'd6'));
     expect(at(state, 'e6')?.burnLeft).toBeTruthy();
     expect(at(state, 'e6')?.blackFire).toBe(true);
   });
 
   it('Full Counter Meliodas memantulkan serangan selama 3 giliran lawan', () => {
     let state = setup([...KINGS, 'wq d4 meliodas', 'br d8', 'bn f5']);
-    state.pieces[2].tier = 1;
-    state = apply(state, attack('d4', 'd4'));
+    state = apply(state, special(1, 'd4', 'd4'));
     expect(at(state, 'd4')?.counterLeft).toBe(3);
     state = apply(state, move('d8', 'd4'));
     expect(at(state, 'd4')?.hero).toBe('meliodas');
@@ -164,8 +159,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Kontrak Makima membuat musuh di sebelahnya pindah pihak', () => {
     let state = setup([...KINGS, 'wq d4 makima', 'bn e5']);
-    state.pieces[2].tier = 2;
-    state = apply(state, attack('d4', 'e5'));
+    state = apply(state, special(2, 'd4', 'e5'));
     expect(at(state, 'e5')?.color).toBe('w');
   });
 
@@ -178,8 +172,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Malevolent Shrine Sukuna membunuh musuh di 5×5, tapi bukan Raja', () => {
     let state = setup(['wk a1', 'wq d4 sukuna', 'bp f6', 'bn b2', 'bk e5']);
-    state.pieces[1].tier = 2;
-    state = apply(state, attack('d4', 'd4'));
+    state = apply(state, special(2, 'd4', 'd4'));
     expect(at(state, 'f6')).toBeUndefined();
     expect(at(state, 'b2')).toBeUndefined();
     expect(at(state, 'e5')?.type).toBe('k');

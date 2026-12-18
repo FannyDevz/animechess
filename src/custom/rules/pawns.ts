@@ -1,6 +1,7 @@
 // Aturan 30 Pion roster dan wujud evolusinya.
 // Efek yang belum bisa dibuat persis disederhanakan; teks kartu dibuat dari data ini (describe.ts),
 // jadi yang tampil selalu sama dengan aturan yang berjalan. Penyederhanaan ditandai "Disederhanakan".
+import { reorder } from './order.ts';
 import {
   AROUND, BACK, BACK_DIAGONAL, DIAGONAL, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2,
   type Attack, type Effect, type Form, type Hit, type Passive, type Pattern, type PawnRule, type Step,
@@ -171,7 +172,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     evolution: form(
       [step(DIAGONAL, 7), step(STRAIGHT, 1)],
       [
-        { hit: { kind: 'dash', dirs: DIAGONAL, range: 7, over: 7 } },
+        atk(capture, { e: 'again' }),
         { hit: { kind: 'dash', dirs: DIAGONAL, range: 7, over: 7 } },
         { hit: { kind: 'dash', dirs: DIAGONAL, range: 7, over: 7 } },
       ],
@@ -198,7 +199,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
     evolution: form(
       [queen(4)],
-      [atk(shoot(STRAIGHT, 7, { over: 1 })), atk(shoot(STRAIGHT, 3), { e: 'kill', who: 'nearTarget', n: 1 }), atk(self, { e: 'kill', who: 'nearSelf' })],
+      [atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(shoot(STRAIGHT, 3), { e: 'kill', who: 'nearTarget', n: 1 }), atk(self, { e: 'kill', who: 'nearSelf' })],
       immune('freeze'),
     ),
   },
@@ -270,7 +271,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
     evolution: form(
       [queen(2)],
-      [atk(self, { e: 'push', who: 'nearSelf', dist: 2 }), atk(shoot(AROUND, 3)), atk(near(2))],
+      [atk(capture, { e: 'shield', who: 'self', turns: 1 }), atk(shoot(AROUND, 3)), atk(near(2))],
       { p: 'shieldNear', ally: 'naruto', range: 2 },
     ),
   },
@@ -282,7 +283,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
     evolution: form(
       [queen(2)],
-      [atk(self, { e: 'freeze', who: 'area3Self', turns: 2 }), atk(shoot(AROUND, 2)), atk(self, { e: 'kill', who: 'area3Self', allies: true }, { e: 'die' })],
+      [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1, n: 1 }), atk(shoot(AROUND, 2)), atk(self, { e: 'kill', who: 'area3Self', allies: true }, { e: 'die' })],
       immune('pull'),
     ),
   },
@@ -295,7 +296,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
     evolution: form(
       [queen(1, { mode: 'move' })],
-      [atk(shoot(AROUND, 6)), atk(shoot(AROUND, 6, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(AROUND, 6, { pierce: 1 }))],
+      [atk(capture, { e: 'return' }), atk(shoot(AROUND, 6, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(AROUND, 6, { pierce: 1 }))],
       { p: 'overShot' },
     ),
   },
@@ -381,7 +382,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
     evolution: form(
       [queen(3)],
-      [atk(shoot(STRAIGHT, 2, { pierce: 1 })), atk(shoot(STRAIGHT, 3)), atk(self, { e: 'shield', who: 'ally', turns: 2 })],
+      [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(shoot(STRAIGHT, 3)), atk(self, { e: 'shield', who: 'ally', turns: 2 })],
       immune('freeze'),
     ),
   },
@@ -398,3 +399,9 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ),
   },
 };
+
+// Urutan jurus baru (lihat order.ts).
+for (const [id, rule] of Object.entries(PAWN_RULES)) {
+  (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);
+  (rule.evolution as { attacks: unknown }).attacks = reorder(id, true, rule.evolution.attacks);
+}
