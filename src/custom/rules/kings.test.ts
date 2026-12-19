@@ -59,12 +59,12 @@ describe('Kemampuan Raja roster', () => {
 
   it('baru siap mulai giliran tertentu, lalu menunggu lagi', () => {
     let state = setup(['wk e1 lelouch', 'bk h8', 'bn e4', 'bp d6'], { ply: 0 });
-    expect(kingCooldown(state, at(state, 'e1')!)).toBe(5);
+    expect(kingCooldown(state, at(state, 'e1')!)).toBe(6);
     expect(actionsFor(state, 'e1').some((a) => a.kind === 'skill')).toBe(false);
-    state.ply = 10;
+    state.ply = 12;
     expect(kingCooldown(state, at(state, 'e1')!)).toBe(0);
     state = wait(apply(state, skill('e1', 'e4', 'd6')));
-    expect(kingCooldown(state, at(state, 'e1')!)).toBe(5);
+    expect(kingCooldown(state, at(state, 'e1')!)).toBe(6);
   });
 
   it('Geass: musuh di garis pandang menangkap kawannya sendiri', () => {

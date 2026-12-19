@@ -12,7 +12,6 @@ export const SLOT_ORDER: Record<string, readonly [number, number, number]> = {
   'vegeta': [1, 0, 2],
   'luffy': [1, 0, 2],
   'sukuna': [1, 0, 2],
-  'erza': [2, 1, 0],
   'naruto+': [2, 1, 0],
   'deku': [1, 0, 2],
   'deku+': [2, 1, 0],

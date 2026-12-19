@@ -79,7 +79,13 @@ function heroFor(input: unknown, seat: Seat): Hero {
 function toAction(input: unknown): Action | null {
   const a = (input ?? {}) as Record<string, unknown>;
   if (typeof a.from !== 'string') return null;
-  if (a.kind === 'move' && typeof a.to === 'string') return { kind: 'move', from: a.from, to: a.to };
+  // Kunci tier hanya disertakan bila ada, supaya riwayat langkah lama tetap sama bentuknya.
+  const tier = typeof a.tier === 'number' ? { tier: a.tier } : {};
+  if (a.kind === 'move' && typeof a.to === 'string') return { kind: 'move', from: a.from, to: a.to, ...tier };
+  if (a.kind === 'attack' && Array.isArray(a.targets) && a.targets.length <= 2 && a.targets.every((t) => typeof t === 'string')) {
+    return { kind: 'attack', from: a.from, targets: a.targets as string[], ...tier };
+  }
+  if (a.kind === 'pass') return { kind: 'pass', from: a.from };
   if (a.kind === 'skill' && Array.isArray(a.targets) && a.targets.length <= 2 && a.targets.every((t) => typeof t === 'string')) {
     return { kind: 'skill', from: a.from, targets: a.targets as string[] };
   }

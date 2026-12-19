@@ -13,7 +13,7 @@ const queen = step(AROUND, 3);
 const rook = (range: Pattern['range'] = 4, dirs: readonly Step[] = STRAIGHT) => step(dirs, range);
 
 const capture: Hit = { kind: 'capture' };
-const shoot = (dirs: readonly Step[], range: number, more: { pierce?: number; over?: number; kill?: false } = {}): Hit => ({ kind: 'shoot', dirs, range, ...more });
+const shoot = (dirs: readonly Step[], range: number, more: { pierce?: number; over?: number; kill?: false; orStrip?: true } = {}): Hit => ({ kind: 'shoot', dirs, range, ...more });
 /** Tembak sejauh lompatan Kuda. */
 const knightShot = (kill?: false): Hit => shoot(KNIGHT, 1, kill === false ? { kill } : {});
 const self: Hit = { kind: 'self' };
@@ -228,7 +228,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   luffy: rule(
     [queen, step(STRAIGHT, 5, { mode: 'capture' })],
-    [atk(shoot(STRAIGHT, 3)), atk(capture, { e: 'again', as: step(AROUND, 2) }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+    [atk(shoot(STRAIGHT, 3), { e: 'burn', who: 'nearTarget' }), atk(capture, { e: 'again', as: step(AROUND, 2) }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
     // Disederhanakan: Tubuh Karet → kebal semua Tembak.
     { p: 'shotProof' },
   ),
@@ -256,7 +256,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   anos: rule(
     [queen],
     // Disederhanakan: Venuzdonoa → Tembak musuh mana pun dalam garis tanpa batas.
-    [atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(self, { e: 'revive', what: 'chosen' }), atk(shoot(AROUND, 7))],
+    [atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(self, { e: 'revive', what: 'chosen' }), atk(shoot(AROUND, 7, { pierce: 2, orStrip: true }))],
     { p: 'revive' },
   ),
   makima: rule(
@@ -267,7 +267,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   erza: rule(
     [queen, knight],
-    [atk(shoot(AROUND, 3, { pierce: 1 })), atk(shoot(STRAIGHT, 5)), atk(capture, { e: 'kill', who: 'behind' }, { e: 'push', who: 'nearTarget', dist: 1 })],
+    [plain, atk(shoot(AROUND, 3, { pierce: 1 })), atk(capture, { e: 'kill', who: 'behind', depth: 3 }, { e: 'push', who: 'nearTarget', dist: 1 })],
     // Disederhanakan: Armor Adamantine → Mengelak 1× tiap 5 giliran.
     evade(1, { every: 5 }),
   ),
@@ -284,3 +284,13 @@ export const PIECE_RULES: Record<string, PieceRule> = {
 
 // Urutan jurus baru (lihat order.ts).
 for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);
+
+/** Biaya Serangan 2 dan 3 para Ratu, disetel menurut kekuatan (energi maksimal 10). */
+const QUEEN_COST: Record<string, [number, number]> = {
+  sasuke: [2, 4], luffy: [3, 4], sukuna: [2, 8], madara: [3, 7], meliodas: [3, 4],
+  anos: [4, 6], makima: [2, 6], erza: [2, 5], gilgamesh: [3, 7],
+};
+for (const [id, [second, third]] of Object.entries(QUEEN_COST)) {
+  const [first, a, b] = PIECE_RULES[id].attacks;
+  PIECE_RULES[id].attacks = [first, { ...a, cost: second }, { ...b, cost: third }];
+}

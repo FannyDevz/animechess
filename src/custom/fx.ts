@@ -69,11 +69,14 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   };
 
   // Animasi khas karakter penyerang, kalau ada. Ia mengembalikan saat pukulan mendarat (ms).
-  const hero = me.hero ? HERO_FX[me.hero] : undefined;
+  // Salinan Predator menyerang dengan jurus donornya, jadi efeknya juga efek donor.
+  const caster = me.copied ?? { hero: me.hero, evolved: !!me.evolved };
+  const hero = caster.hero ? HERO_FX[caster.hero] : undefined;
   let impact = start + 180;
   let custom = false;
+  const slot = hero && power >= 0 ? oldSlot(caster.hero!, caster.evolved, power) : -1;
   if (hero?.attack && power >= 0) {
-    const landed = hero.attack(ctx, oldSlot(me.hero!, !!me.evolved, power), !!me.evolved);
+    const landed = hero.attack(ctx, slot, caster.evolved);
     if (landed !== null) {
       impact = landed;
       custom = true;
@@ -114,7 +117,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     target.style.zIndex = '3';
     const mover = piece.id === me.id;
     // Penyerang tiba saat pukulan mendarat; yang terdorong bergerak sesudahnya.
-    const after = custom ? hero?.moveAt : undefined; // menunggu seluruh efek selesai
+    const after = !custom ? undefined : typeof hero?.moveAt === 'function' ? hero.moveAt(slot) : hero?.moveAt; // menunggu seluruh efek selesai
     const arrive = after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
     portrait.animate(
       [

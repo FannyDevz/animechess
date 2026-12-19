@@ -21,8 +21,8 @@ export interface HeroFx {
   move?(ctx: FxContext): boolean;
   /** Kapan hasil jurus (tembok, panggilan) boleh muncul, ms sejak efek mulai. */
   reveal?: number;
-  /** Kalau diisi, bidak baru berpindah setelah efeknya selesai (ms sejak efek mulai). */
-  moveAt?: number;
+  /** Kalau diisi, bidak baru berpindah setelah efeknya selesai (ms sejak efek mulai); fungsi = beda tiap jurus. */
+  moveAt?: number | ((tier: number) => number | undefined);
   /** Saat berevolusi. */
   evolve?(ctx: FxContext, piece: Piece, at: Point, delay: number): void;
   /** Saat karakter ini diserang tapi selamat karena mengelak. */

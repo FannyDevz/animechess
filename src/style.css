@@ -381,6 +381,9 @@ summary { cursor: pointer; }
   * { transition: none !important; }
 }
 
+/* Bidak yang menyalin karakter lain (Predator Rimuru). */
+.portrait.copied { outline: 3px dashed #1f9fd6; outline-offset: -1px; border-radius: 50%; }
+
 /* ===== Bar Kemampuan Raja ===== */
 .king-bar { display: grid; gap: 6px; width: 100%; padding: 10px 12px; text-align: left; }
 .king-bar[hidden] { display: none; }

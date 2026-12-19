@@ -12,15 +12,15 @@ const LEGENDARY = [
   'gojo', 'frieren', 'itachi', // Gajah
   'saitama', 'goku', 'whitebeard', // Benteng
   'sukuna', 'madara', 'anos', 'gilgamesh', // Ratu
-  'lelouch', 'light', 'aizen', 'ainz', // Raja
+  'lelouch', 'light', 'dio', 'ainz', // Raja
 ];
 const UNIQUE = [
   'deku', 'gon', 'yuji', 'asta', 'denji', 'zenitsu', 'kirito', 'todoroki', 'mob', 'kaneki',
   'zoro', 'minato', 'toji', 'hisoka',
   'megumin', 'kakashi', 'mustang', 'tatsumaki',
   'eren', 'vegeta', 'allmight', 'escanor',
-  'sasuke', 'luffy', 'meliodas', 'erza',
-  'johan', 'dio', 'rimuru', 'ayanokoji',
+  'sasuke', 'luffy', 'meliodas', 'erza', 'makima',
+  'johan', 'aizen', 'rimuru',
 ];
 
 export function rarityOf(id: string): Rarity | undefined {

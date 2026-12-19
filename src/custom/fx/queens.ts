@@ -293,24 +293,31 @@ export const luffy: HeroFx = {
     const { st, from, to, ang, others, t0, S } = s;
 
     if (tier === 0) {
-      // Pistol: lengan ditarik jauh ke belakang, melesat, lalu menjepret kembali sambil bergoyang.
-      const fly = 330, land = 470;
-      st.act(t0, 980, (g, p, ms) => {
-        const t = ms < fly ? -0.42 * ease.out(ms / fly) : ms < land ? lerp(-0.42, 1, ease.in((ms - fly) / (land - fly))) : ms < 640 ? 1 : lerp(1, 0, ease.back(clamp((ms - 640) / 300)));
+      // Red Hawk: lengan ditarik sambil menyala, melesat berselimut api, lalu meledak membakar sekitarnya.
+      const fly = 520, land = 650;
+      veil(st, t0, 1500, '#2a0700', 0.45);
+      st.act(t0, 1050, (g, p, ms) => {
+        const t = ms < fly ? -0.42 * ease.out(ms / fly) : ms < land ? lerp(-0.42, 1, ease.in((ms - fly) / (land - fly))) : ms < 800 ? 1 : lerp(1, 0, ease.io(clamp((ms - 800) / 240)));
         const x = lerp(from.x, to.x, t), y = lerp(from.y, to.y, t);
-        const wob = ms > 640 ? Math.sin(ms / 28) * S * 0.22 * clamp(1 - (ms - 640) / 340) : 0;
         g.globalAlpha = 1 - clamp((p - 0.9) * 10);
-        rubberArm(g, from, x, y, S * 0.22, wob);
-        fist(g, x, y, S * 0.36, ang);
+        rubberArm(g, from, x, y, S * 0.24, 0);
+        glow(g, x, y, S * (0.55 + 0.25 * clamp(ms / fly)), '#ff5a1a', 0.85);
+        fist(g, x, y, S * 0.4, ang);
+        embers(g, x, y + S * 0.2, ms, { colors: ['#ff3b1a', '#ff9a2a', '#ffe08a'], count: 26, width: S * 0.55, rise: S * 0.9, size: S * 0.14 });
       });
-      st.act(t0 + fly, 260, (g, p) => {
-        for (const off of [-0.34, 0, 0.34]) bladeLine(g, from.x - Math.sin(ang) * off * S, from.y + Math.cos(ang) * off * S, to.x - Math.sin(ang) * off * S, to.y + Math.cos(ang) * off * S, ease.out(p), 1 - p, { color: '#ffffff', width: S * 0.07 });
-      });
+      title(st, t0 + 120, 'RED...', from.x, from.y - S, S, '#ff9a2a', 0.3);
       const end = t0 + land;
-      starburst(st, end, to, S * 1.1, '#ffd84d');
-      hit(st, end, to, '#ff6b4a', '#ffe0c2', 0.9, 90);
-      title(st, end + 40, 'PISTOL!', to.x, to.y - S * 0.95, S, '#ffd84d', 0.34);
-      shake(ctx, 7, end);
+      st.act(t0 + fly, 320, (g, p, ms) => beamLine(g, from.x, from.y, lerp(from.x, to.x, ease.out(clamp(p * 2.4))), lerp(from.y, to.y, ease.out(clamp(p * 2.4))), 1, ms, { layers: ['#d81e00', '#ff8a1a', '#fff0c0'], width: S * 0.45 * (1 - p) + 2, fade: 1 - p }));
+      st.freeze(end, 110);
+      st.act(end, 650, (g, p) => fireball(g, to.x, to.y, p, S * 1.5, '#ff4a12', '#ffd25a'));
+      st.act(end, 1100, (g, p, ms) => {
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+        embers(g, to.x, to.y + S * 0.3, ms, { colors: ['#ff3b1a', '#ff9a2a', '#ffe08a'], count: 40, width: S * 2.2, rise: S * 1.4, size: S * 0.15 });
+      });
+      hit(st, end, to, '#ff4a12', '#ffd25a', 1.3, 120);
+      title(st, end + 40, 'HAWK!', to.x, to.y - S * 1.05, S, '#ffd25a', 0.42);
+      flash(ctx, '#ffb060', end, 0.35);
+      shake(ctx, 11, end);
       return end;
     }
 
@@ -1052,6 +1059,8 @@ function crush(st: Stage, at: number, to: Point, a: string, b: string) {
 }
 
 export const makima: HeroFx = {
+  // Bang: tembak dulu di tempat, baru melangkah ke petak sasaran.
+  moveAt: (tier) => (tier === 0 ? 1750 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -1069,6 +1078,13 @@ export const makima: HeroFx = {
         glow(g, tip.x, tip.y, S * 0.35 * ease.in(p), '#ffffff', 0.9);
       });
       const end = t0 + 650;
+      // Letusan di ujung telunjuk dan garis tembak kilat ke sasaran.
+      const tip = polar(from, ang, S * 0.45);
+      st.act(end - 90, 260, (g, p) => {
+        glow(g, tip.x, tip.y, S * 0.7 * (1 - p), '#ffffff', 1);
+        shockRing(g, tip.x, tip.y, p, S * 0.8, '#ffd6dc', 4);
+        bladeLine(g, tip.x, tip.y, to.x, to.y, ease.out(clamp(p * 3)), 1 - p, { color: BLOOD, width: S * 0.12 });
+      });
       st.freeze(end, 130);
       crush(st, end, to, BLOOD, '#ffd6dc');
       title(st, end, 'BANG.', to.x, to.y - S * 0.9, S, BLOOD, 0.4);
@@ -1176,6 +1192,17 @@ export const erza: HeroFx = {
     const { st, from, to, ang, others, t0, S } = s;
 
     if (tier === 0) {
+      // Tebasan biasa: satu sabetan pedang menyilang sasaran.
+      const end = t0 + 240;
+      st.act(t0 + 80, 420, (g, p) => {
+        bladeLine(g, to.x - S * 0.9, to.y - S * 0.8, to.x + S * 0.9, to.y + S * 0.8, ease.out(clamp(p * 2.6)), 1 - ease.in(p), { color: '#7fc4ff', width: S * 0.22 });
+      });
+      hit(st, end, to, '#7fc4ff', STEEL, 0.9, 60);
+      shake(ctx, 4, end);
+      return end;
+    }
+
+    if (tier === 1) {
       // Zirah Roda Surga: sayap bilah mekar, lingkaran pedang berputar di belakang, lalu hujan pedang menancap.
       veil(st, t0, 2300, '#061226', 0.5);
       requip(st, t0, from, '#7fc4ff', "HEAVEN'S WHEEL");
@@ -1220,60 +1247,6 @@ export const erza: HeroFx = {
       });
       shake(ctx, 4, volley + 200);
       shake(ctx, 10, end);
-      return end;
-    }
-
-    if (tier === 1) {
-      // Zirah Raksasa: tombak sebesar tiga petak ditarik ke belakang, dilempar dengan kerucut angin, lalu menancap.
-      veil(st, t0, 2200, '#1f1004', 0.5);
-      requip(st, t0, from, '#ffb347', "GIANT'S ARMOR");
-      const L = S * 2.8;
-      const back = polar(from, ang, -S * 0.9);
-      const release = t0 + 1150;
-      const end = release + 190;
-      st.act(t0 + 450, release - t0 - 450, (g, p, ms) => {
-        const pull = ease.io(p);
-        const x = lerp(from.x, back.x, pull) + Math.sin(ms / 16) * S * 0.03 * p;
-        const y = lerp(from.y, back.y, pull);
-        const tip = { x: x + Math.cos(ang) * L * 0.6, y: y + Math.sin(ang) * L * 0.6 };
-        glow(g, x, y, S * 1.5 * p, '#ff9a3a', 0.7);
-        giantLance(g, tip.x, tip.y, ang, L * ease.back(clamp(p * 2.2)), S);
-        for (let i = 0; i < 3; i++) {
-          const q = (p * 2.5 + i / 3) % 1;
-          shockRing(g, tip.x, tip.y, 1 - q, S * 1.1, '#ffd27a', 3);
-        }
-      });
-      title(st, release - 250, 'HAAA!', from.x, from.y - S, S, '#ffd27a', 0.34);
-      const tipStart = polar(back, ang, L * 0.6);
-      const tipEnd = polar(to, ang, S * 0.35);
-      st.act(release, end - release, (g, p, ms) => {
-        const x = lerp(tipStart.x, tipEnd.x, ease.in(p)), y = lerp(tipStart.y, tipEnd.y, ease.in(p));
-        beamLine(g, back.x, back.y, x, y, 1, ms, { layers: ['#ff7a1a', '#ffd27a', '#ffffff'], width: S * 0.5, fade: 0.85 });
-        giantLance(g, x, y, ang, L, S);
-      });
-      // Kerucut angin di sepanjang lintasan.
-      for (const [i, k] of [0.25, 0.55, 0.85].entries()) {
-        st.act(release + i * 55, 420, (g, p) => {
-          g.translate(lerp(back.x, to.x, k), lerp(back.y, to.y, k));
-          g.rotate(ang);
-          g.globalCompositeOperation = 'lighter';
-          g.strokeStyle = rgba('#ffe2b0', 1 - p);
-          g.lineWidth = 5 * (1 - p) + 1;
-          g.beginPath();
-          g.ellipse(0, 0, S * 0.3 * (0.5 + p), S * (0.6 + i * 0.2) * ease.out(p), 0, 0, TAU);
-          g.stroke();
-        });
-      }
-      st.act(end, 900, (g, p, ms) => {
-        const wob = Math.sin(ms / 22) * 0.07 * (1 - p); // tombak bergetar setelah menancap
-        g.globalAlpha = 1 - ease.in(clamp((p - 0.65) / 0.35));
-        giantLance(g, tipEnd.x, tipEnd.y, ang + wob, L, S);
-      });
-      hit(st, end, to, '#ff9a3a', '#ffe2b0', 1.8, 150);
-      st.act(end, 700, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.4, outer: S * 3.2, color: '#ffd27a', count: 46, width: 3.2, seed: 119, arc: [ang - 0.7, ang + 0.7] }));
-      st.act(end, 1000, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2, size: S * 0.09, count: 20, life: 950, color: '#8a6a4a' }));
-      flash(ctx, '#ffe2b0', end, 0.45);
-      shake(ctx, 14, end);
       return end;
     }
 
@@ -1345,42 +1318,6 @@ export const erza: HeroFx = {
   },
 };
 
-/** Tombak raksasa (rancangan sendiri): mata tombak lebar bersayap di ujung (x, y), gagang ke belakang. */
-function giantLance(g: G, x: number, y: number, a: number, length: number, S: number) {
-  if (length < S * 0.3) return;
-  g.save();
-  g.translate(x, y);
-  g.rotate(a);
-  g.globalCompositeOperation = 'source-over';
-  g.lineJoin = 'round';
-  g.fillStyle = '#6b3d14';
-  g.fillRect(-length, -S * 0.09, length * 0.72, S * 0.18);
-  g.shadowColor = '#ffb347';
-  g.shadowBlur = S * 0.35;
-  g.fillStyle = STEEL;
-  g.strokeStyle = '#8a4a10';
-  g.lineWidth = Math.max(1.5, S * 0.045);
-  const head = length * 0.42;
-  g.beginPath();
-  g.moveTo(0, 0);
-  g.lineTo(-head * 0.6, -S * 0.46);
-  g.lineTo(-head * 0.72, -S * 0.16);
-  g.lineTo(-head * 1.05, -S * 0.5);
-  g.lineTo(-head * 0.9, 0);
-  g.lineTo(-head * 1.05, S * 0.5);
-  g.lineTo(-head * 0.72, S * 0.16);
-  g.lineTo(-head * 0.6, S * 0.46);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.shadowBlur = 0;
-  g.beginPath();
-  g.moveTo(-head * 0.08, 0);
-  g.lineTo(-head * 0.85, 0);
-  g.stroke();
-  g.restore();
-}
-
 /** Tombak emas Nakagami (rancangan sendiri): mata tombak ramping di ujung (x, y), gagang panjang ke belakang. */
 function goldSpear(g: G, x: number, y: number, a: number, length: number, S: number) {
   if (length < S * 0.3) return;
@@ -1439,6 +1376,8 @@ function portal(g: G, x: number, y: number, r: number, ms: number, alpha: number
 }
 
 export const gilgamesh: HeroFx = {
+  // Gate of Babylon: semua pedang selesai menghujam dulu, baru Gilgamesh melangkah.
+  moveAt: (tier) => (tier === 0 ? 1600 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;

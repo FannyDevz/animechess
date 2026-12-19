@@ -25,6 +25,33 @@ const at = (state: State, square: string) => pieceAt(state, square);
 const moves = (state: State, from: string) => actionsFor(state, from).filter((a) => a.kind === 'move').map((a) => (a as { to: string }).to);
 const IDS = { n: ROSTER.n.map((c) => c.id), b: ROSTER.b.map((c) => c.id), r: ROSTER.r.map((c) => c.id), q: ROSTER.q.map((c) => c.id) };
 
+describe('Venuzdonoa Anos', () => {
+  it('bisa menghapus Pasif musuh tanpa membunuhnya', () => {
+    const state = setup(['wk a1', 'bk h7', 'wq d1 anos', 'bn d4 levi']);
+    state.energy.w = 10;
+    const next = apply(state, { kind: 'attack', from: 'd1', targets: ['d4', 'strip'], tier: 2 });
+    expect(at(next, 'd4')?.stripped).toBe(true);
+    expect(actionsFor(state, 'd1')).toContainEqual({ kind: 'attack', from: 'd1', targets: ['d4'], tier: 2 });
+  });
+
+  it('tembakannya menembus 2 bidak lagi di belakang target', () => {
+    const state = setup(['wk a1', 'bk h7', 'wq d1 anos', 'bp d3', 'bp d4', 'bp d5', 'bp d6']);
+    state.energy.w = 10;
+    const next = apply(state, { kind: 'attack', from: 'd1', targets: ['d3'], tier: 2 });
+    expect(['d3', 'd4', 'd5', 'd6'].map((s) => !!at(next, s))).toEqual([false, false, false, true]);
+    expect(next.energy.w).toBeLessThanOrEqual(4 + 1);
+  });
+});
+
+describe('Armor Nakagami Erza', () => {
+  it('menembus sampai 3 petak di belakang target, tidak lebih', () => {
+    const state = setup(['wk a1', 'bk h7', 'wq d1 erza', 'bp d3', 'bp d4', 'bp d5', 'bp d6', 'bp d7']);
+    state.energy.w = 10;
+    const next = apply(state, { kind: 'move', from: 'd1', to: 'd3', tier: 2 });
+    expect(['d4', 'd5', 'd6', 'd7'].map((s) => !!at(next, s))).toEqual([false, false, false, true]);
+  });
+});
+
 describe('aturan Kuda, Gajah, Benteng roster', () => {
   it('semua Kuda, Gajah, dan Benteng roster punya aturan dan teks kartu lengkap', () => {
     const ids = [...IDS.n, ...IDS.b, ...IDS.r, ...IDS.q];

@@ -13,6 +13,7 @@ import { bindTips, tipFor } from './custom/tip';
 import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
+import { chooseDialog } from './confirm';
 import { actionsFor, apply, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
@@ -67,6 +68,8 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
       piece.hero = hero;
       if (evolved) Object.assign(piece, { evolved: true, promoted: true });
     }
+    // Venuzdonoa butuh musuh berpasif untuk dicoba: Kuda e5 jadi Levi.
+    if (hero === 'anos' && color === 'b' && square === 'e5') piece.hero = 'levi';
     return piece;
   });
   next.energy = { w: 10, b: 10 };
@@ -87,7 +90,9 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
 
 const heroPiece = () => state.pieces.find((p) => p.hero === hero && p.color === 'w');
 const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
-const art = (piece: Piece) => portrait(shownOf(piece).image, piece.color);
+/** Salinan Predator tampil sebagai karakter yang disalin. */
+const faceOf = (piece: Piece) => (piece.copied ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
+const art = (piece: Piece) => portrait(faceOf(piece).image, piece.color);
 
 /** Batalkan simulasi yang tertunda dan bersihkan sisa efeknya. */
 function stop() {
@@ -139,6 +144,7 @@ function describe(before: State, after: State): string {
     [tr('Evolved', 'Berevolusi'), after.pieces.filter((p) => p.evolved && !before.pieces.find((b) => b.id === p.id)?.evolved).map(name)],
     [tr('Appeared', 'Muncul'), after.pieces.filter((p) => !before.pieces.some((b) => b.id === p.id)).map((p) => (p.wall ? `${tr('Wall', 'Tembok')} ${p.square}` : name(p)))],
     [tr('Name written (Death Note)', 'Nama tertulis (Death Note)'), after.pieces.filter((p) => p.doomLeft && !before.pieces.find((b) => b.id === p.id)?.doomLeft).map(name)],
+    [tr('Passive removed', 'Pasif dihapus'), after.pieces.filter((p) => p.stripped && !before.pieces.find((b) => b.id === p.id)?.stripped).map(name)],
     [tr('Copied an enemy', 'Menyalin musuh'), after.pieces.filter((p) => p.copied && !before.pieces.find((b) => b.id === p.id)?.copied).map(name)],
   ];
   const text = parts.filter(([, list]) => list.length).map(([label, list]) => `${label}: ${list.join(', ')}`);
@@ -161,7 +167,7 @@ function perform(action: Action, label: string) {
   const before = state;
   const piece = pieceAt(state, action.from)!;
   const used = tierOf(action);
-  const info = piece.hero ? attackOptions(state, piece)[used] : undefined;
+  const info = formOf(piece) ? attackOptions(state, piece)[used] : undefined;
   const target = action.kind === 'move' ? pieceAt(state, action.to) : undefined;
   const powered = !!info?.ready && (action.kind === 'attack' || (action.kind === 'move' && !!target && target.color !== piece.color && info.attack.hit.kind === 'capture' && !state.bonus));
   const kingSkill = action.kind === 'skill' && kingRuleOf(piece) ? kingSheetOf(piece.hero!)!.ability.name : '';
@@ -182,7 +188,7 @@ function perform(action: Action, label: string) {
   picked = [];
   render();
   showBoard();
-  playSkillSfx(piece.hero ?? '', action.kind, power);
+  playSkillSfx(attackerOf(piece).hero, action.kind, power);
   playFx(boardEl, before, state, action, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
 }
 
@@ -417,6 +423,8 @@ function onSquare(square: string) {
   const choice = options().filter((a) => nextSquare(a) === square);
   if (choice.length) {
     const done = choice.find((a) => a.kind === 'move' || a.kind === 'pass' || a.targets.length === picked.length + 1);
+    const strip = choice.find((a) => a.kind === 'attack' && a.targets[1] === 'strip');
+    if (done && strip) return void chooseStrip(done, strip);
     if (done) return perform(done, '');
     picked.push(square);
     return render();
@@ -427,6 +435,15 @@ function onSquare(square: string) {
     picked = [];
   } else if (!state.bonus) selected = null;
   render();
+}
+
+async function chooseStrip(shoot: Action, strip: Action) {
+  const at = state;
+  const choice = await chooseDialog('Venuzdonoa', tr('What should it erase?', 'Apa yang dihapus?'), [
+    { value: shoot, label: tr('The piece', 'Bidaknya'), detail: tr('It leaves the board.', 'Musuh hilang dari papan.') },
+    { value: strip, label: tr('Its passive', 'Pasifnya'), detail: tr('It stays, without its passive for good.', 'Musuh tetap ada, tanpa Pasif selamanya.') },
+  ]);
+  if (choice && at === state) perform(choice, '');
 }
 
 // ----- Tampilan -----
@@ -452,8 +469,9 @@ function render() {
           span.className = 'wall';
           span.innerHTML = WALL_SVG; // SVG buatan sendiri
           label += `, ${tr('Wall', 'Tembok')}`;
-        } else if (piece.hero) {
-          label += `, ${shownOf(piece).name}`;
+        } else if (piece.hero || piece.copied) {
+          if (piece.copied) span.classList.add('copied');
+          label += `, ${faceOf(piece).name}${piece.copied ? tr(' (copied)', ' (salinan)') : ''}`;
           span.innerHTML = art(piece); // gambar roster sendiri
           const badge = Object.assign(document.createElement('span'), { className: 'badge', textContent: `${GLYPHS[piece.type]}︎` });
           span.append(badge);
@@ -494,6 +512,7 @@ function render() {
       </div>`;
     return li;
   }));
+  allyRows();
   byId('play-all').textContent = autoPlaying ? tr('■ Stop', '■ Hentikan') : tr('▶ Play every skill', '▶ Putar semua jurus');
   byId('passives').innerHTML = (sheet?.passives ?? kingSheet?.passives ?? [])
     .map((p) => `<p class="passive">${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.</p>`)
@@ -516,6 +535,48 @@ function render() {
   byId('history').replaceChildren(...log.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
 
   byId('heroes').querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hero === hero)));
+}
+
+/** Sekutu yang mendapat karakter di tengah demo: salinan Predator, atau yang dihidupkan kembali. */
+const gainedAllies = () => state.pieces.filter((p) => p.color === 'w' && (p.copied || (p.hero && p.hero !== hero)));
+
+/** Jurus milik sekutu tersebut, bisa langsung dicoba. */
+function allyRows() {
+  for (const ally of gainedAllies()) {
+    const { hero: who, evolved: form } = attackerOf(ally);
+    const sheet = sheetOf(who, form);
+    if (!sheet) continue;
+    const title = Object.assign(document.createElement('li'), {
+      textContent: `${ally.copied ? tr('Copied to', 'Disalin ke') : tr('Revived at', 'Bangkit di')} ${ally.square}: ${faceOf(ally).name} · ${tr('Moves', 'Gerak')}: ${sheetOf(ally.hero ?? '', !!ally.evolved)?.move ?? sheet.move}`,
+    });
+    byId('attacks').append(title, ...sheet.attacks.map((a, i) => {
+      const li = document.createElement('li');
+      // Teks dari rules/describe.ts, bukan masukan pengguna.
+      li.innerHTML = `<div class="skill-head"><strong>${a.name}</strong><i>${i === 0 ? tr('free · auto on capture', 'gratis · otomatis saat menangkap') : `${a.cost} ${tr('energy', 'energi')}`}</i></div><p>${a.text}</p>
+        <div class="skill-actions"><button type="button" data-ally="${ally.id}:${i}">✋ ${tr('Try it', 'Coba')}</button></div>`;
+      return li;
+    }));
+  }
+}
+
+/** Coba jurus sekutu itu dari papan yang sedang berjalan (papan tidak disusun ulang). */
+function tryAlly(id: number, tier: number) {
+  stop();
+  const ally = state.pieces.find((p) => p.id === id);
+  if (!ally) return;
+  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
+  const capture = attackOptions(state, ally)[tier]?.attack.hit.kind === 'capture';
+  selected = ally.square;
+  armed = tier;
+  aiming = !capture;
+  picked = [];
+  const pool = options().filter((a) => a.kind !== 'pass' && (!capture || (a.kind === 'move' && pieceAt(state, a.to)?.color === 'b')));
+  if (!pool.length) return say(NO_TARGET());
+  const instant = pool.find((a) => a.kind === 'attack' && a.targets[0] === ally.square);
+  if (instant) return perform(instant, '');
+  notice = capture ? tr('Pick an enemy to capture.', 'Pilih musuh untuk ditangkap.') : tr('Pick a target square.', 'Pilih petak target.');
+  render();
+  showBoard();
 }
 
 function heroList() {
@@ -598,6 +659,10 @@ byId('panel-tabs').addEventListener('click', (event) => {
 byId('attacks').addEventListener('click', (event) => {
   const button = (event.target as HTMLElement).closest<HTMLElement>('button');
   if (!button) return;
+  if (button.dataset.ally) {
+    const [id, tier] = button.dataset.ally.split(':').map(Number);
+    return tryAlly(id, tier);
+  }
   if (button.dataset.manual) return manual(Number(button.dataset.manual));
   stop();
   void demo(Number(button.dataset.auto));
@@ -620,7 +685,7 @@ byId('evolve').addEventListener('change', () => {
 /** Predator dan dadu Yumeko: pilih dulu yang gugur lewat modal, baru petaknya di papan. */
 async function pickFallen() {
   const piece = aiming && selected ? pieceAt(state, selected) : undefined;
-  const dead = piece ? deadChoices(state, piece.square) : [];
+  const dead = piece ? deadChoices(state, piece.square, armed) : [];
   if (!piece || !dead.length) return;
   const at = state;
   const dice = kingRuleOf(piece)?.ability === 'dice';

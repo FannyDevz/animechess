@@ -5,8 +5,10 @@ import { shownAs, type Hero } from './characters';
 import { actionsFor, type Color, type Piece, type State } from './engine';
 
 /** Musuh atau Pion gugur yang bisa dipilih menurut aksi jurus yang sah ('dead:id'), terbaru dulu. */
-export function deadChoices(state: State, from: string): Piece[] {
-  const ids = new Set(actionsFor(state, from).flatMap((a) => ((a.kind === 'skill' || a.kind === 'attack') && a.targets[0].startsWith('dead:') ? [a.targets[0]] : [])));
+export function deadChoices(state: State, from: string, tier = 0): Piece[] {
+  // Jurus roster dibatasi ke jurus yang sedang dipilih, supaya jurus lain (mis. Kebangkitan) tidak ikut memunculkan dialog.
+  const ids = new Set(actionsFor(state, from).flatMap((a) =>
+    ((a.kind === 'skill' || (a.kind === 'attack' && (a.tier ?? 0) === tier)) && a.targets[0].startsWith('dead:') ? [a.targets[0]] : [])));
   return [...state.fallen].reverse().filter((p) => ids.has(`dead:${p.id}`));
 }
 

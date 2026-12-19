@@ -494,7 +494,13 @@ function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): stri
         .map((s) => [s]);
     case 'shoot': {
       const over = (hit.over ?? 0) + (has(piece, 'overShot') ? 1 : 0);
-      return dirs(hit.dirs).flatMap((d) => lineTargets(state, piece, d, hit.range, over, strike(true))).map((s) => [s]);
+      const shots = dirs(hit.dirs).flatMap((d) => lineTargets(state, piece, d, hit.range, over, strike(true)));
+      const bare = !hit.orStrip ? [] : shots.filter((s) => {
+        const t = pieceAt(state, s)!;
+        return passivesOf(t).length > 0 && !resists(state, t, null, piece.color);
+      });
+      // Tembak didahulukan; 'strip' = pilihan menghapus Pasif target yang sama.
+      return [...shots.map((s) => [s]), ...bare.map((s) => [s, 'strip'])];
     }
     case 'pull':
       return AROUND.flatMap((d) =>
@@ -836,12 +842,13 @@ interface Context {
   pick?: number;
 }
 
-function whoSquares(ctx: Context, who: Who): string[] {
+function whoSquares(ctx: Context, who: Who, depth = 1): string[] {
   const { me, target, dir } = ctx;
   switch (who) {
     case 'target': return [target];
     case 'nearTarget': return neighbors(target);
-    case 'behind': return dir ? [offset(target, dir)].filter((s): s is string => !!s) : [];
+    case 'behind':
+      return dir ? Array.from({ length: depth }, (_, i) => offset(target, [dir[0] * (i + 1), dir[1] * (i + 1)])).filter((s): s is string => !!s) : [];
     case 'nearSelf': return neighbors(me.square);
     case 'area3Target': return area(target);
     case 'area3Self': return area(me.square);
@@ -851,8 +858,8 @@ function whoSquares(ctx: Context, who: Who): string[] {
   }
 }
 
-function victims(state: State, ctx: Context, who: Who, n?: number, allies = false): Piece[] {
-  const squares = new Set(whoSquares(ctx, who));
+function victims(state: State, ctx: Context, who: Who, n?: number, allies = false, depth?: number): Piece[] {
+  const squares = new Set(whoSquares(ctx, who, depth));
   return state.pieces
     .filter((p) => squares.has(p.square) && !p.wall && p.id !== ctx.me.id && (allies || p.color !== ctx.me.color))
     .sort(byValue)
@@ -877,7 +884,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
     if (state.winner) return;
     switch (effect.e) {
       case 'kill':
-        for (const v of victims(state, ctx, effect.who, effect.n, effect.allies).filter((p) => p.type !== 'k' && !resists(state, p, null, color))) {
+        for (const v of victims(state, ctx, effect.who, effect.n, effect.allies, effect.depth).filter((p) => p.type !== 'k' && !resists(state, p, null, color))) {
           kill(state, v, { by: me, color, direct: false, sure: v.color === color }, ctx.back);
         }
         break;
@@ -1000,6 +1007,11 @@ function attack(state: State, from: string, targets: string[]): State {
   const noRevive = !!attack.effects?.some((e) => e.e === 'noRevive');
   const blow: Blow = { by: me, color: me.color, direct: true, noRevive };
   const hit = attack.hit;
+  if (targets[1] === 'strip') {
+    pieceAt(next, first)!.stripped = true;
+    me.tier = 0;
+    return next;
+  }
   const dir = target === from ? null : toward(from, target);
   let range = distance(from, target);
   const victim = pieceAt(next, target);

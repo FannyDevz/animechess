@@ -56,7 +56,7 @@ export type Hit =
   /** Lompat tepat ke petak musuh sejauh `range`. */
   | { kind: 'leap'; dirs: readonly Step[]; range: number }
   /** Tembak musuh pertama di garis tanpa berpindah. `kill: false` = hanya kena efek. */
-  | { kind: 'shoot'; dirs: readonly Step[]; range: number; pierce?: number; over?: number; kill?: false }
+  | { kind: 'shoot'; dirs: readonly Step[]; range: number; pierce?: number; over?: number; kill?: false; /** Boleh pilih: tembak, atau hapus Pasif target selamanya. */ orStrip?: true }
   /** Tarik musuh pertama di garis ke sebelah bidak ini, lalu tangkap (kecuali `kill: false`). */
   | { kind: 'pull'; range: number; kill?: false }
   /** Kenai musuh di sebelahnya tanpa berpindah; sampai `count` musuh (sisanya dipilih otomatis). */
@@ -71,7 +71,8 @@ export type Who = 'target' | 'nearTarget' | 'behind' | 'nearSelf' | 'area3Target
 
 export type Effect =
   /** Korban tambahan (bukan Raja). `n` = paling banyak; `allies` = sekutu ikut kena. */
-  | { e: 'kill'; who: Who; n?: number; allies?: true }
+  /** `depth` = berapa petak segaris di belakang target untuk 'behind' (bawaan 1). */
+  | { e: 'kill'; who: Who; n?: number; allies?: true; depth?: number }
   | { e: 'push'; who: Who; dist: number; n?: number }
   /** Tarik musuh terdekat dalam `range` (garis lurus/diagonal) ke sebelah bidak ini. */
   | { e: 'pull'; range: number }
@@ -108,6 +109,8 @@ export type Effect =
 export interface Attack {
   hit: Hit;
   effects?: Effect[];
+  /** Biaya energi yang ditetapkan manual; menggantikan hitungan otomatis. */
+  cost?: number;
 }
 
 export type EvolveWhen =
@@ -200,7 +203,7 @@ function power({ hit, effects = [] }: Attack): number {
   for (const effect of effects) {
     const reach = 'who' in effect && effect.who !== 'self' && effect.who !== 'ally' ? Math.min(('n' in effect && effect.n) || 99, REACH[effect.who]) : 1;
     switch (effect.e) {
-      case 'kill': score += reach - (effect.allies ? 1 : 0); break;
+      case 'kill': score += reach * (effect.depth ?? 1) - (effect.allies ? 1 : 0); break;
       case 'push': score += effect.dist >= 7 ? 2.5 : 0.5; break;
       case 'pull': score += 0.75; break;
       case 'freeze': score += effect.turns * 0.5 + (reach - 1) * 0.5; break;
@@ -226,6 +229,7 @@ function power({ hit, effects = [] }: Attack): number {
  */
 export function attackCost(attack: Attack, tier: number, cooled = false): number {
   if (attack.hit.kind === 'capture' && !attack.effects?.length) return 0;
+  if (tier > 0 && attack.cost !== undefined) return attack.cost;
   const score = Math.round(power(attack)) - (cooled ? 1 : 0);
   if (tier === 0) return 0;
   return tier === 1 ? Math.min(3, Math.max(1, score)) : Math.min(6, Math.max(3, score + 1));

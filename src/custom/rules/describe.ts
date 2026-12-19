@@ -126,7 +126,8 @@ function hitText(hit: Hit): string {
         : tr(`Shoot the first enemy ${reach} without moving`, `Tembak musuh pertama ${reach} tanpa pindah`);
       return base +
         (hit.pierce ? (hit.pierce >= 7 ? tr(', piercing every enemy on the line', ', tembus semua musuh di garis itu') : tr(`, piercing ${hit.pierce} more`, `, tembus ${hit.pierce} musuh lagi`)) : '') +
-        (hit.over ? tr(`, over ${hit.over} piece`, `, melewati ${hit.over} bidak`) : '');
+        (hit.over ? tr(`, over ${hit.over} piece`, `, melewati ${hit.over} bidak`) : '') +
+        (hit.orStrip ? tr(", or remove that enemy's passive for good instead", ', atau hapus Pasif musuh itu selamanya') : '');
     }
     case 'pull':
       return hit.kill === false
@@ -151,6 +152,8 @@ const capital = (text: string) => text[0].toUpperCase() + text.slice(1);
 function effectText(e: Effect): string {
   switch (e.e) {
     case 'kill':
+      if (e.who === 'behind' && e.depth)
+        return tr(`every enemy on the ${e.depth} squares behind the target also dies (not the King)`, `semua musuh di ${e.depth} petak di belakang target ikut mati (bukan Raja)`);
       return whoText(e.who, e.n) + (e.allies ? tr(', allies included,', ', termasuk sekutu,') : '') +
         (e.n === 1 || e.who === 'behind' ? tr(' also dies (not the King)', ' ikut mati (bukan Raja)') : tr(' also die (not the King)', ' ikut mati (bukan Raja)'));
     case 'push':

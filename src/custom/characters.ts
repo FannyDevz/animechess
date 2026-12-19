@@ -1056,7 +1056,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     id: 'luffy', piece: 'q', name: 'Monkey D. Luffy', anime: 'One Piece', role: 'attacker',
     movement: tr('Rubber: may stretch up to 5 squares straight (only to capture).', 'Karet: boleh melar sampai 5 petak lurus (hanya untuk menangkap).'),
     attacks: [
-      tr('Gum-Gum Pistol — Shoot straight 3 squares.', 'Gomu Gomu no Pistol — Tembak lurus 3 petak.'),
+      tr('Gum-Gum Red Hawk — Shoot straight 3 squares; enemies next to the target catch fire.', 'Gomu Gomu no Red Hawk — Tembak lurus 3 petak; musuh di sebelah target terbakar.'),
       tr('Gear Second — capture the target, then move 2 more squares.', 'Gear Second — tangkap target lalu gerak lagi 2 petak.'),
       tr('Gear 4: Kong Gun — capture the target + 2 enemies (not the King) in 3×3.', 'Gear 4: Kong Gun — tangkap target + 2 musuh (bukan Raja) di 3×3.'),
     ],
@@ -1116,9 +1116,9 @@ export const ROSTER_QUEENS: RosterHero[] = [
     id: 'erza', piece: 'q', name: 'Erza Scarlet', anime: 'Fairy Tail', role: 'defender',
     movement: tr('Requip: each turn choose — Queen move up to 3, or Knight move.', 'Requip: tiap giliran pilih — gerak Ratu maks 3, atau gerak Kuda.'),
     attacks: [
+      tr('Sword Slash — an ordinary slash: capture by moving.', 'Tebasan Pedang — tebasan biasa: tangkap sambil bergerak.'),
       tr("Heaven's Wheel Armor — Shoot 2 targets within 3 squares.", 'Armor Surgawi — Tembak 2 target dalam 3 petak.'),
-      tr("Giant's Armor — throw a spear straight 5 squares.", 'Armor Raksasa — Lempar tombak lurus 5 petak.'),
-      tr('Nakagami Armor — capture the target + every enemy on the 2 squares behind it.', 'Armor Nakagami — tangkap target + semua musuh di garis 2 petak di belakangnya.'),
+      tr('Nakagami Armor — capture the target + every enemy on the 3 squares behind it.', 'Armor Nakagami — tangkap target + semua musuh di garis 3 petak di belakangnya.'),
     ],
     passive: tr('Adamantine Armor: once every 5 turns, gives a Shield to herself or an adjacent ally.', 'Armor Adamantine: 1× per 5 giliran, beri Perisai pada diri atau sekutu di sebelahnya.'),
   },
