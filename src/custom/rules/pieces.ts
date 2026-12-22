@@ -185,7 +185,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   whitebeard: rule(
     [rook(3)],
-    [atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(shoot(STRAIGHT, 5)), atk(self, { e: 'push', who: 'area5Self', dist: ALL })],
+    [plain, atk(shoot(STRAIGHT, 5), { e: 'push', who: 'nearTarget', dist: 1 }), atk(self, { e: 'push', who: 'area5Self', dist: ALL })],
     // Disederhanakan: Ayah → Perisai 1 giliran saat sekutu di sebelahnya gugur.
     { p: 'grief' },
   ),
@@ -285,12 +285,16 @@ export const PIECE_RULES: Record<string, PieceRule> = {
 // Urutan jurus baru (lihat order.ts).
 for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);
 
-/** Biaya Serangan 2 dan 3 para Ratu, disetel menurut kekuatan (energi maksimal 10). */
-const QUEEN_COST: Record<string, [number, number]> = {
+/** Biaya Serangan 2 dan 3 para Ratu dan Benteng, disetel menurut kekuatan (energi maksimal 10). */
+const SKILL_COST: Record<string, [number, number]> = {
+  // Ratu
   sasuke: [2, 4], luffy: [3, 4], sukuna: [2, 8], madara: [3, 7], meliodas: [3, 4],
   anos: [4, 6], makima: [2, 6], erza: [2, 5], gilgamesh: [3, 7],
+  // Benteng
+  saitama: [2, 6], goku: [2, 7], whitebeard: [3, 5], vegeta: [2, 5], kenpachi: [2, 5],
+  eren: [2, 4], allmight: [2, 4], escanor: [2, 4], reiner: [2, 4], guy: [2, 3],
 };
-for (const [id, [second, third]] of Object.entries(QUEEN_COST)) {
+for (const [id, [second, third]] of Object.entries(SKILL_COST)) {
   const [first, a, b] = PIECE_RULES[id].attacks;
   PIECE_RULES[id].attacks = [first, { ...a, cost: second }, { ...b, cost: third }];
 }

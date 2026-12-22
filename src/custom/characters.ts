@@ -983,8 +983,8 @@ export const ROSTER_ROOKS: RosterHero[] = [
     id: 'whitebeard', piece: 'r', name: 'Whitebeard', anime: 'One Piece', role: 'attacker',
     movement: tr('Straight up to 3 squares (slow but strong).', 'Lurus maks 3 petak (lambat tapi kuat).'),
     attacks: [
-      tr('Quake — capture the target + every adjacent enemy is Pushed 1 square.', 'Gempa — tangkap target + semua musuh di sebelahnya terDorong 1 petak.'),
-      tr('Air Crack — Shoot straight 5 squares.', 'Retakan Udara — Tembak lurus 5 petak.'),
+      tr('Quake — capture the target.', 'Gempa — tangkap target.'),
+      tr('Air Crack — Shoot straight 5 squares; every enemy next to the target is Pushed 1 square.', 'Retakan Udara — Tembak lurus 5 petak; semua musuh di sebelah target terDorong 1 petak.'),
       tr('Great Quake — every piece (enemy & ally, not Kings) on any straight line of 4 squares is Pushed to the edge of the board.', 'Gempa Besar — semua bidak (sekutu & musuh, bukan Raja) dalam garis lurus mana pun 4 petak terDorong ke ujung papan.'),
     ],
     passive: tr('Father: if an ally dies next to him, Whitebeard cannot die for 2 turns.', 'Ayah: jika sekutu mati di sebelahnya, Whitebeard tidak bisa mati selama 2 giliran.'),

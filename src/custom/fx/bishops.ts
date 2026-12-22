@@ -907,60 +907,103 @@ const petals = (st: Stage, at: number, c: Point, dur = 900) =>
     }
   });
 
-/** Lengan-lengan mekar di sekeliling sasaran lalu mengunci. */
-function clutch(st: Stage, at: number, c: Point, dur = 1000, count = 6) {
+/** Kedua lengan disilangkan di dada (tanda khas Robin), dengan kilau merah muda dan kelopak. */
+function crossArms(st: Stage, at: number, c: Point, dur = 650) {
   const S = c.size;
-  petals(st, at, c);
+  petals(st, at, c, dur + 150);
   st.act(at, dur, (g, p) => {
-    g.globalAlpha = 1 - ease.in(clamp((p - 0.75) / 0.25));
-    const bloom = ease.back(clamp(p * 3.4)), curl = ease.io(clamp((p - 0.35) / 0.25));
-    for (let i = 0; i < count; i++) {
-      const a = (i / count) * TAU + 0.4;
-      arm(g, c.x + Math.cos(a) * S * 1.05, c.y + Math.sin(a) * S * 1.05, a + Math.PI, S * 0.62, S * 0.15, bloom, curl);
-    }
+    g.globalAlpha = 1;
+    glow(g, c.x, c.y, S * 1.1, '#ff9ac8', ease.pulse(p, 0.25, 0.6) * 0.85);
+    g.globalAlpha = 1 - ease.in(clamp((p - 0.7) / 0.3));
+    const bloom = ease.back(clamp(p * 3));
+    arm(g, c.x - S * 0.42, c.y + S * 0.38, -0.95, S * 0.85, S * 0.12, bloom, 0.15);
+    arm(g, c.x + S * 0.42, c.y + S * 0.38, Math.PI + 0.95, S * 0.85, S * 0.12, bloom, 0.15);
+  });
+}
+
+/** Tangan-tangan kecil bermekaran berurutan di sepanjang lantai dari `a` ke `b`. Mengembalikan saat tangan terakhir mekar (ms). */
+function handPath(st: Stage, at: number, a: Point, b: Point, step = 60): number {
+  const S = a.size;
+  const n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (S * 0.55)));
+  for (let i = 1; i <= n; i++) {
+    const k = i / (n + 1);
+    const x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k) + S * 0.25;
+    st.act(at + i * step, 520, (g, p) => {
+      g.globalAlpha = 1 - ease.in(clamp((p - 0.55) / 0.45));
+      arm(g, x, y, -Math.PI / 2 + (i % 2 ? 0.25 : -0.25), S * 0.42, S * 0.075, ease.back(clamp(p * 2.2)), 0.2 * ease.in(p));
+    });
+  }
+  return at + (n + 1) * step;
+}
+
+/** Lengan tumbuh dari tubuh sasaran sendiri, melengkung mengunci, lalu memuntir. */
+function bloomOn(st: Stage, at: number, c: Point, dur: number, count: number) {
+  const S = c.size;
+  petals(st, at, c, dur);
+  st.act(at, dur, (g, p) => {
+    g.globalAlpha = 1 - ease.in(clamp((p - 0.8) / 0.2));
+    const bloom = ease.back(clamp(p * 3.2)), curl = ease.io(clamp((p - 0.3) / 0.3));
+    const twist = p * 0.5 + ease.in(clamp((p - 0.7) / 0.2)) * 0.6;
+    for (let i = 0; i < count; i++) arm(g, c.x, c.y, (i / count) * TAU + twist, S * 0.75, S * 0.14, bloom, curl);
   });
 }
 
 const robin: HeroFx = {
+  moveAt: (slot) => (slot === 2 ? 2300 : undefined), // Gigantesco Mano (jurus 1, menangkap): tepukannya selesai dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, others, t0, S } = s;
-    // Kedua lengannya disilangkan: kilau kecil di petaknya.
-    petals(st, t0, from, 700);
-    st.act(t0, 500, (g, p) => glow(g, from.x, from.y, S * 1.1, '#ff9ac8', ease.pulse(p, 0.3, 0.6) * 0.8));
     if (tier === 0) {
-      veil(st, t0, 1500, '#200816', 0.35);
-      clutch(st, t0 + 200, to, 1100);
-      const end = t0 + 650;
-      title(st, t0 + 100, 'CLUTCH!', from.x, from.y - S, S, '#ffb0d4', 0.36);
-      st.freeze(end, 130);
+      // Clutch: tangan merambat di lantai, tumbuh dari tubuh sasaran, lalu memuntir sampai patah.
+      veil(st, t0, 2000, '#200816', 0.35);
+      crossArms(st, t0, from, 600);
+      title(st, t0 + 100, 'FLEUR…', from.x, from.y - S, S, '#ffb0d4', 0.34);
+      const arrive = handPath(st, t0 + 350, from, to);
+      const dur = 900;
+      bloomOn(st, arrive, to, dur, 6);
+      const end = arrive + dur * 0.72;
+      st.freeze(end, 140);
+      title(st, end - 80, 'CLUTCH!', to.x, to.y - S, S, '#ffffff', 0.46);
+      st.act(end, 520, (g, p) => shockRing(g, to.x, to.y, p, S * 1.5, '#ffd0e4', 6));
       st.act(end, 450, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.3, outer: S * 1.7, color: '#ffffff', count: 30, width: 2.4, seed: 63 }));
-      shake(ctx, 9, end);
+      petals(st, end, to, 900);
+      flash(ctx, '#ffd0e4', end, 0.35);
+      shake(ctx, 11, end);
       return end;
     }
     if (tier === 1) {
-      // Mil Fleur: lengan tumbuh di mana-mana dan menahan para sasaran.
-      veil(st, t0, 2000, '#200816', 0.5);
+      // Mil Fleur: jalur tangan menyebar ke tiap sasaran, lalu semuanya dikunci serentak.
+      veil(st, t0, 2300, '#200816', 0.5);
+      crossArms(st, t0, from, 650);
+      title(st, t0 + 100, 'MIL FLEUR!', st.w / 2, S * 1.1, S, '#ffb0d4', 0.5);
       const frozen = ctx.after.pieces.filter((x) => x.frozen && !ctx.before.pieces.find((o) => o.id === x.id)?.frozen).map((x) => ctx.spot(x.square)).filter((v): v is Point => !!v);
-      st.act(t0 + 150, 1500, (g, p) => {
-        const rand = rng(71);
-        g.globalAlpha = 1 - ease.in(clamp((p - 0.75) / 0.25));
-        for (let i = 0; i < 22; i++) {
-          const x = rand() * st.w, y = rand() * st.h;
-          arm(g, x, y + S * 0.4, -Math.PI / 2 + (rand() - 0.5) * 0.9, S * 0.55, S * 0.1, ease.back(clamp(p * 4 - rand() * 1.2)));
-        }
-      });
-      for (const [i, v] of (frozen.length ? frozen : [to]).entries()) clutch(st, t0 + 350 + i * 120, v, 1200, 4);
-      const end = t0 + 800;
-      title(st, t0 + 200, 'MIL FLEUR!', st.w / 2, S * 1.1, S, '#ffb0d4', 0.5);
+      const targets = frozen.length ? frozen : [to];
+      let last = t0;
+      for (const [i, v] of targets.entries()) {
+        const arrive = handPath(st, t0 + 350 + i * 160, from, v);
+        bloomOn(st, arrive, v, 1200, 5);
+        last = Math.max(last, arrive);
+      }
+      petals(st, t0 + 300, { x: st.w / 2, y: st.h / 2, size: S * 3 }, 1400);
+      const end = last + 350;
       st.freeze(end, 150);
+      for (const v of targets) st.act(end, 500, (g, p) => shockRing(g, v.x, v.y, p, S * 1.1, '#ffd0e4', 5));
       shake(ctx, 7, end);
       return end;
     }
-    // Gigantesco Mano: dua tangan raksasa mekar lalu menepuk sasaran.
-    veil(st, t0, 2400, '#1a0612', 0.62);
-    const end = t0 + 1250;
+    // Gigantesco Mano: bayangan jatuh di sasaran, dua tangan raksasa mekar lalu menepuknya.
+    veil(st, t0, 2600, '#1a0612', 0.62);
+    crossArms(st, t0, from, 650);
+    const end = t0 + 1450;
+    st.act(t0 + 300, end - t0 - 300, (g, p) => {
+      const r = S * (1.7 - 0.5 * ease.in(p));
+      g.globalCompositeOperation = 'source-over';
+      g.fillStyle = rgba('#000000', 0.4 * ease.out(clamp(p * 1.5)));
+      g.beginPath();
+      g.ellipse(to.x, to.y + S * 0.3, r, r * 0.6, 0, 0, TAU);
+      g.fill();
+    });
     st.act(t0 + 300, 1500, (g, p, ms) => {
       const clap = ease.in(clamp((ms - (end - t0 - 300 - 170)) / 170));
       const bloom = ease.back(clamp(p * 3));

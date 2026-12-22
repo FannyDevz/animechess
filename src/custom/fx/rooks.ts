@@ -224,18 +224,28 @@ function runner(g: G, x: number, y: number, S: number, side: number, stride: num
 
 // ----- Goku -----
 const goku: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? 1450 : undefined), // Ki Blast: ledakannya habis dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     const hand = polar(from, ang, S * 0.45);
     if (tier === 0) {
-      charge(st, t0, 300, hand, S * 0.2, '#57c8ff');
-      beamShot(st, t0 + 300, 420, hand, to, S * 0.26, ['#1d6dff', '#57c8ff', '#ffffff']);
-      const end = t0 + 440;
-      hit(st, end, to, '#57c8ff', '#dff4ff', 0.9, 60);
+      // Bola ki dikumpulkan di tangan, lalu dilempar sebagai proyektil yang meledak di sasaran.
+      charge(st, t0, 350, hand, S * 0.22, '#57c8ff');
+      const release = t0 + 350, end = release + 400;
+      st.act(release, end - release, (g, p, ms) => {
+        const k = ease.in(p) * 0.6 + p * 0.4;
+        const x = lerp(hand.x, to.x, k), y = lerp(hand.y, to.y, k);
+        const back = Math.max(0, k - 0.3);
+        beamLine(g, lerp(hand.x, to.x, back), lerp(hand.y, to.y, back), x, y, 1, ms, { layers: ['#1d6dff', '#57c8ff', '#ffffff'], width: S * 0.2, wobble: S * 0.03 });
+        glow(g, x, y, S * 0.75, '#57c8ff', 0.85);
+        spiralOrb(g, x, y, S * 0.3, ms * 3, { color: '#57c8ff', core: '#ffffff', arms: 4, twist: 4, spin: 4 });
+      });
+      windCone(st, release, hand, ang, '#8fdcff', 2);
+      hit(st, end, to, '#57c8ff', '#dff4ff', 1.1, 60);
       title(st, t0, 'KI BLAST!', from.x, from.y - S * 0.9, S, '#8fdcff', 0.28);
-      shake(ctx, 6, end);
+      shake(ctx, 8, end);
       return end;
     }
     if (tier === 1) {
@@ -429,6 +439,7 @@ const vapor = (st: Stage, at: number, dur: number, x: number, y: number, S: numb
   });
 
 const eren: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? 1700 : undefined), // Titan Punch: efeknya selesai dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -604,6 +615,7 @@ function floatingRocks(g: G, x: number, y: number, S: number, ms: number, alpha:
 }
 
 const vegeta: HeroFx = {
+  moveAt: (slot) => (slot === 1 ? 2100 : undefined), // Big Bang Attack: ledakannya selesai dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -791,6 +803,7 @@ function pressureWave(st: Stage, at: number, from: Point, to: Point, size: numbe
 }
 
 const allmight: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? 1500 : undefined), // Texas Smash: efeknya selesai dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -954,6 +967,7 @@ const whitebeard: HeroFx = {
       st.freeze(end, 110);
       dome(st, end, to, S * 1.3, '#cfe8ff', '#7fb6ff');
       hit(st, end, to, '#cfe8ff', '#ffffff', 1.2, 0);
+      for (const v of pushed) hit(st, end + 100, v, '#cfe8ff', '#ffffff', 0.6, 0);
       title(st, end, 'AIR CRACK!', to.x, to.y - S, S, '#e8f4ff', 0.34);
       shake(ctx, 12, end);
       return end;
@@ -1246,6 +1260,7 @@ function axe(g: G, x: number, y: number, a: number, L: number, flip = 1) {
 }
 
 const escanor: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? 1750 : undefined), // Rhitta: ayunan dan kobaran api selesai dulu, baru melangkah
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;

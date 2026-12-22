@@ -10,7 +10,7 @@ const LEGENDARY = [
   'naruto', 'tanjiro', 'ichigo', 'gohan', // Pion
   'levi', 'killua', 'mikasa', // Kuda
   'gojo', 'frieren', 'itachi', // Gajah
-  'saitama', 'goku', 'whitebeard', // Benteng
+  'saitama', 'goku', // Benteng
   'sukuna', 'madara', 'anos', 'gilgamesh', // Ratu
   'lelouch', 'light', 'dio', 'ainz', // Raja
 ];
@@ -18,7 +18,7 @@ const UNIQUE = [
   'deku', 'gon', 'yuji', 'asta', 'denji', 'zenitsu', 'kirito', 'todoroki', 'mob', 'kaneki',
   'zoro', 'minato', 'toji', 'hisoka',
   'megumin', 'kakashi', 'mustang', 'tatsumaki',
-  'eren', 'vegeta', 'allmight', 'escanor',
+  'eren', 'vegeta', 'allmight', 'whitebeard', 'escanor',
   'sasuke', 'luffy', 'meliodas', 'erza', 'makima',
   'johan', 'aizen', 'rimuru',
 ];
