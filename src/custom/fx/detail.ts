@@ -1,0 +1,310 @@
+// Lapisan detail di atas efek jurus Benteng, Ratu, dan Raja: ancang-ancang di pelempar, aksen di saat kena,
+// dan sisa-sisa sesudahnya, dengan motif khas tiap karakter. Tidak mengubah waktu kena maupun waktu gerak.
+import { bladeLine, clamp, ease, glow, lerp, rgba, rng, sealCircle, type Stage } from './canvas';
+import type { FxContext, Point } from './kit';
+
+type G = CanvasRenderingContext2D;
+const TAU = Math.PI * 2;
+
+/** Bentuk satu butir partikel. */
+type Shape =
+  | 'bolt' | 'ember' | 'star' | 'shard' | 'leaf' | 'feather' | 'petal' | 'slash' | 'smoke'
+  | 'bubble' | 'drop' | 'card' | 'rune' | 'glint' | 'tick' | 'butterfly' | 'tile' | 'streak';
+
+interface Theme {
+  shape: Shape;
+  colors: [string, string];
+  /** Warna pijar di lantai setelah kena. */
+  ground: string;
+  /** Lingkaran sihir di bawah pelempar. */
+  seal?: boolean;
+  /** Butir jatuh melayang (bulu, kelopak) alih-alih naik. */
+  falls?: boolean;
+}
+
+const THEMES: Record<string, Theme> = {
+  // Benteng
+  saitama: { shape: 'streak', colors: ['#ffffff', '#ffe066'], ground: '#ffd23a' },
+  goku: { shape: 'bolt', colors: ['#8fdcff', '#ffffff'], ground: '#2f8dff' },
+  eren: { shape: 'bolt', colors: ['#ffd23a', '#fff4c0'], ground: '#ff8a1a' },
+  vegeta: { shape: 'bolt', colors: ['#c58bff', '#e8f4ff'], ground: '#7a3dff' },
+  allmight: { shape: 'star', colors: ['#ffd23a', '#ffffff'], ground: '#ffb000' },
+  whitebeard: { shape: 'bubble', colors: ['#e8f6ff', '#7fb6ff'], ground: '#4d9cff' },
+  kenpachi: { shape: 'slash', colors: ['#ffe066', '#ffffff'], ground: '#d8a800' },
+  escanor: { shape: 'ember', colors: ['#ffb020', '#fff0b8'], ground: '#ff6a00' },
+  reiner: { shape: 'shard', colors: ['#d8c28a', '#f4ead0'], ground: '#a8875a' },
+  guy: { shape: 'leaf', colors: ['#5fd068', '#c8f4a0'], ground: '#ff3a2a' },
+  // Ratu
+  sasuke: { shape: 'bolt', colors: ['#9ab8ff', '#e8ecff'], ground: '#5a3ae0' },
+  sukuna: { shape: 'slash', colors: ['#ff3a4a', '#ffd0d4'], ground: '#a0001a', seal: true },
+  madara: { shape: 'ember', colors: ['#4a8cff', '#cfe0ff'], ground: '#2040d0' },
+  subaru: { shape: 'smoke', colors: ['#7a3ab0', '#2a1040'], ground: '#4a1a80' },
+  luffy: { shape: 'smoke', colors: ['#ffd8e0', '#ffffff'], ground: '#ff5a5a' },
+  meliodas: { shape: 'ember', colors: ['#a040ff', '#1a0030'], ground: '#5a10a0' },
+  anos: { shape: 'rune', colors: ['#c060ff', '#ffd0ff'], ground: '#6a00c0', seal: true },
+  makima: { shape: 'drop', colors: ['#ff4a6a', '#ffc0cc'], ground: '#b00030', falls: true },
+  erza: { shape: 'feather', colors: ['#ffd0e0', '#ffffff'], ground: '#ff4a7a', falls: true },
+  gilgamesh: { shape: 'glint', colors: ['#ffd23a', '#fff8d0'], ground: '#e0a000', seal: true },
+  // Raja
+  lelouch: { shape: 'feather', colors: ['#ff4a6a', '#3a1030'], ground: '#c0103a', seal: true, falls: true },
+  edward: { shape: 'bolt', colors: ['#7ff0ff', '#ffffff'], ground: '#20b8d0', seal: true },
+  yumeko: { shape: 'card', colors: ['#ffffff', '#ff3a5a'], ground: '#c01040', falls: true },
+  johan: { shape: 'smoke', colors: ['#5a5a70', '#14141c'], ground: '#20202c' },
+  light: { shape: 'feather', colors: ['#2a2a34', '#8a8aa0'], ground: '#501018', falls: true },
+  aizen: { shape: 'butterfly', colors: ['#b0a0ff', '#ffffff'], ground: '#6a50d0' },
+  dio: { shape: 'tick', colors: ['#ffd23a', '#fff4c0'], ground: '#b08000', seal: true },
+  ainz: { shape: 'rune', colors: ['#80ffb0', '#c080ff'], ground: '#306a50', seal: true },
+  rimuru: { shape: 'drop', colors: ['#6ad8ff', '#e0f8ff'], ground: '#1a90d0' },
+  ayanokoji: { shape: 'tile', colors: ['#ffffff', '#9a9ab0'], ground: '#60607a' },
+};
+
+/** Gambar satu butir di titik asal, ukuran `s`; `a` = arah/putaran. */
+function mote(g: G, shape: Shape, s: number, a: number, colors: [string, string], seed: number) {
+  const [main, light] = colors;
+  g.rotate(a);
+  g.fillStyle = main;
+  g.strokeStyle = main;
+  g.lineCap = 'round';
+  g.lineJoin = 'round';
+  const poly = (pts: number[], close = true) => {
+    g.beginPath();
+    for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i] * s, pts[i + 1] * s);
+    if (close) g.closePath();
+  };
+  switch (shape) {
+    case 'bolt':
+      for (const [w, c] of [[0.42, main], [0.16, light]] as const) {
+        g.strokeStyle = c;
+        g.lineWidth = w * s;
+        poly([-1.6, 0, -0.6, -0.55, -0.1, 0.35, 0.7, -0.3, 1.6, 0.1], false);
+        g.stroke();
+      }
+      break;
+    case 'ember':
+      glow(g, 0, 0, s * 1.6, main, g.globalAlpha);
+      g.fillStyle = light;
+      poly([0, -1, 0.35, 0, 0, 0.5, -0.35, 0]);
+      g.fill();
+      break;
+    case 'star':
+      poly(Array.from({ length: 10 }, (_, i) => { const r = i % 2 ? 0.42 : 1, t = (i / 10) * TAU; return [Math.cos(t) * r, Math.sin(t) * r]; }).flat());
+      g.fill();
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.14;
+      g.stroke();
+      break;
+    case 'shard':
+      poly([-0.8, -0.3, 0.2, -0.9, 0.9, 0.1, 0.1, 0.7]);
+      g.fill();
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.16;
+      g.stroke();
+      break;
+    case 'leaf':
+    case 'petal':
+      g.beginPath();
+      g.moveTo(-s, 0);
+      g.quadraticCurveTo(0, -s * 0.75, s, 0);
+      g.quadraticCurveTo(0, s * 0.75, -s, 0);
+      g.fill();
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.12;
+      poly([-0.8, 0, 0.8, 0], false);
+      g.stroke();
+      break;
+    case 'feather':
+      g.beginPath();
+      g.moveTo(-s * 1.3, 0);
+      g.quadraticCurveTo(-s * 0.1, -s * 0.7, s * 1.3, -s * 0.1);
+      g.quadraticCurveTo(0, s * 0.35, -s * 1.3, 0);
+      g.fill();
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.1;
+      poly([-1.6, 0.05, 1.1, -0.1], false);
+      g.stroke();
+      for (let i = -2; i <= 2; i++) { poly([i * 0.35, -0.02, i * 0.35 + 0.3, -0.34], false); g.stroke(); }
+      break;
+    case 'slash':
+      bladeLine(g, -s * 2.2, 0, s * 2.2, 0, 1, g.globalAlpha, { color: main, core: light, width: s * 0.7 });
+      break;
+    case 'smoke': {
+      const grad = g.createRadialGradient(0, 0, 0, 0, 0, s * 1.8);
+      grad.addColorStop(0, rgba(seed % 2 ? main : light, 0.75));
+      grad.addColorStop(1, rgba(main, 0));
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(0, 0, s * 1.8, 0, TAU);
+      g.fill();
+      break;
+    }
+    case 'bubble':
+      g.lineWidth = s * 0.18;
+      g.beginPath();
+      g.arc(0, 0, s, 0, TAU);
+      g.stroke();
+      g.fillStyle = light;
+      g.beginPath();
+      g.arc(-s * 0.35, -s * 0.35, s * 0.2, 0, TAU);
+      g.fill();
+      break;
+    case 'drop':
+      g.beginPath();
+      g.moveTo(0, -s * 1.2);
+      g.quadraticCurveTo(s * 0.85, s * 0.2, 0, s * 0.8);
+      g.quadraticCurveTo(-s * 0.85, s * 0.2, 0, -s * 1.2);
+      g.fill();
+      g.fillStyle = light;
+      g.beginPath();
+      g.arc(-s * 0.2, s * 0.25, s * 0.18, 0, TAU);
+      g.fill();
+      break;
+    case 'card':
+      g.fillStyle = main;
+      g.fillRect(-s * 0.65, -s, s * 1.3, s * 2);
+      g.strokeStyle = '#1a1018';
+      g.lineWidth = s * 0.12;
+      g.strokeRect(-s * 0.65, -s, s * 1.3, s * 2);
+      g.fillStyle = seed % 2 ? light : '#1a1018';
+      poly([0, -0.45, 0.35, 0, 0, 0.45, -0.35, 0]);
+      g.fill();
+      break;
+    case 'rune':
+      g.lineWidth = s * 0.2;
+      g.beginPath();
+      g.arc(0, 0, s, 0, TAU);
+      g.stroke();
+      g.strokeStyle = light;
+      poly(seed % 3 === 0 ? [0, -0.7, 0.6, 0.45, -0.6, 0.45] : seed % 3 === 1 ? [-0.55, -0.55, 0.55, 0.55, -0.55, 0.55, 0.55, -0.55] : [0, -0.75, 0, 0.75, 0.5, 0.2, -0.5, -0.2]);
+      g.stroke();
+      break;
+    case 'glint':
+      glow(g, 0, 0, s * 1.3, main, g.globalAlpha * 0.8);
+      g.fillStyle = light;
+      poly([0, -1.7, 0.2, -0.2, 1.7, 0, 0.2, 0.2, 0, 1.7, -0.2, 0.2, -1.7, 0, -0.2, -0.2]);
+      g.fill();
+      break;
+    case 'tick':
+      g.lineWidth = s * 0.3;
+      poly([0, -1.2, 0, -0.4], false);
+      g.stroke();
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.15;
+      g.beginPath();
+      g.arc(0, 0, s * 1.2, -1.9, -1.2);
+      g.stroke();
+      break;
+    case 'butterfly': {
+      const flap = 0.35 + 0.65 * Math.abs(Math.sin(a * 9 + seed));
+      for (const m of [-1, 1]) {
+        g.beginPath();
+        g.ellipse(m * s * 0.55 * flap, -s * 0.25, s * 0.6 * flap, s * 0.55, m * 0.5, 0, TAU);
+        g.ellipse(m * s * 0.4 * flap, s * 0.45, s * 0.4 * flap, s * 0.35, -m * 0.5, 0, TAU);
+        g.fill();
+      }
+      g.strokeStyle = light;
+      g.lineWidth = s * 0.14;
+      poly([0, -0.7, 0, 0.7], false);
+      g.stroke();
+      break;
+    }
+    case 'tile':
+      g.fillStyle = seed % 2 ? main : light;
+      g.fillRect(-s * 0.6, -s * 0.6, s * 1.2, s * 1.2);
+      break;
+    case 'streak':
+      bladeLine(g, -s * 2.4, 0, s * 1.2, 0, 1, g.globalAlpha, { color: main, core: light, width: s * 0.4 });
+      break;
+  }
+}
+
+/** Ancang-ancang: butir tersedot ke pelempar, dengan cincin di lantai. */
+function gather(st: Stage, at: number, dur: number, c: Point, t: Theme, big: number) {
+  const S = c.size;
+  st.act(at, dur, (g, p) => {
+    if (t.seal) sealCircle(g, c.x, c.y + S * 0.35, S * (0.55 + 0.25 * big) * ease.out(clamp(p * 2)), p * dur, t.ground, 1 - ease.in(clamp((p - 0.6) / 0.4)));
+    g.globalCompositeOperation = 'source-over';
+    const rand = rng(31);
+    for (let i = 0; i < 10 + big * 6; i++) {
+      const a = rand() * TAU, k = clamp(p * 1.35 - rand() * 0.35), d = S * (1.2 + rand() * 0.6) * (1 - ease.in(k));
+      if (k <= 0 || k >= 1) continue;
+      g.save();
+      g.globalAlpha = ease.pulse(k, 0.25, 0.7);
+      g.translate(c.x + Math.cos(a) * d, c.y + Math.sin(a) * d);
+      mote(g, t.shape, S * (0.05 + rand() * 0.04), a + Math.PI, t.colors, i);
+      g.restore();
+    }
+    // Cincin lantai mengerut ke kaki.
+    g.strokeStyle = rgba(t.colors[0], 0.7 * ease.pulse(p, 0.2, 0.6));
+    g.lineWidth = 2.5;
+    g.beginPath();
+    g.ellipse(c.x, c.y + S * 0.38, S * (1 - 0.55 * ease.out(p)), S * (0.36 - 0.2 * ease.out(p)), 0, 0, TAU);
+    g.stroke();
+  });
+}
+
+/** Letusan bermotif di satu titik, lalu butirnya melayang naik atau jatuh berayun. */
+function shed(st: Stage, at: number, c: Point, t: Theme, count: number, seed: number) {
+  const S = c.size;
+  st.act(at, 1100, (g, p) => {
+    g.globalCompositeOperation = 'source-over';
+    const rand = rng(seed);
+    const out = ease.out(clamp(p * 2.6));
+    const fade = 1 - ease.in(clamp((p - 0.5) / 0.5));
+    for (let i = 0; i < count; i++) {
+      const a = (i / count) * TAU + rand() * 0.6;
+      const d = S * (0.35 + rand() * 1.05) * out;
+      const drift = (t.falls ? 0.9 : -0.7) * S * ease.in(p) * (0.5 + rand());
+      const sway = Math.sin(p * 7 + i) * S * (t.falls ? 0.16 : 0.05);
+      const spin = t.shape === 'bolt' || t.shape === 'slash' || t.shape === 'streak' ? a : a + p * (rand() * 4 - 2);
+      const size = S * (0.055 + rand() * 0.05);
+      // Petir berkedip, bentuk lain stabil.
+      if (t.shape === 'bolt' && Math.sin(p * 46 + i * 3) < -0.2) continue;
+      g.save();
+      g.globalAlpha = fade;
+      g.translate(c.x + Math.cos(a) * d + sway, c.y + Math.sin(a) * d * 0.8 + drift);
+      mote(g, t.shape, size, spin, t.colors, i);
+      g.restore();
+    }
+  });
+}
+
+/** Pijar di lantai tempat jurus mendarat, dengan dua riak tipis. */
+function scorch(st: Stage, at: number, c: Point, color: string, big: number) {
+  const S = c.size;
+  st.act(at, 1200, (g, p) => {
+    const fade = 1 - ease.in(clamp((p - 0.25) / 0.75));
+    g.translate(c.x, c.y + S * 0.3);
+    g.scale(1, 0.42);
+    glow(g, 0, 0, S * (0.8 + 0.45 * big), color, 0.55 * fade);
+    g.globalCompositeOperation = 'source-over';
+    for (const delay of [0, 0.18]) {
+      const k = clamp((p - delay) / 0.6);
+      if (k <= 0 || k >= 1) continue;
+      g.strokeStyle = rgba(color, 0.8 * (1 - k));
+      g.lineWidth = lerp(7, 1, k);
+      g.beginPath();
+      g.arc(0, 0, S * (0.3 + (0.9 + 0.4 * big) * ease.out(k)), 0, TAU);
+      g.stroke();
+    }
+  });
+}
+
+/**
+ * Menambah detail khas karakter `hero` pada jurus tingkat `tier` (0–2) yang mendarat pada `impact`.
+ * Karakter tanpa tema dibiarkan apa adanya.
+ */
+export function detail(ctx: FxContext, hero: string, tier: number, impact: number) {
+  const t = THEMES[hero];
+  if (!t) return;
+  const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
+  const to = ctx.spot(ctx.target) ?? from;
+  if (!from || !to) return;
+  const st = ctx.stage();
+  const big = clamp(tier, 0, 2);
+  gather(st, ctx.start, clamp(impact - ctx.start, 260, 700), from, t, big);
+  scorch(st, impact, to, t.ground, big);
+  shed(st, impact, to, t, 14 + big * 8, 101);
+  // Korban lain ikut mendapat letusan kecil, berurutan. (Bidak terdorong sudah diurus efek karakternya.)
+  const rest = ctx.victims.filter((v) => v.square !== ctx.target).map((v) => ctx.spot(v.square)).filter((v): v is Point => !!v);
+  for (const [i, v] of rest.slice(0, 8).entries()) shed(st, impact + 90 + i * 60, v, t, 7, 113 + i);
+}
