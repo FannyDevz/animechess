@@ -1,13 +1,14 @@
 // Efek jurus Kuda: Levi, Killua, Zoro, Mikasa, Minato, Sanji, Yoruichi, Toji, Hisoka, Shinobu.
 // Semuanya abstrak dan digambar prosedural di kanvas.
 import type { HeroFx } from './heroes';
+import type { FxContext } from './kit';
 import {
   bladeLine, burst, clamp, debris, ease, flames, glow, lerp, rgba, rng, shockRing,
-  smokeCloud, speedLines, spiralOrb, vortex, type Stage,
+  SLOW, smokeCloud, speedLines, spiralOrb, vortex, type Stage,
 } from './canvas';
-import { flash, ghost, shake, type Point } from './kit';
-import { chain, darkSlash, hit, polar, scene, starburst, title, veil, weapon } from './queens';
-import { dome, sparks, strike, swingArc, windCone } from './rooks';
+import { flash, ghost, put, shake, type Point } from './kit';
+import { darkSlash, hit, polar, scene, starburst, title, veil, weapon } from './queens';
+import { charge, dome, sparks, strike, swingArc, windCone } from './rooks';
 
 const TAU = Math.PI * 2;
 type G = CanvasRenderingContext2D;
@@ -76,6 +77,21 @@ function wire(st: Stage, at: number, dur: number, a: Point, b: Point) {
     g.rotate(Math.atan2(b.y - a.y, b.x - a.x));
     poly(g, [a.size * 0.14, 0, -a.size * 0.06, -a.size * 0.1, 0, 0, -a.size * 0.06, a.size * 0.1], '#e8eef8', '#1c222c');
   });
+}
+
+/** Potret penyerang pergi ke `there` (berangkat `go`, tiba `arrive`), lalu pulang antara `leave` dan `home`. */
+function visit(ctx: FxContext, from: Point, there: Point, go: number, arrive: number, leave: number, home: number) {
+  const move = `translate(${there.x - from.x}px, ${there.y - from.y}px)`;
+  const total = home - go;
+  ctx.board.querySelector<HTMLElement>(`[data-square="${ctx.me.square}"] .portrait`)?.animate(
+    [
+      { transform: 'translate(0, 0)', offset: 0 },
+      { transform: move, offset: (arrive - go) / total },
+      { transform: move, offset: (leave - go) / total },
+      { transform: 'translate(0, 0)', offset: 1 },
+    ],
+    { duration: total * SLOW, delay: go * SLOW, easing: 'linear' },
+  );
 }
 
 const anchors = (st: Stage, to: Point) => [-1, 1].map((m) => ({ x: clamp(to.x + m * to.size * 2.2, 8, st.w - 8), y: Math.max(8, to.y - to.size * 2.2), size: to.size }));
@@ -161,6 +177,11 @@ const killua: HeroFx = {
       st.freeze(end, 100);
       hit(st, end, to, VOLT, '#ffffff', 1.1, 80);
       dash(st, end + 260, to, from, VOLT, 0.3);
+      // Selama bayangannya menyerang, potret Killua sendiri menghilang dari petak asal.
+      ctx.board.querySelector<HTMLElement>(`[data-square="${ctx.me.square}"] .portrait`)?.animate(
+        [{ opacity: 1, offset: 0 }, { opacity: 0, offset: 0.08 }, { opacity: 0, offset: 0.9 }, { opacity: 1, offset: 1 }],
+        { duration: 900 * SLOW, delay: (t0 + 200) * SLOW },
+      );
       shake(ctx, 8, end);
       return end;
     }
@@ -238,41 +259,89 @@ const zoro: HeroFx = {
       shake(ctx, 12, end);
       return end;
     }
-    // Asura: tiga wajah bayangan dengan mata merah dan sembilan bilah.
-    title(st, t0 + 200, 'KIKI KYUTORYU — ASURA', st.w / 2, S * 1.1, S, '#c8ffd8', 0.4);
-    st.act(t0 + 100, 1600, (g, p, ms) => {
-      const q = ease.back(clamp(p * 3)), a = gone(p);
-      const y = from.y - S * 1.1 * q;
-      glow(g, from.x, y, S * 2.3 * q, '#5a2a8a', 0.8 * a);
-      flames(g, from.x, from.y + S * 0.4, ms, { colors: ['#14062a', '#4a1a7a', '#2fbf6a'], width: S * 2, rise: S * 2.4, size: S * 0.25, count: 30, alpha: a });
+    // Asura: raksasa bertanduk bangkit, Zoro jadi tiga wajah enam lengan dengan sembilan pedang, lalu tiga gelombang tebasan dan satu silang raksasa.
+    const end = t0 + 1900;
+    title(st, t0 + 250, 'KIKI KYUTORYU — ASURA', st.w / 2, S * 1.1, S, '#c8ffd8', 0.42);
+    // Raksasa bayangan di belakang.
+    st.act(t0 + 80, 1900, (g, p, ms) => {
+      const q = ease.out(clamp(p * 2.6)), a = gone(p);
+      const y = from.y - S * 2.1 * q, r = S * 0.9 * q;
+      glow(g, from.x, y, S * 3 * q, '#4a1a7a', 0.75 * a);
+      flames(g, from.x, from.y + S * 0.45, ms, { colors: ['#14062a', '#4a1a7a', '#2fbf6a'], width: S * 2.6, rise: S * 3.2, size: S * 0.3, count: 40, alpha: a });
+      if (r <= 1) return;
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 0.85 * a;
+      g.fillStyle = '#12061f';
+      g.beginPath();
+      g.arc(from.x, y, r, 0, TAU);
+      g.fill();
+      for (const m of [-1, 1]) {
+        poly(g, [from.x + m * r * 0.45, y - r * 0.8, from.x + m * r * 1.35, y - r * 1.55, from.x + m * r * 0.9, y - r * 0.35], '#12061f', '#7a4ab0', 2);
+        poly(g, [from.x + m * r * 0.62, y - r * 0.22, from.x + m * r * 0.12, y + r * 0.04, from.x + m * r * 0.55, y + r * 0.12], '#ff2a3a');
+      }
+      poly(g, [from.x - r * 0.5, y + r * 0.42, from.x - r * 0.25, y + r * 0.62, from.x, y + r * 0.45, from.x + r * 0.25, y + r * 0.62, from.x + r * 0.5, y + r * 0.42, from.x, y + r * 0.8], '#f4ecd8');
+    });
+    // Enam lengan, masing-masing sebilah pedang, dan tiga bilah di mulut.
+    st.act(t0 + 350, 1600, (g, p) => {
+      const q = ease.back(clamp(p * 3.2)), a = gone(p);
+      if (q <= 0) return;
       g.globalCompositeOperation = 'source-over';
       g.globalAlpha = a;
-      for (const [dx, k] of [[-0.85, 0.75], [0.85, 0.75], [0, 1]] as const) {
-        const x = from.x + dx * S, r = S * 0.42 * k * q;
-        if (r <= 1) continue;
-        g.fillStyle = '#10061c';
-        g.beginPath();
-        g.arc(x, y, r, 0, TAU);
-        g.fill();
-        for (const m of [-1, 1]) poly(g, [x + m * r * 0.75, y - r * 0.3, x + m * r * 0.15, y - r * 0.02, x + m * r * 0.6, y + r * 0.08], '#ff2a3a');
+      g.lineCap = 'round';
+      for (const m of [-1, 1]) {
+        for (const [i, lift] of [-1.05, -0.15, 0.75].entries()) {
+          const shoulder = { x: from.x + m * S * 0.25, y: from.y + S * 0.05 };
+          const hand = { x: from.x + m * S * (1.15 + (i === 1 ? 0.3 : 0)) * q, y: from.y + S * lift * q };
+          for (const [w, c] of [[S * 0.2, '#14062a'], [S * 0.13, '#d8a070']] as const) {
+            g.strokeStyle = c;
+            g.lineWidth = w;
+            g.beginPath();
+            g.moveTo(shoulder.x, shoulder.y);
+            g.quadraticCurveTo(from.x + m * S * 0.9 * q, (shoulder.y + hand.y) / 2 + S * 0.2, hand.x, hand.y);
+            g.stroke();
+          }
+          const ang2 = (m < 0 ? Math.PI : 0) + m * [-0.95, -0.2, 0.6][i]!;
+          weapon(g, hand.x + Math.cos(ang2) * S * 0.6, hand.y + Math.sin(ang2) * S * 0.6, ang2, S * 1.4 * q, '#e4f0fa', '#2a5a3a');
+        }
       }
-      for (let i = 0; i < 9; i++) {
-        const ba = -Math.PI + (i / 8) * Math.PI;
-        const tip = polar({ x: from.x, y, size: S }, ba, S * 1.9 * q);
-        weapon(g, tip.x, tip.y, ba, S * 1.2 * q, '#d8e8f4', '#3a1a5a');
-      }
+      for (const dx of [-0.8, 0, 0.8]) weapon(g, from.x + dx * S, from.y + S * 0.14, 0, S * 0.8 * q, '#e4f0fa', '#3a1a5a');
     });
-    const end = t0 + 1400;
-    dash(st, end - 200, from, polar(to, ang, S * 1.4), BLADE, 0.8);
-    st.freeze(end, 240);
-    for (let i = 0; i < 9; i++) darkCut(st, end + i * 28, to, -1.4 + i * 0.35, S * (3 + (i % 3)));
-    hit(st, end, to, BLADE, '#eafff0', 2, 0);
-    for (const [i, v] of others.entries()) {
-      darkCut(st, end + 90 + i * 70, v, 0.8 - i * 1.6, S * 2.4);
-      hit(st, end + 90 + i * 70, v, BLADE, '#eafff0', 1.1, 0);
+    // Dua wajah tambahan di kiri dan kanan.
+    for (const m of [-1, 1]) {
+      const face = put(ctx, 'ghost', { x: from.x + m * S * 0.8, y: from.y - S * 0.12, size: S }, 0.85, ctx.art(ctx.me));
+      face.animate(
+        [
+          { transform: `translateX(${-m * S * 0.8}px)`, opacity: 0, filter: 'brightness(1)' },
+          { transform: 'translateX(0)', opacity: 0.85, filter: 'brightness(0.6) sepia(1) hue-rotate(220deg) saturate(3)', offset: 0.25 },
+          { transform: 'translateX(0)', opacity: 0.85, filter: 'brightness(0.6) sepia(1) hue-rotate(220deg) saturate(3)', offset: 0.8 },
+          { transform: 'translateX(0)', opacity: 0, filter: 'brightness(2)' },
+        ],
+        { duration: 1600 * SLOW, delay: (t0 + 300) * SLOW, fill: 'both' },
+      );
     }
-    flash(ctx, '#c8ffd8', end, 0.55);
-    shake(ctx, 18, end);
+    charge(st, t0 + 900, 700, from, S * 0.4, '#2fbf6a');
+    dash(st, end - 250, from, polar(to, ang, S * 1.4), BLADE, 0.9);
+    st.freeze(end, 200);
+    for (let w = 0; w < 3; w++) {
+      const at = end + w * 170;
+      for (let i = 0; i < 3; i++) darkCut(st, at + i * 30, to, -1.3 + w * 0.9 + i * 0.35, S * (3 + w * 0.5));
+      st.act(at, 450, (g, p) => shockRing(g, to.x, to.y, p, S * (1.6 + w * 0.6), w % 2 ? '#eafff0' : BLADE, 7));
+      shake(ctx, 10 + w * 3, at);
+    }
+    hit(st, end, to, BLADE, '#eafff0', 1.6, 0);
+    const finale = end + 620;
+    st.freeze(finale, 260);
+    darkCut(st, finale, to, Math.PI / 4, S * 6);
+    darkCut(st, finale + 40, to, -Math.PI / 4, S * 6);
+    hit(st, finale, to, '#b060ff', '#eafff0', 2.4, 0);
+    st.act(finale, 900, (g, _p, ms) => debris(g, to.x, to.y, ms, { speed: S * 3, size: S * 0.12, count: 26, life: 850, color: '#2a3a30' }));
+    for (const [i, v] of others.entries()) {
+      darkCut(st, end + 120 + i * 90, v, 0.8 - i * 1.6, S * 2.6);
+      hit(st, end + 120 + i * 90, v, BLADE, '#eafff0', 1.1, 0);
+    }
+    flash(ctx, '#c8ffd8', end, 0.4);
+    flash(ctx, '#e8d0ff', finale, 0.7);
+    shake(ctx, 20, finale);
     return end;
   },
 };
@@ -311,33 +380,56 @@ const mikasa: HeroFx = {
     const { st, from, to, ang, others, t0, S } = s;
     veil(st, t0, 1700, '#160608', 0.45);
     if (tier === 2) {
-      // Thunder Spear: tombak roket ditembakkan tanpa bergerak, lalu meledak.
-      const hand = polar(from, ang, S * 0.4);
+      // Thunder Spear: dua tombak petir di lengan ditembakkan, menancap, lalu picunya ditarik dan meledak.
+      const nx = -Math.sin(ang), ny = Math.cos(ang);
+      const fire = t0 + 450, stick = fire + 240, pull = stick + 300, end = pull + 260;
       title(st, t0 + 60, 'THUNDER SPEAR!', from.x, from.y + S * 0.9, S, '#ffd27a', 0.32);
-      st.act(t0, 420, (g, p) => weapon(g, hand.x + Math.cos(ang) * S * 0.7 * ease.back(p), hand.y + Math.sin(ang) * S * 0.7 * ease.back(p), ang, S * 1.4, '#c8d0dc', '#4a4038', true));
-      const fire = t0 + 420, stick = fire + 260, end = stick + 380;
-      st.act(fire, 260, (g, p) => {
-        const x = lerp(hand.x, to.x, ease.in(p)), y = lerp(hand.y, to.y, ease.in(p));
-        bladeLine(g, hand.x, hand.y, x, y, 1, 0.8, { color: '#ffb060', width: S * 0.22 });
-        weapon(g, x, y, ang, S * 1.4, '#e0e6f0', '#4a4038', true);
-      });
-      st.act(fire, 900, (g, p) => smokeCloud(g, hand.x, hand.y, p, S * 0.8, 9, '#d8d0c8'));
-      st.act(stick, 380, (g, p, ms) => {
-        weapon(g, to.x, to.y, ang, S * 1.4, '#e0e6f0', '#4a4038', true);
-        if (Math.floor(ms / 70) % 2) glow(g, to.x, to.y, S * (0.4 + p * 0.3), '#ff3a1a', 1);
-      });
-      st.freeze(end, 160);
-      dome(st, end, to, S * 1.7, '#ffa020', '#d03000');
-      st.act(end, 1000, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 20, life: 900, color: '#54382a' }));
-      st.act(end + 200, 900, (g, p) => smokeCloud(g, to.x, to.y - S * 0.4, p, S * 1.4, 13, '#5a4a48'));
-      hit(st, end, to, '#ff8a1a', '#fff0b0', 1.6, 0);
+      for (const m of [-1, 1]) {
+        const hand = { x: from.x + nx * m * S * 0.3, y: from.y + ny * m * S * 0.3 };
+        const mark = { x: to.x + nx * m * S * 0.16, y: to.y + ny * m * S * 0.16 };
+        st.act(t0, fire - t0, (g, p) => weapon(g, hand.x + Math.cos(ang) * S * 0.6 * ease.back(p), hand.y + Math.sin(ang) * S * 0.6 * ease.back(p), ang, S * 1.15, '#c8d0dc', '#4a4038', true));
+        st.act(fire, stick - fire, (g, p) => {
+          const x = lerp(hand.x, mark.x, ease.in(p)), y = lerp(hand.y, mark.y, ease.in(p));
+          bladeLine(g, hand.x, hand.y, x, y, 1, 0.8, { color: '#ffb060', width: S * 0.14 });
+          weapon(g, x, y, ang, S * 1.15, '#e0e6f0', '#4a4038', true);
+        });
+        st.act(fire, 800, (g, p) => smokeCloud(g, hand.x, hand.y, p, S * 0.55, 9 + m, '#d8d0c8'));
+        st.act(stick, end - stick, (g, _p, ms) => {
+          weapon(g, mark.x, mark.y, ang, S * 1.15, '#e0e6f0', '#4a4038', true);
+          // Kedip merah makin cepat sampai meledak.
+          if (Math.floor(ms / (ms > 320 ? 45 : 90)) % 2) glow(g, mark.x, mark.y, S * 0.4, '#ff3a1a', 1);
+        });
+        // Kawat picu dari tangan ke tombak, tersentak saat ditarik.
+        st.act(stick, pull - stick + 180, (g, p, ms) => {
+          const jerk = ms > pull - stick ? Math.sin(ms / 18) * S * 0.07 : 0;
+          g.globalCompositeOperation = 'source-over';
+          g.globalAlpha = 1 - ease.in(clamp((p - 0.8) / 0.2));
+          g.strokeStyle = '#2a2a30';
+          g.lineWidth = 2;
+          g.beginPath();
+          g.moveTo(hand.x, hand.y);
+          g.quadraticCurveTo((hand.x + mark.x) / 2 + jerk, (hand.y + mark.y) / 2 + S * 0.3 + jerk, mark.x, mark.y);
+          g.stroke();
+        });
+      }
+      st.act(pull, 500, (g, p) => smokeCloud(g, from.x, from.y + S * 0.3, p, S * 0.7, 3, '#e8eef0'));
+      st.freeze(end, 180);
+      dome(st, end, to, S * 2, '#ffa020', '#d03000');
+      st.act(end, 1000, (g, _p, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.11, count: 24, life: 900, color: '#54382a' }));
+      st.act(end + 200, 900, (g, p) => smokeCloud(g, to.x, to.y - S * 0.4, p, S * 1.5, 13, '#5a4a48'));
+      hit(st, end, to, '#ff8a1a', '#fff0b0', 1.7, 0);
       for (const v of others) hit(st, end + 80, v, '#ff8a1a', '#fff0b0', 1, 0);
-      flash(ctx, '#ffd27a', end, 0.65);
-      shake(ctx, 16, end);
+      flash(ctx, '#ffd27a', end, 0.75);
+      shake(ctx, 18, end);
       return end;
     }
-    for (const h of anchors(st, to).slice(0, tier + 1)) wire(st, t0, 900, from, h);
     const go = t0 + 320, end = go + 180;
+    // Dua kabel manuver, dari pinggang kiri dan kanan, masing-masing ke kaitnya.
+    for (const [i, h] of anchors(st, to).entries()) wire(st, t0 + i * 60, tier ? 1500 : 1100, { x: from.x + (i ? 1 : -1) * S * 0.28, y: from.y + S * 0.12, size: S }, h);
+    if (tier === 1) {
+      // Cross Cut: potretnya benar-benar melesat ke musuh, menebas, lalu kembali ke petak asal.
+      visit(ctx, from, polar(to, ang, S * 0.9), go, end, end + 430, end + 680);
+    }
     title(st, t0 + 60, tier ? 'CROSS CUT' : 'QUICK SLASH', from.x, from.y + S * 0.9, S, '#ffb0b8', 0.32);
     scarf(st, go, 800, from, polar(to, ang, S * 0.9));
     dash(st, go, from, polar(to, ang, S * 0.9), '#ffd0d4', 0.3);
@@ -448,6 +540,10 @@ const minato: HeroFx = {
     mark(st, fly + 100, 1300, from);
     blink(st, arrive, from, behind);
     if (tier === 1) {
+      // Teleport ke kunai di target, menebas, lalu teleport pulang.
+      const leave = end + 420;
+      visit(ctx, from, behind, arrive - 40, arrive, leave, leave + 40);
+      blink(st, leave, behind, from);
       cut(st, end, to, ang + Math.PI / 2, S * 2.6, '#fff6c0', 0.24);
       st.act(end, 700, (g, p) => {
         g.globalAlpha = gone(p);
@@ -547,10 +643,12 @@ function shunko(st: Stage, at: number, dur: number, c: Point, size = 1) {
   });
 }
 
-/** Sayap petir di punggung. */
-function thunderWings(st: Stage, at: number, dur: number, c: Point) {
-  const S = c.size;
+/** Sayap petir di punggung; ikut meluncur ke `to` bersama potretnya antara `go` dan `land`. */
+function thunderWings(st: Stage, at: number, dur: number, from: Point, to: Point, go: number, land: number) {
+  const S = from.size;
   st.act(at, dur, (g, p, ms) => {
+    const k = ease.out(clamp((at + ms - go) / (land - go)));
+    const c = { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k) };
     const q = ease.back(clamp(p * 3)), a = gone(p);
     for (const m of [-1, 1]) {
       for (let i = 0; i < 4; i++) {
@@ -559,6 +657,34 @@ function thunderWings(st: Stage, at: number, dur: number, c: Point) {
       }
     }
   });
+}
+
+/** Kucing petir Yoruichi: siluet gelap bertepi kilat, menghadap `dir`. */
+function thunderCat(g: G, x: number, y: number, r: number, dir: number, ms: number, a: number) {
+  if (r <= 1 || a <= 0.02) return;
+  glow(g, x, y, r * 2, SHUNKO, 0.5 * a);
+  g.save();
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = a;
+  g.translate(x, y);
+  g.scale(dir, 1);
+  const ink = 'rgba(30,14,48,0.95)';
+  // Ekor berkibar, badan, lalu kepala bertelinga runcing.
+  g.lineCap = 'round';
+  for (const [w, c] of [[r * 0.3, SHUNKO], [r * 0.2, '#1e0e30']] as const) {
+    g.strokeStyle = c;
+    g.lineWidth = w;
+    g.beginPath();
+    g.moveTo(-r * 0.9, r * 0.1);
+    g.quadraticCurveTo(-r * 2, r * 0.4 + Math.sin(ms / 90) * r * 0.5, -r * 1.7, -r * 0.8);
+    g.stroke();
+  }
+  poly(g, [-r, -r * 0.1, -r * 0.3, -r * 0.55, r * 0.6, -r * 0.35, r * 0.75, r * 0.2, r * 1.35, r * 0.75, r * 0.9, r * 0.8, r * 0.3, r * 0.35, -r * 0.5, r * 0.3, -r * 1.3, r * 0.85, -r * 1.25, r * 0.4], ink, SHUNKO, 3);
+  poly(g, [r * 0.35, -r * 0.45, r * 0.45, -r * 1.35, r * 0.85, -r * 0.9, r * 1.25, -r * 1.4, r * 1.4, -r * 0.5, r * 1.15, r * 0.02, r * 0.65, 0], ink, SHUNKO, 3);
+  poly(g, [r * 0.68, -r * 0.55, r * 0.92, -r * 0.45, r * 0.72, -r * 0.34], '#ffd23a');
+  poly(g, [r * 1.28, -r * 0.55, r * 1.05, -r * 0.45, r * 1.24, -r * 0.34], '#ffd23a');
+  g.restore();
+  sparks(g, x, y, r * 1.6, ms, '#ffffff', a, 12);
 }
 
 const yoruichi: HeroFx = {
@@ -571,7 +697,7 @@ const yoruichi: HeroFx = {
     glint(st, t0 + 120, { x: from.x, y: from.y - S * 0.15, size: S }, '#ffd23a');
     title(st, t0 + 60, ['SHUNKO!', 'RAIJIN SENKO', 'RAIJUJIN'][tier]!, from.x, from.y - S, S, '#fff0b8', 0.38);
     const go = t0 + 520, end = go + 160;
-    if (tier === 1) thunderWings(st, t0 + 150, 900, from);
+    if (tier === 1) thunderWings(st, t0 + 150, 1500, from, to, end - 240, end + 20);
     // Langkah Kilat: menghilang lalu muncul di sasaran.
     for (let i = 1; i <= 3; i++) ghost(ctx, { x: lerp(from.x, to.x, i / 4), y: lerp(from.y, to.y, i / 4), size: S }, ctx.art(ctx.me), { delay: go + i * 30, ms: 220, tint: SHUNKO });
     dash(st, go, from, to, SHUNKO, 0.4);
@@ -581,21 +707,21 @@ const yoruichi: HeroFx = {
       windCone(st, end, to, s.ang, '#fff8d8', 3);
       for (const [i, v] of others.entries()) strike(st, end + 100 + i * 70, v, SHUNKO);
     } else {
-      // Raijujin: binatang petir raksasa mencakar 3×3.
-      st.act(t0 + 300, 1300, (g, p, ms) => {
-        const q = ease.back(clamp(p * 2.6)), a = gone(p);
-        const y = to.y - S * 2 * q;
-        glow(g, to.x, y, S * 2 * q, SHUNKO, 0.55 * a);
-        g.globalCompositeOperation = 'source-over';
-        g.globalAlpha = a;
-        const r = S * 1.1 * q;
-        if (r <= 1) return;
-        poly(g, [to.x - r, y - r * 0.9, to.x - r * 0.4, y - r * 0.4, to.x + r * 0.4, y - r * 0.4, to.x + r, y - r * 0.9, to.x + r * 0.8, y + r * 0.15, to.x + r * 0.3, y + r * 0.7, to.x - r * 0.3, y + r * 0.7, to.x - r * 0.8, y + r * 0.15], 'rgba(30,14,48,0.9)', SHUNKO, 3);
-        for (const m of [-1, 1]) poly(g, [to.x + m * r * 0.55, y - r * 0.12, to.x + m * r * 0.12, y + r * 0.08, to.x + m * r * 0.5, y + r * 0.14], '#ffd23a');
-        sparks(g, to.x, y, r * 1.4, ms, '#ffffff', a, 12);
+      // Raijujin: kucing petir raksasa terbentuk, menerkam dengan lompatan melengkung, lalu mencakar 3×3.
+      const leap = end - 300;
+      st.act(t0 + 200, end - t0 + 600, (g, p, ms) => {
+        const now = t0 + 200 + ms;
+        const q = ease.back(clamp(ms / 350)), k = ease.in(clamp((now - leap) / (end - leap)));
+        const x = lerp(from.x, to.x, k);
+        const y = lerp(from.y - S * 1.2, to.y - S * 0.5, k) - Math.sin(Math.PI * k) * S * 2;
+        thunderCat(g, x, y, S * (1.1 + k * 0.5) * q, to.x < from.x ? -1 : 1, ms, gone(p));
       });
+      strike(st, t0 + 320, from, SHUNKO);
       st.freeze(end, 200);
-      for (let i = 0; i < 3; i++) cut(st, end + i * 45, { x: to.x + (i - 1) * S * 0.45, y: to.y, size: S }, 1.15, S * 3, SHUNKO, 0.3, 560);
+      for (const [n, tilt] of [1.1, Math.PI - 1.1].entries()) {
+        for (let i = -1; i <= 1; i++) cut(st, end + n * 160 + (i + 1) * 30, { x: to.x + i * S * 0.5, y: to.y, size: S }, tilt, S * 3.4, i ? SHUNKO : '#ffffff', 0.3, 520);
+      }
+      st.act(end, 700, (g, p) => shockRing(g, to.x, to.y, p, S * 2.6, SHUNKO, 9));
       for (const [i, v] of [to, ...others].entries()) strike(st, end + 120 + i * 80, v, SHUNKO);
       flash(ctx, '#fff0b8', end, 0.6);
     }
@@ -608,40 +734,55 @@ const yoruichi: HeroFx = {
 };
 
 // ----- Toji -----
+/** Pedang Toji untuk Tombak Langit: bilah lurus dengan cabang kait di dekat gagang. */
+function skySword(g: G, x: number, y: number, a: number, length: number, blade: string) {
+  if (length <= 1) return;
+  weapon(g, x, y, a, length, blade, '#2a1a3a');
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  poly(g, [-length * 0.66, -length * 0.07, -length * 0.5, -length * 0.22, -length * 0.3, -length * 0.24, -length * 0.46, -length * 0.16, -length * 0.56, -length * 0.06], blade, '#2a1a3a', 1.5);
+  g.restore();
+}
+
 const toji: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? 260 : undefined),
+  slide: (tier) => (tier === 0 ? 240 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     veil(st, t0, 1600, '#0a0c10', 0.5);
-    title(st, t0 + 60, ['CHAIN THRUST', 'INVERTED SPEAR', 'PLAYFUL CLOUD'][tier]!, from.x, from.y + S * 0.9, S, '#e0e4ec', 0.3);
+    title(st, t0 + 60, ['SPLIT SOUL KATANA', 'INVERTED SPEAR', 'PLAYFUL CLOUD'][tier]!, from.x, from.y + S * 0.9, S, '#e0e4ec', 0.3);
     if (tier === 0) {
-      const end = t0 + 620;
-      st.act(t0 + 120, 1000, (g, p) => {
-        const k = ease.in(clamp(p / 0.5)), back = ease.io(clamp((p - 0.7) / 0.3));
-        const reach = k * (1 - back);
-        const tip = { x: lerp(from.x, to.x, reach), y: lerp(from.y, to.y, reach), size: S };
-        chain(g, from, tip, 1, '#d0d6e4', 1, Math.sin(p * 20) * S * 0.3 * (1 - k));
-        weapon(g, tip.x + Math.cos(ang) * S * 0.3, tip.y + Math.sin(ang) * S * 0.3, ang, S * 0.9, '#f0f4fc', '#3a3030');
+      // Split Soul Katana: Toji melesat bersama potretnya, satu tebasan tipis saat tiba.
+      const go = t0 + 260, end = go + 240;
+      const hand = polar(from, ang, S * 0.35);
+      st.act(t0 + 60, go - t0 - 60, (g, p) => weapon(g, hand.x + Math.cos(ang) * S * 0.6 * ease.back(p), hand.y + Math.sin(ang) * S * 0.6 * ease.back(p), ang, S * 1.2 * ease.back(p), '#f0f4fc', '#3a3030'));
+      st.act(go, end - go, (g, p) => {
+        const q = ease.out(p), a2 = ang - 1.6 + 2.4 * q;
+        const x = lerp(from.x, to.x, q) + Math.cos(a2) * S * 0.75, y = lerp(from.y, to.y, q) + Math.sin(a2) * S * 0.75;
+        weapon(g, x, y, a2, S * 1.2, '#f0f4fc', '#3a3030');
       });
+      dash(st, go, from, to, '#c8d0e0', 0.35);
       st.freeze(end, 110);
-      cut(st, end, to, ang, S * 2.4, '#e8ecf8', 0.2);
+      cut(st, end, to, ang + Math.PI / 2, S * 3, '#f4f8ff', 0.22);
       hit(st, end, to, '#aab4cc', '#ffffff', 1.1, 90);
       shake(ctx, 9, end);
       return end;
     }
     if (tier === 1) {
-      // Tombak Terbalik: menembus pelindung; segi enam perisai tercerai.
+      // Tombak Langit Terbalik berbentuk pedang pendek bercabang; menembus pelindung, segi enam perisai tercerai.
       const go = t0 + 420, end = go + 200;
       st.act(t0, 420, (g, p) => {
         const q = ease.back(clamp(p * 2));
         const tip = polar(from, ang, S * 0.9 * q);
-        weapon(g, tip.x, tip.y, ang, S * 1.3 * q, '#e8e0ff', '#2a1a3a', true);
+        skySword(g, tip.x, tip.y, ang, S * 1.3 * q, '#e8e0ff');
       });
       dash(st, go, from, to, '#b890ff', 0.35);
       st.act(go, 200, (g, p) => {
         const tip = polar({ x: lerp(from.x, to.x, p), y: lerp(from.y, to.y, p), size: S }, ang, S * 0.5);
-        weapon(g, tip.x, tip.y, ang, S * 1.4, '#f4f0ff', '#2a1a3a', true);
+        skySword(g, tip.x, tip.y, ang, S * 1.4, '#f4f0ff');
       });
       st.freeze(end, 170);
       st.act(end, 800, (g, p) => {
@@ -742,7 +883,7 @@ const hisoka: HeroFx = {
     const hand = polar(from, ang, S * 0.4);
     veil(st, t0, tier ? 2000 : 1500, '#1a0420', 0.5);
     halo(st, t0, 800, from, '#c02a8a', 1.1);
-    title(st, t0 + 60, ['SHARP CARD', 'BUNGEE GUM', 'TEXTURE SURPRISE'][tier]!, from.x, from.y + S * 0.9, S, '#ffb8e0', 0.3);
+    title(st, t0 + 60, ['RUBBER SNAP', 'BUNGEE GUM', 'TEXTURE SURPRISE'][tier]!, from.x, from.y + S * 0.9, S, '#ffb8e0', 0.3);
     const fan = (at: number, dur: number) =>
       st.act(at, dur, (g, p) => {
         const q = ease.back(clamp(p * 2.5));
@@ -753,17 +894,76 @@ const hisoka: HeroFx = {
         });
       });
     if (tier === 0) {
-      fan(t0, 450);
-      const fire = t0 + 380, end = fire + 230;
-      throwCard(st, fire, 230, hand, to, '♠');
-      st.act(end, 800, (g, p) => {
+      // Rubber Snap: aura, hujan kartu dari segala arah, Joker terbuka, karet melilit tetangga sasaran, lalu semuanya disentak.
+      const end = t0 + 1300;
+      st.act(t0, end - t0 + 300, (g, p, ms) => flames(g, from.x, from.y + S * 0.4, ms, { colors: ['#2a0420', '#8a1a58', GUM], width: S * 1.5, rise: S * 2, size: S * 0.22, count: 26, alpha: gone(p) }));
+      fan(t0, 500);
+      fan(t0 + 150, 500);
+      // Delapan kartu melengkung masuk dan menancap melingkari sasaran.
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU + 0.3, suit = ['♥', '♠', '♦', '♣'][i % 4]!;
+        const mark = polar(to, a, S * 0.5);
+        const at = t0 + 300 + i * 55;
+        throwCard(st, at, 240, polar(from, ang - Math.PI / 2 + i * 0.45, S * 0.9), mark, suit);
+        st.act(at + 240, end - at - 240, (g) => card(g, mark.x, mark.y, a + Math.PI / 2, S * 0.75, suit));
+        st.act(at + 240, 260, (g, _p, ms) => burst(g, mark.x, mark.y, ms, { colors: [GUM, '#ffffff'], count: 6, speed: S * 0.7, life: 220, seed: i + 3 }));
+        // Lalu semua kartu berhamburan keluar saat sentakan.
+        throwCard(st, end + i * 12, 380, to, polar(to, a, S * 2.6), suit);
+      }
+      st.act(t0 + 800, end - t0 - 800 + 200, (g, p) => {
         g.globalAlpha = gone(p);
-        card(g, to.x, to.y - S * 0.1, 0.5, S, '♠');
+        g.translate(to.x, to.y - S * 0.35);
+        const k = 1 + ease.back(clamp(p * 2.5)) * 1.1;
+        g.scale(k, k);
+        card(g, 0, 0, 0, S, '★', Math.cos(clamp(p / 0.55) * Math.PI * 3));
       });
-      st.freeze(end, 120);
-      cut(st, end, to, ang + 1.2, S * 2, '#ffe0f4', 0.18);
-      hit(st, end, to, GUM, '#ffe0f4', 1, 90);
-      shake(ctx, 8, end);
+      for (const [piece, square] of ctx.shoved) {
+        const a = ctx.spot(piece.square), b = ctx.spot(square);
+        if (!a || !b) continue;
+        const stick = t0 + 850;
+        st.act(stick, end - stick + 620, (g, p, ms) => {
+          const reach = ease.out(clamp(ms / 220)), snap = ease.back(clamp((ms - (end - stick)) / 300));
+          const x = lerp(lerp(hand.x, a.x, reach), b.x, snap), y = lerp(lerp(hand.y, a.y, reach), b.y, snap);
+          // Karet bergetar makin kencang menjelang disentak.
+          const sag = Math.sin(ms / 22) * S * 0.06 * clamp((ms - 220) / 200) * (1 - clamp(snap));
+          g.globalCompositeOperation = 'source-over';
+          g.globalAlpha = gone(p);
+          g.lineCap = 'round';
+          for (const bend of [-0.45, 0, 0.45]) {
+            const mx = (hand.x + x) / 2 - Math.sin(ang) * (S * bend * (1 - clamp(snap)) + sag);
+            const my = (hand.y + y) / 2 + Math.cos(ang) * (S * bend * (1 - clamp(snap)) + sag);
+            for (const [w, col] of [[S * 0.15, '#8a1a58'], [S * 0.085, GUM], [S * 0.025, '#ffd0ec']] as const) {
+              g.strokeStyle = col;
+              g.lineWidth = bend ? w * 0.65 : w;
+              g.beginPath();
+              g.moveTo(hand.x, hand.y);
+              g.quadraticCurveTo(mx, my, x, y);
+              g.stroke();
+            }
+          }
+          if (ms <= 220) return;
+          // Lilitan karet di sekeliling bidak yang ditarik.
+          for (let i = 0; i < 3; i++) {
+            for (const [w, col] of [[S * 0.14, '#8a1a58'], [S * 0.08, GUM]] as const) {
+              g.strokeStyle = col;
+              g.lineWidth = w;
+              g.beginPath();
+              g.ellipse(x, y + (i - 1) * S * 0.22, S * 0.46, S * 0.13, (i - 1) * 0.25, 0, TAU * clamp((ms - 220 - i * 70) / 180));
+              g.stroke();
+            }
+          }
+        });
+        st.act(end + 280, 500, (g, p) => shockRing(g, b.x, b.y, p, S * 1.3, GUM, 7));
+        hit(st, end + 280, b, GUM, '#ffd0ec', 1, 0);
+      }
+      st.freeze(end, 180);
+      cut(st, end, to, ang + 1, S * 3.4, '#ffe0f4', 0.28);
+      cut(st, end + 70, to, ang - 1, S * 3.4, GUM, 0.28);
+      hit(st, end, to, GUM, '#ffe0f4', 1.8, 0);
+      st.act(end, 600, (g, p) => shockRing(g, to.x, to.y, p, S * 2.2, '#ffe0f4', 8));
+      st.act(end, 900, (g, _p, ms) => burst(g, to.x, to.y, ms, { colors: [GUM, '#ffd0ec', '#ffffff'], count: 34, speed: S * 2, life: 800, seed: 41 }));
+      flash(ctx, '#ffb8e0', end, 0.6);
+      shake(ctx, 16, end);
       return end;
     }
     if (tier === 1) {

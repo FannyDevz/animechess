@@ -75,7 +75,7 @@ export type Effect =
   /** Korban tambahan (bukan Raja). `n` = paling banyak; `allies` = sekutu ikut kena. */
   /** `depth` = berapa petak segaris di belakang target untuk 'behind' (bawaan 1). */
   | { e: 'kill'; who: Who; n?: number; allies?: true; depth?: number }
-  | { e: 'push'; who: Who; dist: number; n?: number; from?: 'target' } // from: menjauh dari sasaran, bukan dari penyerang
+  | { e: 'push'; who: Who; dist: number; n?: number; from?: 'target'; inward?: true } // from: menjauh dari sasaran, bukan dari penyerang; inward: ditarik mendekati penyerang
   /** Tarik musuh terdekat dalam `range` (garis lurus/diagonal) ke sebelah bidak ini. */
   | { e: 'pull'; range: number }
   /** `illusion` = Beku lewat ilusi (ditolak yang kebal Ilusi, bukan yang kebal Beku). */
@@ -85,7 +85,7 @@ export type Effect =
   | { e: 'seal'; who: Who } // jurus dan pasif target disegel selamanya
   /** Bingung: selama `turns` giliran pemiliknya, gerakannya nyasar ke petak sah lain. */
   | { e: 'confuse'; who: Who; turns: number }
-  | { e: 'burn'; who: Who; n?: number; black?: true }
+  | { e: 'burn'; who: Who; n?: number; black?: true; poison?: true }
   /** 'ally' = satu sekutu di sebelahnya (yang paling berharga). */
   | { e: 'shield'; who: 'self' | 'nearSelf' | 'ally'; turns: number }
   | { e: 'counter'; turns: number }
@@ -143,7 +143,7 @@ export type Passive =
   | { p: 'hush' }
   /** Pion musuh tidak bisa masuk ke petak di sebelah bidak ini. */
   | { p: 'pawnAura' }
-  | { p: 'burnAttacker' }
+  | { p: 'burnAttacker'; poison?: true }
   /** Pion musuh yang membunuhnya tidak bisa berevolusi. */
   | { p: 'noEvolveKiller' }
   /** Hanya bisa menangkap kalau tidak bergerak pada giliran sebelumnya. */

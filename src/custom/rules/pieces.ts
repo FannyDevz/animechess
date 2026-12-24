@@ -37,7 +37,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   killua: rule(
     [knight, step(AROUND, 1)],
-    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'return' }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 }, { e: 'again', as: knight })],
+    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'return' }), atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }, { e: 'again', as: knight })],
     evade(),
   ),
   zoro: rule(
@@ -48,7 +48,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   mikasa: rule(
     // Disederhanakan: "lompat L lalu 1 lurus" → lompat L atau 1 petak lurus.
     [knight, step(STRAIGHT, 1)],
-    [plain, atk(capture, { e: 'return' }), atk(knightShot())],
+    [plain, atk(capture, { e: 'return' }), atk(knightShot(), { e: 'again', as: knight })],
     { p: 'avenge', every: 3 },
   ),
   minato: rule(
@@ -59,31 +59,31 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   sanji: rule(
     [knight, step(STRAIGHT, 2, { over: ALL })],
-    [plain, atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 })],
+    [plain, atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }), atk(capture, { e: 'burn', who: 'nearTarget' })],
     { p: 'spare', ids: WOMEN, label: 'women' },
   ),
   yoruichi: rule(
     [knight, step(STRAIGHT, 3)],
-    [plain, atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 })],
+    [plain, atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 }, { e: 'freeze', who: 'area3Target', turns: 1 })],
     // Disederhanakan: Wujud Kucing → Mengelak 1×.
     evade(),
   ),
   toji: rule(
     [knight, step(DIAGONAL, 2)],
-    [plain, atk(capture, { e: 'cleanse', who: 'nearTarget' }), atk(capture, { e: 'push', who: 'nearTarget', dist: 2 })],
+    [plain, atk(capture, { e: 'cleanse', who: 'nearTarget' }, { e: 'strip', who: 'nearTarget' }), atk(capture, { e: 'push', who: 'nearTarget', dist: 2 })],
     immune('mind', 'illusion'),
   ),
   hisoka: rule(
     [knight],
     // Disederhanakan: Bungee Gum → target Beku 2 giliran; Pesulap → Mengelak 1×.
-    [atk(knightShot()), atk(knightShot(false), { e: 'freeze', who: 'target', turns: 2 }), atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1, n: 1, illusion: true })],
+    [atk(knightShot(), { e: 'freeze', who: 'nearTarget', turns: 1, n: 1 }, { e: 'push', who: 'nearTarget', dist: 1, n: 1, inward: true }), atk(knightShot(false), { e: 'freeze', who: 'target', turns: 2 }), atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1, n: 1, illusion: true })],
     evade(),
   ),
   shinobu: rule(
     [knight, step(DIAGONAL, 1)],
-    [atk(knightShot(false), { e: 'burn', who: 'target' }), atk(capture, { e: 'return' }), atk(knightShot(), { e: 'burn', who: 'nearTarget', n: 1 })],
+    [atk(knightShot(false), { e: 'burn', poison: true, who: 'target' }), atk(capture, { e: 'return' }), atk(knightShot(), { e: 'burn', poison: true, who: 'nearTarget', n: 1 }, { e: 'again', as: knight })],
     // Tubuh Beracun: yang membunuhnya terkena racun (Bakar).
-    { p: 'burnAttacker' },
+    { p: 'burnAttacker', poison: true },
   ),
 
   // ----- Gajah -----
@@ -287,8 +287,10 @@ export const PIECE_RULES: Record<string, PieceRule> = {
 // Urutan jurus baru (lihat order.ts).
 for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = plainFirst(reorder(id, false, rule.attacks));
 
-/** Biaya Serangan 2 dan 3 para Gajah, Benteng, dan Ratu, disetel menurut kekuatan (energi maksimal 10). Kakashi disetel di atas. */
+/** Biaya Serangan 2 dan 3 para Kuda, Gajah, Benteng, dan Ratu, disetel menurut kekuatan (energi maksimal 10). Kakashi disetel di atas. */
 const SKILL_COST: Record<string, [number, number]> = {
+  // Kuda
+  levi: [3, 6], killua: [2, 5], mikasa: [2, 5], zoro: [3, 7], minato: [2, 4], sanji: [3, 5], yoruichi: [3, 6], toji: [3, 4], hisoka: [2, 5], shinobu: [3, 6],
   // Gajah
   gojo: [3, 5], frieren: [3, 4], rukia: [2, 4], megumin: [2, 6], itachi: [3, 6], mustang: [3, 6], tatsumaki: [2, 4], kurapika: [3, 5], robin: [3, 4],
   // Ratu

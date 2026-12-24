@@ -1,4 +1,4 @@
-// Lapisan detail di atas efek jurus Gajah, Benteng, Ratu, dan Raja: ancang-ancang di pelempar, aksen di saat kena,
+// Lapisan detail di atas efek jurus Kuda, Gajah, Benteng, Ratu, dan Raja: ancang-ancang di pelempar, aksen di saat kena,
 // dan sisa-sisa sesudahnya, dengan motif khas tiap karakter. Tidak mengubah waktu kena maupun waktu gerak.
 import { bladeLine, clamp, ease, glow, lerp, rgba, rng, sealCircle, type Stage } from './canvas';
 import type { FxContext, Point } from './kit';
@@ -20,9 +20,22 @@ export interface Theme {
   seal?: boolean;
   /** Butir jatuh melayang (bulu, kelopak) alih-alih naik. */
   falls?: boolean;
+  /** Jejak lompatan L dari pelempar ke sasaran (para Kuda). */
+  hoof?: true;
 }
 
 export const THEMES: Record<string, Theme> = {
+  // Kuda
+  levi: { shape: 'slash', colors: ['#bfe8d0', '#ffffff'], ground: '#2f8a68', hoof: true },
+  killua: { shape: 'bolt', colors: ['#9ad8ff', '#ffffff'], ground: '#3a6ae0', hoof: true },
+  zoro: { shape: 'leaf', colors: ['#4ade80', '#eafff0'], ground: '#0f7a3a', falls: true, hoof: true },
+  mikasa: { shape: 'streak', colors: ['#ff5a6a', '#ffe8ea'], ground: '#b01830', hoof: true },
+  minato: { shape: 'glint', colors: ['#ffe066', '#ffffff'], ground: '#d8a800', seal: true, hoof: true },
+  sanji: { shape: 'ember', colors: ['#ff6a1a', '#fff0b0'], ground: '#d01a00', hoof: true },
+  yoruichi: { shape: 'bolt', colors: ['#ffd23a', '#fffbe8'], ground: '#7a3ab0', hoof: true },
+  toji: { shape: 'shard', colors: ['#c8d0e0', '#ffffff'], ground: '#4a5068', falls: true, hoof: true },
+  hisoka: { shape: 'card', colors: ['#ff6ab4', '#ffffff'], ground: '#c02a8a', falls: true, hoof: true },
+  shinobu: { shape: 'butterfly', colors: ['#c58bff', '#f0e0ff'], ground: '#7a2ac0', falls: true, hoof: true },
   // Gajah
   frieren: { shape: 'rune', colors: ['#cfe0ff', '#ffffff'], ground: '#4f7dff', seal: true },
   rukia: { shape: 'glint', colors: ['#bfe9ff', '#ffffff'], ground: '#4d9cff', falls: true },
@@ -355,6 +368,33 @@ function linger(st: Stage, at: number, c: Point, t: Theme, count: number) {
   });
 }
 
+/** Jejak bercahaya berbentuk L: ciri lompatan Kuda, dengan butir di sepanjang jalurnya. */
+function hoofTrail(st: Stage, at: number, dur: number, a: Point, b: Point, t: Theme) {
+  const S = a.size;
+  const corner = Math.abs(b.x - a.x) > Math.abs(b.y - a.y) ? { x: b.x, y: a.y } : { x: a.x, y: b.y };
+  const l1 = Math.hypot(corner.x - a.x, corner.y - a.y), l2 = Math.hypot(b.x - corner.x, b.y - corner.y);
+  if (l1 + l2 < 1) return;
+  const along = (d: number) => {
+    const [p, q, k] = d < l1 ? [a, corner, d / (l1 || 1)] : [corner, b, (d - l1) / (l2 || 1)];
+    return { x: lerp(p.x, q.x, k), y: lerp(p.y, q.y, k) };
+  };
+  st.act(at, dur + 500, (g, _p, ms) => {
+    const head = (l1 + l2) * ease.out(clamp(ms / dur));
+    const fade = 1 - clamp((ms - dur) / 500);
+    g.globalCompositeOperation = 'source-over';
+    for (let d = 0, i = 0; d < head; d += S * 0.34, i++) {
+      const at2 = along(d);
+      g.save();
+      g.globalAlpha = 0.8 * fade;
+      g.translate(at2.x, at2.y + S * 0.3);
+      mote(g, t.shape, S * 0.055, i * 1.3, t.colors, i);
+      g.restore();
+    }
+    const tip = along(head);
+    glow(g, tip.x, tip.y + S * 0.3, S * 0.45, t.colors[0], 0.8 * fade);
+  });
+}
+
 /**
  * Menambah detail khas karakter `hero` pada jurus tingkat `tier` (0–2) yang mendarat pada `impact`.
  * Karakter tanpa tema dibiarkan apa adanya.
@@ -369,6 +409,7 @@ export function detail(ctx: FxContext, hero: string, tier: number, impact: numbe
   const st = ctx.stage();
   const S = to.size;
   const big = clamp(tier, 0, 2);
+  if (t.hoof) hoofTrail(st, ctx.start, clamp(impact - ctx.start, 260, 700), from, to, t);
   gather(st, ctx.start, clamp(impact - ctx.start, 260, 700), from, t, big);
   helix(st, ctx.start, clamp(impact - ctx.start, 260, 900), from, t, big);
   scorch(st, impact, to, t.ground, big);

@@ -116,10 +116,12 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     }
     // Tampilan beku juga menunggu pukulannya mendarat.
     const target = cell(piece.square);
-    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', piece.illusion && !old.illusion && 'genjutsu', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', !!piece.confused && !old.confused && 'confused', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
+    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', piece.illusion && !old.illusion && 'genjutsu', !!piece.burnLeft && !old.burnLeft && (piece.venom ? 'poisoned' : 'burning'), !!piece.counterLeft && !old.counterLeft && 'countering', !!piece.confused && !old.confused && 'confused', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
     if (!target || !fresh.length || impact <= 0) continue;
     target.classList.remove(...fresh);
-    setTimeout(() => target.classList.add(...fresh), impact * SLOW);
+    // Racun baru tampak sesudah efek sengatannya selesai, bukan saat mengenai.
+    setTimeout(() => target.classList.add(...fresh.filter((c) => c !== 'poisoned')), impact * SLOW);
+    if (fresh.includes('poisoned')) setTimeout(() => target.classList.add('poisoned'), (impact + 900) * SLOW);
   }
 
   // 1. Bidak yang berpindah (penyerang, terdorong, tertarik, mengelak) meluncur dari petak lamanya.
@@ -240,7 +242,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       target?.querySelector('.portrait, .piece')?.animate([{ filter: 'none' }, { filter: 'none' }], wait);
     }
     if (piece.illusion && !old.illusion) entrance(piece.square, impact);
-    if (piece.burnLeft && !old.burnLeft) ignite(piece.square, impact, !!piece.blackFire);
+    if (piece.burnLeft && !old.burnLeft) ignite(piece.square, impact, !!piece.blackFire, !!piece.venom);
     if (piece.shielded && !old.shielded) icon(piece.square, 'shield', impact + 120);
     // Evolusi: animasi khas wujud baru, atau aura emas.
     if (piece.evolved && !old.evolved) {
@@ -283,15 +285,16 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   }
 
   /** Api menyambar petak; hitam untuk Amaterasu. */
-  function ignite(square: string, delay: number, black: boolean) {
+  function ignite(square: string, delay: number, black: boolean, venom: boolean) {
     const at = spot(square);
     if (!at) return;
     const st = ctx.stage();
-    const colors = black ? ['#05010a', '#3a0a2e'] : ['#ff5a1a', '#ffc13a'];
+    const colors = venom ? ['#7dff9a', '#9a4ae0'] : black ? ['#05010a', '#3a0a2e'] : ['#ff5a1a', '#ffc13a'];
     st.act(delay, 800, (g, p, ms) => {
-      if (black) {
+      if (black || venom) {
+        // Asap hitam, atau gelembung racun.
         g.globalCompositeOperation = 'source-over';
-        g.fillStyle = '#05010a';
+        g.fillStyle = venom ? '#7dff9a' : '#05010a';
         for (let i = 0; i < 16; i++) {
           const q = (ms / 500 + i / 16) % 1;
           g.globalAlpha = (1 - q) * (1 - p);

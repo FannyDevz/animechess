@@ -315,3 +315,15 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(attackOptions(state, target).slice(1).some((o) => o.ready)).toBe(false);
   });
 });
+
+describe('Rubber Snap Hisoka', () => {
+  it('menewaskan sasaran, lalu menarik musuh di sebelahnya ke arah Hisoka dan membekukannya', () => {
+    const state = setup([...KINGS, 'wn d4 hisoka', 'bp e6', 'br f7']);
+    // jurus 3 = tembakan kartu (tier 0 sebelum disusun ulang)
+    const shot = actionsFor(state, 'd4').find((a) => a.kind === 'attack' && a.tier === 2 && a.targets[0] === 'e6')!;
+    const next = apply({ ...state }, shot);
+    expect(at(next, 'e6')?.type).not.toBe('p');
+    expect(at(next, 'f7')).toBeUndefined();
+    expect(at(next, 'e6')).toMatchObject({ type: 'r', frozen: true });
+  });
+});

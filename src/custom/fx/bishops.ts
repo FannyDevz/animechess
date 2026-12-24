@@ -1045,6 +1045,11 @@ const kurapika: HeroFx = {
       }
       chainShot(st, t0 + 300, 1300, hand, to, pendulum(S));
       const end = t0 + 800;
+      // Selama rantai membentuk kurungan, potret Kurapika sendiri menghilang.
+      ctx.board.querySelector<HTMLElement>(`[data-square="${ctx.me.square}"] .portrait`)?.animate(
+        [{ opacity: 1, offset: 0 }, { opacity: 0, offset: 0.12 }, { opacity: 0, offset: 0.88 }, { opacity: 1, offset: 1 }],
+        { duration: 1700 * SLOW, delay: (t0 + 200) * SLOW },
+      );
       title(st, t0 + 150, 'CHAIN JAIL', from.x, from.y + S * 0.9, S, '#ff8a9a', 0.34);
       st.act(end, 900, (g, p) => {
         g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));

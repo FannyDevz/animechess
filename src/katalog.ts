@@ -142,7 +142,8 @@ function describe(before: State, after: State): string {
     [tr('Ready to flee', 'Siap kabur'), after.pieces.filter((p) => p.escapeLeft && !before.pieces.find((b) => b.id === p.id)?.escapeLeft).map(name)],
     [tr('Confused', 'Bingung'), after.pieces.filter((p) => p.confused && !before.pieces.find((b) => b.id === p.id)?.confused).map(name)],
     [tr('Frozen', 'Beku'), after.pieces.filter((p) => p.frozen && !before.pieces.find((b) => b.id === p.id)?.frozen).map(name)],
-    [tr('Burning', 'Bakar'), after.pieces.filter((p) => p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
+    [tr('Poisoned', 'Racun'), after.pieces.filter((p) => p.venom && p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
+    [tr('Burning', 'Bakar'), after.pieces.filter((p) => !p.venom && p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
     [tr('Shielded', 'Perisai'), after.pieces.filter((p) => p.shielded && !before.pieces.find((b) => b.id === p.id)?.shielded).map(name)],
     [tr('Cannot capture', 'Tak bisa menangkap'), after.pieces.filter((p) => p.disarmed && !before.pieces.find((b) => b.id === p.id)?.disarmed).map(name)],
     [tr('Evolved', 'Berevolusi'), after.pieces.filter((p) => p.evolved && !before.pieces.find((b) => b.id === p.id)?.evolved).map(name)],
@@ -185,7 +186,18 @@ function perform(action: Action, label: string) {
   const landed = state.pieces.find((p) => p.color === 'b' && p.type === 'k');
   const result = describe(before, state);
   // Musuh diam: giliran hitam diisi langkah Raja bolak-balik supaya hitungan Beku/Bakar tetap berjalan.
+  const applied = state;
   for (let i = 0; i < 3 && state.turn === 'b' && !state.winner; i++) state = enemyIdle(state);
+  // Beku/Bingung 1 giliran habis oleh giliran musuh tiruan tadi: biarkan tandanya terlihat sampai aksi berikutnya.
+  state = {
+    ...state,
+    pieces: state.pieces.map((p) => {
+      const was = applied.pieces.find((a) => a.id === p.id);
+      return was && ((was.frozen && !p.frozen) || (was.confused && !p.confused))
+        ? { ...p, frozen: was.frozen, freezeLeft: was.freezeLeft, freezeSkin: was.freezeSkin, chained: was.chained, illusion: was.illusion, confused: was.confused }
+        : p;
+    }),
+  };
   if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
   notice = `${label || `${name} (${what})`}: ${result}`;
   log.unshift(notice);
@@ -295,7 +307,7 @@ async function playAll() {
 
 type StatusKind = 'burn' | 'blackfire' | 'freeze' | 'genjutsu' | 'chain' | 'shield' | 'counter';
 const FROZEN_OFF = { frozen: false, freezeLeft: undefined, chained: undefined, illusion: undefined };
-const BURN_OFF = { burnLeft: undefined, blackFire: undefined };
+const BURN_OFF = { burnLeft: undefined, blackFire: undefined, venom: undefined };
 
 const has: Record<StatusKind, (p: Piece) => boolean> = {
   burn: (p) => !!p.burnLeft && !p.blackFire,

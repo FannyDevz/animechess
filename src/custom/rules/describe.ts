@@ -159,6 +159,7 @@ function effectText(e: Effect): string {
       return whoText(e.who, e.n) + (e.allies ? tr(', allies included,', ', termasuk sekutu,') : '') +
         (e.n === 1 || e.who === 'behind' ? tr(' also dies (not the King)', ' ikut mati (bukan Raja)') : tr(' also die (not the King)', ' ikut mati (bukan Raja)'));
     case 'push':
+      if (e.inward) return tr(`Pull ${whoText(e.who, e.n)} ${squares(e.dist)} toward itself`, `Tarik ${whoText(e.who, e.n)} ${squares(e.dist)} ke arahnya`);
       return tr(`Push ${whoText(e.who, e.n)} ${squares(e.dist)}`, `Dorong ${whoText(e.who, e.n)} ${squares(e.dist)}`);
     case 'pull':
       return tr(`Pull the most valuable enemy within ${e.range} squares next to it`, `Tarik musuh paling berharga dalam ${e.range} petak ke sebelahnya`);
@@ -168,6 +169,7 @@ function effectText(e: Effect): string {
     case 'confuse':
       return tr(`Confuse ${whoText(e.who)} for ${turns(e.turns)}: their moves go astray`, `${capital(whoText(e.who))} Bingung ${turns(e.turns)}: geraknya nyasar`);
     case 'burn':
+      if (e.poison) return tr(`Poison ${whoText(e.who, e.n)}`, `${capital(whoText(e.who, e.n))} terkena Racun`);
       return tr(`Burn ${whoText(e.who, e.n)}`, `${capital(whoText(e.who, e.n))} terkena Bakar`);
     case 'copy':
       return tr('Copy its skills, to be used once', 'Salin jurusnya, bisa dipakai 1×');
@@ -236,6 +238,7 @@ function passiveText(p: Passive): string {
     case 'revive':
       return tr('When killed, comes back near its home square (once)', 'Saat mati, bangkit di dekat petak awalnya (1×)');
     case 'burnAttacker':
+      if (p.poison) return tr('Whoever kills it is Poisoned', 'Yang membunuhnya terkena Racun');
       return tr('Whoever kills it is Burned', 'Yang membunuhnya terkena Bakar');
     case 'noEvolveKiller':
       return tr('A Pawn that kills it can never evolve', 'Pion yang membunuhnya tidak bisa berevolusi');

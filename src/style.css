@@ -319,8 +319,8 @@ summary { cursor: pointer; }
 .genjutsu.frozen .portrait { filter: saturate(0.5) brightness(0.8) sepia(0.4) hue-rotate(-35deg); }
 .square:not(.genjutsu) .st-genjutsu { display: none; }
 @media (prefers-reduced-motion: reduce) { .st-genjutsu .spin { animation: none; } }
-.st-ice, .st-fire { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
-.st-ice svg, .st-fire svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.st-ice, .st-fire, .st-venom { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
+.st-ice svg, .st-fire svg, .st-venom svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .st-ice { filter: drop-shadow(0 0 4px #8fd4ff); }
 .st-sealed { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .st-sealed svg { width: 100%; height: 100%; }
@@ -345,11 +345,17 @@ summary { cursor: pointer; }
 .st-fire .mid { height: 50%; top: auto; animation-duration: 0.47s; animation-delay: -0.3s; }
 .st-fire .core { height: 34%; top: auto; animation-duration: 0.36s; animation-delay: -0.15s; }
 @keyframes flame { from { transform: scale(1.02, 0.86) skewX(-3deg); } to { transform: scale(0.95, 1.12) skewX(3deg); } }
+.st-venom { display: none; }
+.poisoned .st-venom { display: block; fill: #7dff9a; stroke: #3a1060; stroke-width: 2; filter: drop-shadow(0 0 4px #9a4ae0); }
+.st-venom svg { animation: venom 1.4s ease-in-out infinite alternate; }
+.st-venom .drip { fill: #7a2ac0; stroke: #7dff9a; }
+.poisoned .portrait { filter: saturate(0.7) sepia(0.4) hue-rotate(55deg); }
+@keyframes venom { from { transform: translateY(3%); } to { transform: translateY(-5%); } }
 .burning .portrait { filter: brightness(1.05) sepia(0.25); }
 .blackfire .portrait { filter: brightness(0.7) saturate(0.6); }
 /* Selama efek jurus belum mengenai, kelasnya belum dipasang: lapisannya ikut disembunyikan. */
 .square:not(.frozen) .st-ice { display: none; }
-@media (prefers-reduced-motion: reduce) { .st-fire svg, .st-ice::after, .st-counter svg { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .st-fire svg, .st-venom svg, .st-ice::after, .st-counter svg { animation: none; } }
 /* Rantai Langit (Enkidu): menggantikan tanda beku selama bidaknya terikat. */
 .chained.frozen::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Cg stroke='%234a3200' stroke-width='6'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3Cg stroke='%23ffd45a' stroke-width='3'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100%; animation: chain-hold 1.8s ease-in-out infinite alternate; }
 /* Cacat / dilucuti: tak bisa menyerang lagi. */

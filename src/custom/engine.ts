@@ -51,6 +51,8 @@ export interface Piece {
   burnLeft?: number;
   /** Bakar dari Amaterasu: apinya hitam. */
   blackFire?: boolean;
+  /** Bakar berwujud racun (Shinobu): aturannya sama, tampilannya lain. */
+  venom?: boolean;
   /** Penghitung pemakaian pasif dan gerak sekali pakai. */
   used?: Record<string, number>;
   captures?: number;
@@ -733,7 +735,11 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
     state.fallen.push({ ...target });
   }
   if (blow.by && state.pieces.includes(blow.by)) {
-    if (has(target, 'burnAttacker')) burn(state, blow.by, color);
+    const burner = has(target, 'burnAttacker');
+    if (burner) {
+      burn(state, blow.by, color);
+      if (burner.poison && blow.by.burnLeft) blow.by.venom = true;
+    }
     if (has(target, 'noEvolveKiller') && unevolvedPawn(blow.by)) blow.by.noEvolve = true;
   }
   for (const ally of state.pieces.filter((p) => p.color === color)) {
@@ -758,7 +764,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
 function burn(state: State, target: Piece, source: Color) {
   if (target.type === 'k') return freeze(state, target, 1, source);
   if (resists(state, target, 'burn', source)) return;
-  if (!target.burnLeft) target.blackFire = undefined; // sisa dari Bakar sebelumnya
+  if (!target.burnLeft) target.blackFire = target.venom = undefined; // sisa dari Bakar sebelumnya
   target.burnLeft ||= BURN_TURNS;
 }
 
@@ -911,7 +917,8 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         break;
       case 'push':
         for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color))) {
-          push(state, v, toward(effect.from ? ctx.target : me.square, v.square), effect.dist);
+          const origin = effect.from ? ctx.target : me.square;
+          push(state, v, effect.inward ? toward(v.square, origin) : toward(origin, v.square), effect.dist);
         }
         break;
       case 'pull': {
@@ -941,6 +948,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         victims(state, ctx, effect.who, effect.n).forEach((v) => {
           burn(state, v, color);
           if (effect.black && v.burnLeft) v.blackFire = true;
+          if (effect.poison && v.burnLeft) v.venom = true;
         });
         break;
       case 'counter':

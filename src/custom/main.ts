@@ -388,7 +388,9 @@ function card(piece: Piece) {
     piece.confused && tr('Confused: its moves go astray.', 'Bingung: geraknya nyasar.'),
     piece.escapeLeft && tr(`Flees when attacked for ${piece.escapeLeft} more turn(s).`, `Kabur saat diserang, ${piece.escapeLeft} giliran lagi.`),
     piece.counterLeft && tr(`Full Counter for ${piece.counterLeft} more turn(s).`, `Full Counter aktif ${piece.counterLeft} giliran lagi.`),
-    piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
+    piece.burnLeft && (piece.venom
+      ? tr(`Poisoned: dies in ${piece.burnLeft} turn(s).`, `Keracunan: mati dalam ${piece.burnLeft} giliran.`)
+      : tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`)),
     piece.immuneLeft && tr('Immune to enemy effects.', 'Kebal efek musuh.'),
     piece.stripped && tr('Passive removed.', 'Pasif sudah dihapus.'),
     piece.noEvolve && piece.type === 'p' && piece.hero && tr('Can no longer evolve.', 'Tidak bisa berevolusi lagi.'),
@@ -476,7 +478,9 @@ function pieceTip(cell: HTMLElement): string | null {
       piece.confused && tr('Confused: its moves go astray.', 'Bingung: geraknya nyasar.'),
       piece.escapeLeft && tr('Flees when attacked.', 'Kabur saat diserang.'),
       piece.counterLeft && tr('Full Counter active.', 'Full Counter aktif.'),
-      piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
+      piece.burnLeft && (piece.venom
+      ? tr(`Poisoned: dies in ${piece.burnLeft} turn(s).`, `Keracunan: mati dalam ${piece.burnLeft} giliran.`)
+      : tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`)),
       piece.stripped && tr('Passive removed.', 'Pasif sudah dihapus.'),
       piece.disarmed && tr('Can no longer capture.', 'Tidak bisa menangkap lagi.'),
       piece.sealed && tr('Skills sealed.', 'Jurusnya disegel.'),
@@ -535,7 +539,7 @@ function render() {
       if (piece) {
         const shown = shownOf(piece);
         const name = shown.name;
-        label += `, ${name}, ${COLOR_NAME[piece.color]}${piece.frozen ? tr(', frozen', ', beku') : ''}${piece.shielded ? tr(', shielded', ', perisai') : ''}${piece.counterLeft ? tr(', countering', ', memantulkan') : ''}${piece.burnLeft ? tr(', burning', ', terbakar') : ''}`;
+        label += `, ${name}, ${COLOR_NAME[piece.color]}${piece.frozen ? tr(', frozen', ', beku') : ''}${piece.shielded ? tr(', shielded', ', perisai') : ''}${piece.counterLeft ? tr(', countering', ', memantulkan') : ''}${piece.burnLeft ? (piece.venom ? tr(', poisoned', ', keracunan') : tr(', burning', ', terbakar')) : ''}`;
         const span = document.createElement('span');
         if (piece.wall) {
           span.className = 'wall';

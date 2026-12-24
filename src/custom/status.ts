@@ -1,5 +1,5 @@
 // Lapisan status di atas petak: bongkahan es untuk Beku, kobaran api untuk Bakar (hitam untuk Amaterasu), kubah untuk Full Counter, zirah/kristal/kubah untuk Perisai.
-// Gambar buatan sendiri; muncul dan bergeraknya diatur kelas petak (.frozen, .burning, .blackfire) di style.css.
+// Gambar buatan sendiri; muncul dan bergeraknya diatur kelas petak (.frozen, .burning, .blackfire, .poisoned) di style.css.
 import type { Piece } from './engine';
 
 const ICE = `<svg viewBox="0 0 100 100" preserveAspectRatio="none">
@@ -63,6 +63,11 @@ const FIRE =
   flame('mid', 'M8 100C6 84 16 78 14 62C24 70 26 78 30 80C28 62 46 54 45 34C58 50 56 62 64 72C68 66 68 60 74 52C82 68 78 76 84 80L90 66C96 80 94 92 92 100Z') +
   flame('core', 'M20 100C20 90 28 86 28 76C36 84 38 88 42 90C40 78 52 72 52 58C62 72 58 80 66 88L74 76C80 86 80 94 78 100Z');
 
+// Racun: gelembung beracun yang naik dan tetesan di dasar bidak.
+const VENOM_MARK =
+  '<svg viewBox="0 0 100 100"><path class="drip" d="M4 100C8 88 18 92 22 84C26 94 36 86 42 92C48 80 56 96 64 88C70 82 76 94 82 86C88 92 94 90 96 100Z"/>' +
+  [[20, 70, 8], [78, 66, 10], [30, 42, 5], [72, 34, 7], [52, 20, 4]].map(([x, y, r]) => `<circle cx="${x}" cy="${y}" r="${r}"/>`).join('') + '</svg>';
+
 const layer = (className: string, svg: string) => {
   const el = document.createElement('span');
   el.className = className;
@@ -85,7 +90,7 @@ const CHAINS = `<svg viewBox="0 0 100 100" fill="none">
 const SKIN_BY_HERO: Record<string, string> = {
   rukia: 'ice', rem: 'ice', 'rem+': 'ice', todoroki: 'ice', 'todoroki+': 'ice',
   kurapika: 'chain', gilgamesh: 'chain',
-  hisoka: 'gum', robin: 'arms', 'usopp+': 'vine', yoruichi: 'thunder', hinata: 'points', sakura: 'rock',
+  hisoka: 'gum', robin: 'arms', 'usopp+': 'vine', yoruichi: 'thunder', killua: 'thunder', hinata: 'points', sakura: 'rock',
   'armin+': 'steam', 'megumi+': 'shadow', 'yuji+': 'shadow', 'yuno+': 'wind', 'mob+': 'psychic',
 };
 export const SKIN_COLOR: Record<string, string> = {
@@ -154,7 +159,10 @@ export function addStatus(cell: HTMLElement, piece: Piece) {
     badge.append(left);
     cell.append(badge);
   }
-  if (piece.burnLeft) {
+  if (piece.burnLeft && piece.venom) {
+    cell.classList.add('poisoned');
+    cell.append(layer('st-venom', VENOM_MARK));
+  } else if (piece.burnLeft) {
     cell.classList.add('burning');
     if (piece.blackFire) cell.classList.add('blackfire');
     cell.append(layer('st-fire', FIRE));
