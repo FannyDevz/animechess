@@ -400,8 +400,32 @@ export const PAWN_RULES: Record<string, PawnRule> = {
   },
 };
 
+/**
+ * Wujud evolusi bergerak seperti Ratu, dan jurus 1-nya tangkapan polos. Efek yang tadinya menempel di jurus 1
+ * pindah ke jurus 2/3 yang punya sasaran; kalau keduanya jurus ke diri sendiri, salah satunya diganti.
+ */
+function queenFirst([first, second, third]: Form['attacks']): Form['attacks'] {
+  const rest = [second, third];
+  // Kembali ke petak asal hanya berarti untuk jurus yang berpindah, jadi ikut dibuang.
+  const moved = (first.effects ?? []).filter((e) => e.e !== 'return');
+  const fits = rest.filter((a) => a.hit.kind !== 'self' && !('kill' in a.hit && a.hit.kill === false))
+    .sort((a, b) => (a.effects?.length ?? 0) - (b.effects?.length ?? 0));
+  if (moved.length) {
+    if (fits.length) {
+      const host = fits[0]!;
+      const has = new Set((host.effects ?? []).map((e) => JSON.stringify(e)));
+      rest[rest.indexOf(host)] = { ...host, effects: [...(host.effects ?? []), ...moved.filter((e) => !has.has(JSON.stringify(e)))] };
+    } else {
+      // Yang dikorbankan jurus dorong (paling lemah); kalau tidak ada, jurus 2.
+      const weak = rest.findIndex((a) => a.effects?.some((e) => e.e === 'push'));
+      rest[Math.max(0, weak)] = atk(capture, ...moved);
+    }
+  }
+  return [plain, rest[0]!, rest[1]!];
+}
+
 // Urutan jurus baru (lihat order.ts).
 for (const [id, rule] of Object.entries(PAWN_RULES)) {
   (rule as { attacks: unknown }).attacks = plainFirst(reorder(id, false, rule.attacks));
-  (rule.evolution as { attacks: unknown }).attacks = reorder(id, true, rule.evolution.attacks);
+  Object.assign(rule.evolution, { move: [queen(7)], attacks: queenFirst(reorder(id, true, rule.evolution.attacks) as unknown as Form['attacks']) });
 }

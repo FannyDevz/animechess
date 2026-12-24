@@ -211,3 +211,14 @@ describe('bot dengan Pion roster', () => {
     expect(kinds.has('move')).toBe(true);
   });
 });
+
+describe('jurus 1 Pion', () => {
+  it('selalu tangkapan polos, dan wujud evolusinya bergerak seperti Ratu', () => {
+    for (const [id, rule] of Object.entries(PAWN_RULES)) {
+      expect([id, rule.attacks[0]]).toEqual([id, { hit: { kind: 'capture' }, effects: undefined }]);
+      expect([id, rule.evolution.attacks[0]]).toEqual([id, { hit: { kind: 'capture' } }]);
+      expect(rule.evolution.move).toHaveLength(1);
+      expect([id, rule.evolution.move[0]!.dirs.length, rule.evolution.move[0]!.range]).toEqual([id, 8, 7]);
+    }
+  });
+});
