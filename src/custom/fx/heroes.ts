@@ -4,7 +4,7 @@ import { imageOf } from '../art';
 // Efeknya abstrak dan digambar prosedural di kanvas (cahaya, pusaran, partikel); potret tetap dari gambar roster.
 import type { Piece } from '../engine';
 import {
-  bang, beamLine, bladeLine, burst, chakraArm, clamp, cloak, debris, droplets, ease, embers, fireball, flames, glow, lerp, lightPillar,
+  bang, beamLine, bladeLine, burst, clamp, cloak, debris, droplets, ease, embers, fireball, flames, glow, lerp, lightPillar,
   rgba, ripple, rng, sealCircle, shockRing, slash, smokeCloud, speedLines, spiralOrb, vortex, waveRibbon, windShuriken, SLOW, type Stage,
 } from './canvas';
 import { anos, erza, gilgamesh, luffy, madaraBasic, makima, meliodas, subaru } from './queens';
@@ -22,9 +22,11 @@ export interface HeroFx {
   /** Kapan hasil jurus (tembok, panggilan) boleh muncul, ms sejak efek mulai. */
   reveal?: number;
   /** Kalau diisi, bidak baru berpindah setelah efeknya selesai (ms sejak efek mulai); fungsi = beda tiap jurus. */
-  moveAt?: number | ((tier: number) => number | undefined);
+  moveAt?: number | ((tier: number, evolved: boolean) => number | undefined);
   /** Lama bidak meluncur (ms) kalau jurusnya punya tarikan sendiri; kurvanya lepas cepat lalu mengerem. */
-  slide?: (tier: number) => number | undefined;
+  slide?: (tier: number, evolved: boolean) => number | undefined;
+  /** Jurus yang melontarkan bidak lain: pentalannya menunggu ledakan, tidak ikut jadwal gerak penyerang. */
+  knockback?: (tier: number, evolved: boolean) => boolean;
   /** Jurus yang menganimasikan sendiri potret korban di petak target (animasi kalah umum dilewati). */
   takes?: (tier: number) => boolean;
   /** Saat berevolusi. */
@@ -153,7 +155,60 @@ function voidOrb(g: CanvasRenderingContext2D, x: number, y: number, r: number, m
   g.stroke();
 }
 
+/** Bijū yang chakranya bisa muncul: nama dan warnanya. */
+const BIJUU = [
+  { name: 'SHUKAKU!', color: '#d9a441', light: '#ffe2a0' },
+  { name: 'MATATABI!', color: '#3aa0ff', light: '#c8e8ff' },
+  { name: 'ISOBU!', color: '#5a9a7a', light: '#c8f0dc' },
+  { name: 'SON GOKU!', color: '#d8432a', light: '#ffc0a8' },
+  { name: 'KOKUO!', color: '#c9b8a0', light: '#fff6e8' },
+  { name: 'SAIKEN!', color: '#8ab8e8', light: '#e8f4ff' },
+  { name: 'CHOMEI!', color: '#58c060', light: '#d8ffc8' },
+  { name: 'GYUKI!', color: '#8a4a9a', light: '#ecc8f4' },
+  { name: 'KURAMA!', color: '#ffc61a', light: '#ffd27a' },
+];
+
+/** Jurus yang dibawa menerjang: lama mengumpulkan tenaga sebelum avatar berangkat (ms). */
+const rushCharge = (tier: number, evolved: boolean) => (evolved ? [700] : [420, undefined, 760])[tier];
+const RUSH_DASH = 320;
+
+interface Rush {
+  from: Point;
+  to: Point;
+  charge: number;
+  grind: number;
+  /** Ukuran bola (kelipatan petak): di tangan lalu saat menggerus. */
+  r: [number, number];
+  draw: Throw['draw'];
+  inflowColor: string;
+  /** Jubah api yang ikut menerjang. */
+  cloaked: boolean;
+}
+
+/** Mengumpulkan tenaga, lalu menerjang bersama avatar (lihat moveAt/slide). Mengembalikan saat grinding selesai. */
+function rush(st: Stage, t0: number, o: Rush): number {
+  const S = o.from.size;
+  const hand = aim(o.from, o.to, 0.34);
+  const total = o.charge + RUSH_DASH + o.grind;
+  // Sama dengan kurva luncur avatar di fx.ts.
+  const step = (ms: number) => 1 - (1 - clamp((ms - o.charge) / RUSH_DASH)) ** 2;
+  if (o.cloaked) st.act(t0, total, (g, p, ms) => cloak(g, lerp(o.from.x, o.to.x, step(ms)), lerp(o.from.y, o.to.y, step(ms)), S * 0.5, ms, [FLAME, GOLD, '#ff6a00'], ease.pulse(p, 0.1, 0.85)));
+  st.act(t0, total, (g, _p, ms) => {
+    const e = step(ms);
+    const x = lerp(hand.x, o.to.x, e), y = lerp(hand.y, o.to.y, e);
+    const gather = clamp(ms / o.charge);
+    const grown = ease.out(clamp((ms - o.charge - RUSH_DASH) / o.grind));
+    const r = S * lerp(o.r[0] * (0.15 + 0.85 * ease.out(gather)), o.r[1], grown);
+    if (gather < 1) inflow(g, x, y, r, gather, o.inflowColor);
+    o.draw(g, x, y, r, grown > 0 ? ms * 2.4 : ms);
+  });
+  return t0 + total;
+}
+
 const naruto: HeroFx = {
+  moveAt: rushCharge,
+  knockback: (tier, evolved) => tier === (evolved ? 1 : 2), // kedua Rasenshuriken
+  slide: (tier, evolved) => (rushCharge(tier, evolved) === undefined ? undefined : RUSH_DASH),
   attack(ctx, tier, evolved) {
     const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
     const to = ctx.spot(ctx.target);
@@ -163,83 +218,85 @@ const naruto: HeroFx = {
     const S = from.size;
     const hand = aim(from, to, 0.34);
 
+    // Jubah api oranye menyelimuti penyerang selama jurus wujud kedua.
+    const cloakFor = (dur: number) => st.act(t0, dur, (g, p, ms) => cloak(g, from.x, from.y, S * 0.5, ms, [FLAME, GOLD, '#ff6a00'], ease.pulse(p, 0.15, 0.8)));
+
+    if (!evolved && tier === 0) {
+      // Bola kecil: terkumpul cepat di telapak, lalu dihantamkan sambil menerjang.
+      const end = rush(st, t0, { from, to, charge: rushCharge(tier, evolved)!, grind: 260, r: [0.3, 0.42], draw: blueOrb, inflowColor: ICE, cloaked: false });
+      impact(st, end, to, { colors: [BLUE, ICE], size: 0.95, freeze: 55, rings: 2 });
+      return end;
+    }
+    if (!evolved && tier === 1) {
+      // Kage Bunshin: asap yang sama di Naruto dan klonnya, supaya tidak ketahuan mana yang asli.
+      const squares = [ctx.me.square, ...ctx.after.pieces.filter((x) => x.cloneOf === ctx.me.id).map((x) => x.square)];
+      for (const square of squares) {
+        const at = ctx.spot(square);
+        if (!at) continue;
+        st.act(t0, 800, (g, p) => smokeCloud(g, at.x, at.y, p, S, 4));
+        st.act(t0 + 80, 600, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', '#ffe9a8'], count: 16, speed: S * 0.8, life: 450, seed: 2 }));
+      }
+      st.act(t0 + 60, 900, (g, p) => bang(g, 'KAGE BUNSHIN!', st.w / 2, Math.max(S * 0.6, from.y - S), p, { size: S * 0.34, color: '#ffd84d' }));
+      return t0 + 380;
+    }
     if (!evolved) {
-      if (tier === 0) {
-        // Bola kecil: terkumpul cepat di telapak, ditekan ke lawan dan menggerus sebelum meletus.
-        const end = throwOrb(st, t0, { hand, to, r: [0.26, 0.3, 0.42], charge: 420, fly: 170, grind: 260, draw: blueOrb, inflowColor: ICE, trail: BLUE });
-        impact(st, end, to, { colors: [BLUE, ICE], size: 0.95, freeze: 55, rings: 2 });
-        st.act(t0, 520, (g, p) => glow(g, hand.x, hand.y, S * 0.9 * ease.pulse(p, 0.3, 0.8), BLUE, 0.35));
-        return end;
-      }
-      if (tier === 1) {
-        // Bola raksasa: tenaga lebih lama, hantaman sangat berat.
-        const end = throwOrb(st, t0, { hand, to, r: [0.5, 0.62, 0.9], charge: 700, fly: 190, grind: 380, draw: blueOrb, inflowColor: ICE, trail: BLUE });
-        impact(st, end, to, { colors: [BLUE, ICE, '#ffffff'], size: 1.5, freeze: 90, rings: 3, debris: true });
-        shake(ctx, 7, end);
-        return end;
-      }
-      // Bintang angin: dikumpulkan lama, dilempar, menggerus sambil membesar, lalu meledak dahsyat.
+      // Rasenshuriken: dikumpulkan lama, dibawa menerjang, menggerus sambil membesar, lalu meledak dan melontarkan sekitarnya.
       const wind = (g: CanvasRenderingContext2D, x: number, y: number, r: number, ms: number) => windShuriken(g, x, y, r, ms, { fill: '#ffffff', edge: BLUE, spin: 2.6 });
-      const end = throwOrb(st, t0, { hand, to, r: [0.4, 0.62, 1.05], charge: 760, fly: 220, grind: 300, draw: wind, inflowColor: ICE, trail: BLUE });
+      const end = rush(st, t0, { from, to, charge: rushCharge(tier, evolved)!, grind: 300, r: [0.62, 1.05], draw: wind, inflowColor: ICE, cloaked: false });
       st.act(end - 40, 600, (g, p) => glow(g, to.x, to.y, S * 4 * ease.out(p), '#ffffff', 0.5 * (1 - p)));
       impact(st, end, to, { colors: [ICE, BLUE, '#ffffff'], size: 2.1, freeze: 110, rings: 3, debris: true });
       flash(ctx, '#e8f8ff', end, 0.55);
       shake(ctx, 11, end);
       return end;
     }
-
-    // Wujud kedua: jubah api oranye menyelimuti penyerang selama jurus.
-    const cloakFor = (dur: number) => st.act(t0, dur, (g, p, ms) => cloak(g, from.x, from.y, S * 0.5, ms, [FLAME, GOLD, '#ff6a00'], ease.pulse(p, 0.15, 0.8)));
     if (tier === 0) {
-      // Bola gelap: dipadatkan, lalu ditembakkan sebagai sinar ungu yang bergelombang.
-      cloakFor(1100);
-      const charge = 620;
-      st.act(t0, charge, (g, p, ms) => {
-        const r = S * 0.46 * ease.out(p);
-        inflow(g, hand.x, hand.y, r, p, GOLD, 20, 2);
-        voidOrb(g, hand.x, hand.y, r, ms);
-      });
-      const fire = t0 + charge;
-      st.act(fire, 640, (g, p, ms) => {
-        const ext = ease.out(clamp(p * 4));
-        const fade = p < 0.45 ? 1 : 1 - (p - 0.45) / 0.55;
-        beamLine(g, hand.x, hand.y, to.x, to.y, ext, ms, { layers: [VOID, '#d9b3ff', '#ffffff'], width: S * 0.72 * fade + 2, wobble: S * 0.07, fade });
-        voidOrb(g, hand.x, hand.y, S * 0.46 * (1 - p * 0.7), ms);
-      });
-      const end = fire + 150;
-      impact(st, end, to, { colors: [VOID, GOLD, '#ffffff'], size: 1.7, freeze: 80, rings: 3, debris: true });
-      shake(ctx, 9, end);
+      // Ōdama Rasengan: bola raksasa dibawa menerjang.
+      const end = rush(st, t0, { from, to, charge: rushCharge(tier, evolved)!, grind: 380, r: [0.62, 0.9], draw: blueOrb, inflowColor: ICE, cloaked: true });
+      impact(st, end, to, { colors: [BLUE, ICE, '#ffffff'], size: 1.5, freeze: 90, rings: 3, debris: true });
+      shake(ctx, 7, end);
       return end;
     }
     if (tier === 1) {
-      // Lengan energi: menjulur berliuk, mencengkeram, lalu menarik kembali.
-      cloakFor(1000);
-      st.act(t0, 1000, (g, p, ms) => {
-        const out = ease.out(clamp(p / 0.3));
-        const back = ease.io(clamp((p - 0.55) / 0.45));
-        const ext = Math.max(0.02, out * (1 - back * 0.92));
-        chakraArm(g, hand.x, hand.y, to.x, to.y, ext, ms, { colors: [FLAME, GOLD, '#fff3b0'], width: S * 0.34, grip: p > 0.3 ? 1 : 0 });
-      });
-      const grab = t0 + 300;
-      st.act(grab, 500, (g, p) => shockRing(g, to.x, to.y, p, S * 1.2, GOLD, 5));
-      st.act(grab, 600, (g, ms) => burst(g, to.x, to.y, ms, { colors: [FLAME, GOLD], count: 18, speed: S * 0.9, life: 450, seed: 12 }));
-      st.freeze(grab, 50);
-      return t0 + 400;
+      // Rasenshuriken Bijū: chakra bijū yang muncul diacak (hanya tampilan, jadi boleh beda antar layar).
+      const beast = BIJUU[Math.floor(Math.random() * BIJUU.length)]!;
+      cloakFor(1700);
+      st.act(t0 + 150, 1100, (g, p) => bang(g, beast.name, st.w / 2, Math.max(S * 0.6, from.y - S), p, { size: S * 0.36, color: beast.color }));
+      const wind = (g: CanvasRenderingContext2D, x: number, y: number, r: number, ms: number) => windShuriken(g, x, y, r, ms, { fill: '#fff3b0', edge: beast.color, spin: 2.2 });
+      const end = throwOrb(st, t0, { hand, to, r: [0.5, 0.8, 1.3], charge: 780, fly: 240, grind: 320, draw: wind, inflowColor: beast.light, trail: beast.color });
+      st.act(end - 40, 700, (g, p) => glow(g, to.x, to.y, S * 5 * ease.out(p), beast.light, 0.6 * (1 - p)));
+      impact(st, end, to, { colors: [beast.color, beast.light, '#ffffff'], size: 2.5, freeze: 120, rings: 4, debris: true });
+      flash(ctx, beast.light, end, 0.6);
+      shake(ctx, 13, end);
+      return end;
     }
-    // Bintang angin oranye raksasa.
-    cloakFor(1700);
-    const wind = (g: CanvasRenderingContext2D, x: number, y: number, r: number, ms: number) => windShuriken(g, x, y, r, ms, { fill: '#fff3b0', edge: FLAME, spin: 2.2 });
-    const end = throwOrb(st, t0, { hand, to, r: [0.5, 0.8, 1.3], charge: 780, fly: 240, grind: 320, draw: wind, inflowColor: GOLD, trail: FLAME });
-    st.act(t0, 900, (g, p) => lightPillar(g, from.x, from.y + S * 0.3, p, S * 0.8, S * 3, FLAME));
-    st.act(end - 40, 700, (g, p) => glow(g, to.x, to.y, S * 5 * ease.out(p), GOLD, 0.6 * (1 - p)));
-    impact(st, end, to, { colors: [FLAME, GOLD, '#ffffff'], size: 2.5, freeze: 120, rings: 4, debris: true });
-    flash(ctx, '#ffd27a', end, 0.6);
+    // Bijūdama: bola hitam dipadatkan, lalu ditembakkan menembus barisan.
+    const reach = (x: Point) => Math.hypot(x.x - from.x, x.y - from.y);
+    const last = ctx.victims.map((v) => ctx.spot(v.square)).filter((x): x is Point => !!x).reduce((far, x) => (reach(x) > reach(far) ? x : far), to);
+    const mouth = aim(from, to, 0.55);
+    const charge = 1000;
+    cloakFor(1900);
+    st.act(t0 + 200, charge - 200, (g, p, ms) => {
+      const r = S * 0.55 * ease.out(p);
+      inflow(g, mouth.x, mouth.y, r, p, GOLD, 22, 2);
+      voidOrb(g, mouth.x, mouth.y, r, ms);
+    });
+    const fire = t0 + charge;
+    st.act(fire, 700, (g, p, ms) => {
+      const ext = ease.out(clamp(p * 4));
+      const fade = p < 0.45 ? 1 : 1 - (p - 0.45) / 0.55;
+      beamLine(g, mouth.x, mouth.y, last.x, last.y, ext, ms, { layers: [VOID, '#ff7a3a', '#ffffff'], width: S * 0.95 * fade + 2, wobble: S * 0.08, fade });
+      voidOrb(g, lerp(mouth.x, last.x, ext), lerp(mouth.y, last.y, ext), S * 0.5 * fade, ms);
+    });
+    const end = fire + 180;
+    impact(st, end, to, { colors: [VOID, FLAME, '#ffffff'], size: 1.8, freeze: 100, rings: 3, debris: true });
+    if (last !== to) impact(st, end + 120, last, { colors: [VOID, FLAME, '#ffffff'], size: 1.5, freeze: 60, rings: 2, debris: true });
+    flash(ctx, '#d9b3ff', end, 0.55);
     shake(ctx, 13, end);
-    return end;
+    return end + 120;
   },
 
   move(ctx) {
-    // Klon: maju dua petak sekaligus. Kepulan asap di asal, di tengah, dan di tujuan, plus bayangan klon.
+    // Maju dua petak sekaligus. Kepulan asap di asal, di tengah, dan di tujuan, plus bayangan klon.
     const [dx, dy] = delta(ctx.me.square, ctx.target);
     if (dx !== 0 || Math.abs(dy) !== 2) return false;
     const from = ctx.spot(ctx.me.square);
@@ -254,7 +311,6 @@ const naruto: HeroFx = {
     st.act(t + 70, 700, (g, p) => smokeCloud(g, mid.x, mid.y, p, S * 0.8, 9));
     st.act(t + 150, 700, (g, p) => smokeCloud(g, to.x, to.y, p, S * 0.95, 14));
     st.act(t + 150, 600, (g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#ffe9a8'], count: 16, speed: S * 0.8, life: 450, seed: 2 }));
-    st.act(t + 220, 900, (g, p) => bang(g, 'CLONE!', to.x, to.y - S * 0.7, p, { size: S * 0.34, color: '#ffd84d' }));
     return true;
   },
 
@@ -299,7 +355,43 @@ const GOLD_HOT = '#ffd27a';
 
 interface SlashSpec { delay: number; angle: number; length: number; width?: number; curve?: number }
 
+/** Roda Air: ancang-ancang lalu berguling (ms); avatar ikut lewat moveAt/slide. */
+const WHEEL = { charge: 260, roll: 480 };
+
+/** Tebasan air melingkar: sabit tebal di ujung bilah, meruncing ke ekornya. `head` = sudut ujung, `sweep` = panjang busur. */
+function waterArc(g: CanvasRenderingContext2D, x: number, y: number, r: number, head: number, sweep: number, dir: number) {
+  if (sweep <= 0.05) return;
+  const steps = 36;
+  for (const [color, width, out] of [[DEEP, 0.5, 1.06], [WATER, 0.34, 1.02], [FOAM, 0.13, 1]] as const) {
+    g.fillStyle = color;
+    g.beginPath();
+    for (let i = 0; i <= steps; i++) {
+      const a = head - dir * sweep * (1 - i / steps);
+      g.lineTo(x + Math.cos(a) * r * out, y + Math.sin(a) * r * out);
+    }
+    for (let i = steps; i >= 0; i--) {
+      const a = head - dir * sweep * (1 - i / steps);
+      const rr = r * (out - width * (i / steps) ** 1.6);
+      g.lineTo(x + Math.cos(a) * rr, y + Math.sin(a) * rr);
+    }
+    g.closePath();
+    g.fill();
+  }
+  // Buih terlempar di sepanjang busur.
+  g.fillStyle = FOAM;
+  for (let i = 1; i <= 7; i++) {
+    const a = head - dir * sweep * (i / 8);
+    const rr = r * (1.14 + (i % 3) * 0.08);
+    g.beginPath();
+    g.arc(x + Math.cos(a) * rr, y + Math.sin(a) * rr, r * 0.055 * (1 - i / 10), 0, TAU);
+    g.fill();
+  }
+}
+
 const tanjiro: HeroFx = {
+  moveAt: (tier, evolved) => (!evolved && tier === 1 ? WHEEL.charge : undefined),
+  slide: (tier, evolved) => (!evolved && tier === 1 ? WHEEL.roll : undefined),
+
   attack(ctx, tier, evolved) {
     const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
     const to = ctx.spot(ctx.target);
@@ -318,6 +410,39 @@ const tanjiro: HeroFx = {
     const ang = Math.atan2(to.y - from.y, to.x - from.x);
     const ux = Math.cos(ang);
     const uy = Math.sin(ang);
+
+    if (!evolved && tier === 1) {
+      const land = ctx.spot(ctx.meAfter?.square ?? ctx.target) ?? to;
+      const { charge, roll } = WHEEL;
+      // Sama dengan kurva luncur avatar di fx.ts.
+      const step = (ms: number) => 1 - (1 - clamp((ms - charge) / roll)) ** 2;
+      const spinDir = ux < 0 ? -1 : 1;
+      // Bilah air berputar dua kali mengelilingi Tanjiro selama ia berguling.
+      st.act(t0, charge + roll + 160, (g, p, ms) => {
+        const e = step(ms);
+        const x = lerp(from.x, land.x, e), y = lerp(from.y, land.y, e);
+        const spin = clamp((ms - charge * 0.5) / (roll + charge * 0.5));
+        g.globalAlpha = ease.pulse(p, 0.08, 0.82);
+        glow(g, x, y, S * 1.2, WATER, 0.3);
+        waterArc(g, x, y, S * 0.95, -Math.PI / 2 + spinDir * spin * TAU * 2, Math.min(TAU * 0.8, spin * TAU * 2), spinDir);
+      });
+      // Avatar ikut berputar bersama tebasannya.
+      ctx.board.querySelector<HTMLElement>(`[data-square="${ctx.meAfter?.square ?? ctx.target}"] .portrait`)
+        ?.animate([{ rotate: '0deg' }, { rotate: `${spinDir * 720}deg` }], { delay: (t0 + charge) * SLOW, duration: roll * SLOW, easing: 'cubic-bezier(.25,.46,.45,.94)' });
+      // Kena: saat bilah melewati petak target.
+      const part = clamp(Math.hypot(to.x - from.x, to.y - from.y) / (Math.hypot(land.x - from.x, land.y - from.y) || 1));
+      const hit = t0 + charge + roll * (1 - Math.sqrt(1 - part * 0.95));
+      // Tanpa hit-stop: kanvas melambat tapi avatar tidak, jadi tebasannya akan tertinggal.
+      // Lingkaran tebasan penutup di target: menyapu satu putaran penuh lalu memudar.
+      st.act(hit - 60, 460, (g, p) => {
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+        const k = ease.out(clamp(p * 1.7));
+        waterArc(g, to.x, to.y, S * 1.35, ang + Math.PI + spinDir * k * TAU, k * TAU * 0.92, spinDir);
+      });
+      st.act(hit, 1000, (g, ms) => droplets(g, to.x, to.y, ms, { colors: [WATER, FOAM, DEEP], count: 28, speed: S * 1.9, size: S * 0.06, seed: 7 }));
+      st.act(t0 + charge + roll, 800, (g, p) => ripple(g, land.x, land.y + S * 0.12, p, S * 1.4, WATER, 3));
+      return hit;
+    }
 
     // 1. Aba-aba: lingkaran energi berputar di kaki penyerang, tenaga terkumpul.
     st.act(t0, 330, (g, p, ms) => {
@@ -410,12 +535,12 @@ const tanjiro: HeroFx = {
       }
     }
 
-    // 4. Hantaman: hit-stop, riak di papan, kabut/asap, tetesan atau bara, dan garis kecepatan.
+    // 4. Hantaman: hit-stop, riak di papan, kabut/asap (tidak di serangan 1), tetesan atau bara, dan garis kecepatan.
     st.freeze(end, tier === 2 ? 100 : 55);
     st.act(end, 900, (g, p) => ripple(g, to.x, to.y + S * 0.12, p, S * (1.1 + tier * 0.45), main, 3 + tier));
     st.act(end, 650, (g, p) => shockRing(g, to.x, to.y, p, S * (0.9 + tier * 0.5), pale, 4 + tier));
     st.act(end, 420, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.25, outer: S * (1.3 + tier * 0.5), color: pale, count: 28 + tier * 10, width: 2, seed: 41 }));
-    st.act(end, 760, (g, p) => smokeCloud(g, to.x, to.y, p, S * (0.8 + tier * 0.2), 31, fire ? '#ffd9b0' : '#d8fffa'));
+    if (tier > 0) st.act(end, 760, (g, p) => smokeCloud(g, to.x, to.y, p, S * (0.8 + tier * 0.2), 31, fire ? '#ffd9b0' : '#d8fffa'));
     if (fire) {
       st.act(end, 1100, (g, ms) => embers(g, to.x, to.y + S * 0.2, ms, { colors: [pale, mid, main], count: 20 + tier * 8, width: S * (0.8 + tier * 0.3), rise: S * (1.1 + tier * 0.5), size: S * 0.12 }));
       st.act(end, 900, (g, ms) => flames(g, to.x, to.y + S * 0.3, ms, { colors: [pale, mid, main], width: S * (0.6 + tier * 0.3), rise: S * (0.9 + tier * 0.4), size: S * 0.14, count: 18, life: 600, alpha: 1 - ms / 900 }));

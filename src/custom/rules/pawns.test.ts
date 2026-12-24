@@ -39,11 +39,12 @@ describe('aturan Pion roster', () => {
     state = wait(state);
     state = apply(state, move('c3', 'c4'));
     state = wait(state);
-    // Ōdama Rasengan (Serangan 2): tangkap + dorong musuh di belakangnya, 2 energi.
-    state = apply(state, moveWith(1, 'c4', 'd5'));
+    // Kage Bunshin (Serangan 2): panggil klon, 2 energi, Naruto tidak pindah.
+    state = apply(state, { kind: 'attack', from: 'c4', targets: ['c4'], tier: 1 });
     expect(state.energy.w).toBe(10 - 2);
-    expect(at(state, 'e6')).toBeUndefined();
-    expect(at(state, 'f7')).toBeDefined();
+    expect(state.pieces.filter((p) => p.hero === 'naruto')).toHaveLength(2);
+    state = wait(state);
+    state = apply(state, move('c4', 'd5'));
     state = wait(state);
     state = apply(state, move('d5', 'd6'));
     state = wait(state);
@@ -139,10 +140,16 @@ describe('aturan Pion roster', () => {
     expect(state.pieces.some((p) => p.hero === 'gon')).toBe(false);
   });
 
+  it('Roda Air mendarat di belakang target, atau di petak target kalau terhalang', () => {
+    const roll = (extra: string[]) => apply(setup([...KINGS, 'wp e3 tanjiro', 'bp f4', ...extra]), moveWith(1, 'e3', 'f4'));
+    expect(at(roll([]), 'g5')?.hero).toBe('tanjiro');
+    expect(at(roll(['bp g5']), 'f4')?.hero).toBe('tanjiro');
+  });
+
   it('Raja tidak ikut mati karena efek tambahan', () => {
     let state = setup(['wk a1', 'wp e4 naruto', 'bp f5', 'bk g5']);
     state = apply(state, moveWith(2, 'e4', 'f5'));
-    expect(at(state, 'g5')?.type).toBe('k');
+    expect(state.pieces.some((p) => p.type === 'k' && p.color === 'b')).toBe(true); // terpental, tidak mati
     expect(state.winner).toBeNull();
   });
 

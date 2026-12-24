@@ -214,8 +214,12 @@ function effectText(e: Effect): string {
       return e.what === 'pawn'
         ? tr('Revive 1 fallen allied Pawn next to it', 'Hidupkan 1 Pion sekutu yang gugur di sebelahnya')
         : tr('Revive 1 fallen ally (not Queen/King) near its home square', 'Hidupkan 1 sekutu yang gugur (bukan Ratu/Raja) di dekat petak awalnya');
+    case 'through':
+      return tr('Lands 1 square beyond the target, if it is empty', 'Mendarat 1 petak di belakang target, kalau kosong');
     case 'die':
       return tr('It dies too', 'Dirinya ikut mati');
+    case 'clone':
+      return tr(`A clone appears next to it for ${turns(e.turns)}; the first attack on either one hits the clone`, `Klon muncul di sebelahnya selama ${turns(e.turns)}; serangan pertama ke salah satunya mengenai klon`);
   }
 }
 

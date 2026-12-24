@@ -74,6 +74,9 @@ export interface Piece {
   wall?: number;
   /** Panggilan (Death Knight): hilang saat ply mencapai nilai ini. */
   summonEnd?: number;
+  /** Kage Bunshin: klon hilang pada ply ini; `cloneOf` = id aslinya. */
+  clone?: number;
+  cloneOf?: number;
   /** Death Note: mati saat hitungan ini habis (giliran pemiliknya). */
   doomLeft?: number;
   /** Sudah pernah kena Geass. */
@@ -234,7 +237,7 @@ function attackInfo(state: State, piece: Piece, tier: number): AttackInfo | null
   if (!form || !form.attacks[tier]) return null;
   const cost = attackCost(form.attacks[tier], tier, form.passives.some((p) => p.p === 'cooldown'));
   const hushed = tier === 2 && state.pieces.some((p) => p.color !== piece.color && distance(p.square, piece.square) === 1 && has(p, 'hush'));
-  return { tier, attack: form.attacks[tier], cost, ready: state.energy[piece.color] >= cost && !hushed && !((piece.sealed || piece.summonEnd) && tier > 0) }; // Death Knight hanya tangkapan biasa
+  return { tier, attack: form.attacks[tier], cost, ready: state.energy[piece.color] >= cost && !hushed && !((piece.sealed || piece.summonEnd || piece.clone) && tier > 0) }; // klon & Death Knight hanya tangkapan biasa
 }
 
 const VALUE: Record<PieceType, number> = { p: 100, n: 320, b: 340, r: 380, q: 800, k: 2000 };
@@ -493,6 +496,8 @@ function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): stri
       // Kebangkitan pilihan: satu aksi per sekutu gugur ('dead:id'); kalau belum ada, tetap bisa dipakai pada diri.
       const chosen = next.attack.effects?.some((x) => x.e === 'revive' && x.what === 'chosen');
       const dead = chosen ? revivable(state, piece.color) : [];
+      // Satu klon saja, dan butuh petak kosong di sebelahnya.
+      if (next.attack.effects?.some((x) => x.e === 'clone') && (state.pieces.some((p) => p.cloneOf === piece.id) || neighbors(piece.square).every((s) => pieceAt(state, s)))) return [];
       return dead.length ? dead.map((p) => [`dead:${p.id}`]) : [[piece.square]];
     }
     case 'dash':
@@ -687,6 +692,17 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
   if (target.counterLeft && blow.by && blow.by.color !== target.color && !blow.reflected) {
     kill(state, blow.by, { by: target, color: target.color, direct: false, sure: true, reflected: true }, back);
     return 'saved';
+  }
+  // Kage Bunshin: serangan pertama ke Naruto maupun klonnya selalu mengenai klon.
+  if (target.clone) {
+    state.pieces = state.pieces.filter((p) => p !== target);
+    return 'dead';
+  }
+  const twin = state.pieces.find((p) => p.cloneOf === target.id);
+  if (twin) {
+    // Aslinya pindah ke tempat klon, jadi yang tampak mati persis petak yang diserang.
+    state.pieces = [...state.pieces.filter((p) => p !== target && p !== twin), { ...target, id: twin.id, square: twin.square }];
+    return 'dead';
   }
   if (!blow.sure) {
     const guardian = target.hero && alliesOf(state, target).find((a) => distance(a.square, target.square) === 1 && has(a, 'takeHit')?.ally === target.hero);
@@ -1033,6 +1049,16 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         }
         break;
       }
+      case 'clone': {
+        const square = neighbors(me.square).find((s) => !pieceAt(state, s));
+        if (square) state.pieces.push({ ...me, id: newId(state), square, home: square, clone: state.ply + effect.turns * 2, cloneOf: me.id });
+        break;
+      }
+      case 'through': {
+        const beyond = ctx.dir && offset(ctx.target, ctx.dir);
+        if (beyond && !pieceAt(state, beyond)) me.square = beyond;
+        break;
+      }
       case 'die':
         kill(state, me, { by: null, color: other(color), direct: true, sure: true }, ctx.back);
         break;
@@ -1150,7 +1176,7 @@ function endTurn(state: State) {
         if (!p.doomLeft) kill(state, p, { by: null, color: next, direct: false, sure: true, noRevive: true }, back);
       }
       // Tembok dan Death Knight habis waktunya.
-      if ((p.wall && state.ply + 1 >= p.wall) || (p.summonEnd && state.ply + 1 >= p.summonEnd)) {
+      if ((p.wall && state.ply + 1 >= p.wall) || (p.summonEnd && state.ply + 1 >= p.summonEnd) || (p.clone && state.ply + 1 >= p.clone)) {
         state.pieces = state.pieces.filter((x) => x.id !== p.id);
       }
     }
@@ -1178,6 +1204,8 @@ function endTurn(state: State) {
 }
 
 function evolve(state: State, piece: Piece, allowBonus: boolean) {
+  // Aslinya berubah wujud: klonnya buyar supaya tidak jadi penanda.
+  state.pieces = state.pieces.filter((p) => p.cloneOf !== piece.id);
   Object.assign(piece, { evolved: true, promoted: true, tier: 0, mark: state.lost[piece.color], evolvedPly: state.ply, evolveNow: false });
   const freed = alliesOf(state, piece).filter((a) => {
     const free = has(a, 'freeStep');
@@ -1191,7 +1219,7 @@ function settle(state: State, allowBonus: boolean) {
   for (const piece of state.pieces) {
     if (piece.square !== piece.home) piece.moved = true;
     const rule = piece.type === 'p' && piece.hero ? PAWN_RULES[piece.hero] : undefined;
-    if (!rule || piece.evolved || piece.noEvolve) continue;
+    if (!rule || piece.evolved || piece.noEvolve || piece.clone) continue;
     const ready =
       piece.evolveNow ||
       piece.square[1] === lastRank(piece.color) ||
@@ -1199,7 +1227,7 @@ function settle(state: State, allowBonus: boolean) {
         'captures' in w ? (piece.captures ?? 0) >= w.captures
         : 'revived' in w ? piece.revived
         : 'alliesLost' in w ? state.lost[piece.color] >= w.alliesLost
-        : 'lastStanding' in w ? state.pieces.filter((p) => p.color === piece.color && p.type !== 'k' && !p.wall && !p.summonEnd).length === 1
+        : 'lastStanding' in w ? state.pieces.filter((p) => p.color === piece.color && p.type !== 'k' && !p.wall && !p.summonEnd && !p.clone).length === 1
         : false,
       );
     if (ready) evolve(state, piece, allowBonus);

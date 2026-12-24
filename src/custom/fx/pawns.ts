@@ -1,12 +1,13 @@
 // Efek jurus Pion beserta wujud evolusinya (Naruto, Tanjiro, dan Deku ada di heroes.ts).
 // Tiap jurus dirakit dari potongan efek bersama, diberi warna dan bentuk khas karakternya.
 // Semuanya abstrak dan digambar prosedural di kanvas.
+import { evolve } from './evolve';
 import type { HeroFx } from './heroes';
 import {
-  bladeLine, burst, clamp, debris, ease, embers, flames, glow, lerp, lightPillar, rgba, rng,
+  bladeLine, burst, clamp, debris, ease, flames, glow, lerp, lightPillar, rgba, rng,
   shockRing, smokeCloud, speedLines, spiralOrb, vortex, type Stage,
 } from './canvas';
-import { flash, ghost, shake, words, type FxContext, type Point } from './kit';
+import { flash, ghost, shake, type FxContext, type Point } from './kit';
 import { chain, darkSlash, fist, hit, polar, scene, starburst, title, veil, weapon } from './queens';
 import { beamShot, charge, dome, newShields, sparks, strike, swingArc, tiger, titan, windCone } from './rooks';
 import { crow, iceSpire, magicCircle } from './bishops';
@@ -1358,26 +1359,7 @@ function perform(ctx: FxContext, m: Move, tier: number) {
   return end;
 }
 
-/** Perubahan wujud: pilar cahaya, pusaran aura, dan nama wujud baru. */
-function transform(color: string, form: string): NonNullable<HeroFx['evolve']> {
-  return (ctx, _piece, at, delay) => {
-    const st = ctx.stage(), S = at.size;
-    veil(st, delay, 1500, '#08040c', 0.5);
-    st.act(delay, 1300, (g, p, ms) => {
-      lightPillar(g, at.x, at.y + S * 0.4, p, S * 0.8, S * 6, color);
-      vortex(g, at.x, at.y + S * 0.45, p, ms, S * 1.3, S * 2.8, [color, '#ffffff']);
-      flames(g, at.x, at.y + S * 0.45, ms, { colors: [color, color, '#ffffff'], width: S * 1.2, rise: S * 2, size: S * 0.12, count: 16, alpha: ease.pulse(p, 0.2, 0.7) * 0.8 });
-    });
-    st.act(delay + 100, 1200, (g, ms) => embers(g, at.x, at.y + S * 0.5, ms, { colors: [color, '#ffffff'], count: 30, width: S * 1.8, rise: S * 3, size: S * 0.07, life: 900 }));
-    for (let i = 0; i < 3; i++) st.act(delay + 450 + i * 120, 600, (g, p) => shockRing(g, at.x, at.y, p, S * (1.6 + i * 0.6), i % 2 ? '#ffffff' : color, 7));
-    title(st, delay + 500, form, st.w / 2, clamp(at.y - S * 1.3, S * 0.8, st.h - S), S, color, 0.42);
-    words(ctx, at, 'EVOLVE!', { color, delay: delay + 300 });
-    flash(ctx, color, delay + 450, 0.45);
-    shake(ctx, 9, delay + 450);
-  };
-}
-
 export const pawns: Record<string, HeroFx> = Object.fromEntries(Object.entries(PAWNS).map(([id, pawn]) => [id, {
   attack: (ctx, tier, evolved) => perform(ctx, (evolved ? pawn.evo : pawn.base)[tier]!, tier),
-  evolve: transform(pawn.color, pawn.form),
+  evolve: (ctx, _piece, at, delay) => evolve(ctx, id, pawn.form, pawn.color, at, delay),
 } satisfies HeroFx]));

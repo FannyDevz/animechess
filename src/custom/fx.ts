@@ -136,15 +136,16 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     target.style.zIndex = '3';
     const mover = piece.id === me.id;
     // Penyerang tiba saat pukulan mendarat; yang terdorong bergerak sesudahnya.
-    const after = !custom ? undefined : typeof hero?.moveAt === 'function' ? hero.moveAt(slot) : hero?.moveAt; // menunggu seluruh efek selesai
-    const slide = custom ? hero?.slide?.(slot) : undefined;
-    const arrive = after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
+    const after = !custom ? undefined : typeof hero?.moveAt === 'function' ? hero.moveAt(slot, caster.evolved) : hero?.moveAt; // menunggu seluruh efek selesai
+    const slide = custom ? hero?.slide?.(slot, caster.evolved) : undefined;
+    const knocked = custom && !mover && !!hero?.knockback?.(slot, caster.evolved);
+    const arrive = knocked ? impact : after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
     portrait.animate(
       [
         { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${mover && power >= 0 ? 1.15 : 1})` },
         { transform: 'translate(0, 0) scale(1)' },
       ],
-      { duration: slide ?? (mover ? 260 : 320), delay: arrive, easing: slide ? 'cubic-bezier(.25,.46,.45,.94)' : 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' },
+      { duration: knocked ? 320 : slide ?? (mover ? 260 : 320), delay: arrive, easing: slide ? 'cubic-bezier(.25,.46,.45,.94)' : 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' },
     ).finished.then(() => (target.style.zIndex = ''), () => {});
   }
 
@@ -248,11 +249,33 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     if (piece.evolved && !old.evolved) {
       const at = spot(piece.square);
       const own = piece.hero ? HERO_FX[piece.hero]?.evolve : undefined;
+      // Potret lama ditahan selama ancang-ancang, lalu diganti saat tertutup kilatan.
+      const face = cell(piece.square)?.querySelector<HTMLElement>('.portrait');
+      if (at && face) {
+        const swap = impact + 350 + 420;
+        const evolvedArt = face.innerHTML;
+        face.innerHTML = art(old);
+        setTimeout(() => (face.innerHTML = evolvedArt), swap * SLOW);
+      }
       if (at && own) own(ctx, piece, at, impact + 350);
       else if (at) {
         aura(ctx, at, { colors: ['#ffe066', '#fff3b0', '#ffb703'], delay: impact + 350 });
         words(ctx, at, 'EVOLVE!', { color: '#ffd84d', delay: impact + 450 });
       }
+      // Kilatan penutup: digambar paling akhir supaya berada di atas animasi evolusinya.
+      if (at) ctx.stage().act(impact + 350 + 420 - 260, 620, (g, p) => {
+        const r = at.size * 0.85;
+        const light = g.createRadialGradient(at.x, at.y, 0, at.x, at.y, r);
+        light.addColorStop(0, '#ffffff');
+        light.addColorStop(0.65, '#ffffff');
+        light.addColorStop(1, 'rgba(255,240,190,0)');
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = Math.min(1, Math.sin(Math.PI * p) * 1.8);
+        g.fillStyle = light;
+        g.beginPath();
+        g.arc(at.x, at.y, r, 0, Math.PI * 2);
+        g.fill();
+      });
     }
   }
 

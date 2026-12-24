@@ -462,60 +462,6 @@ export function beamLine(
   glow(g, hx, hy, o.width * 1.3, o.layers[1], 0.9 * (o.fade ?? 1));
 }
 
-/** Lengan chakra dengan telapak bercakar di ujungnya. `ext` = panjang terjulur (0–1). */
-export function chakraArm(
-  g: CanvasRenderingContext2D, x1: number, y1: number, x2: number, y2: number, ext: number, ms: number,
-  o: { colors: [string, string, string]; width: number; grip?: number },
-) {
-  const len = Math.hypot(x2 - x1, y2 - y1);
-  const dirx = (x2 - x1) / len;
-  const diry = (y2 - y1) / len;
-  const nx = -diry;
-  const ny = dirx;
-  const at = (t: number): [number, number] => {
-    const sway = Math.sin(t * Math.PI * 2 + ms / 90) * o.width * 0.35 * t;
-    return [lerp(x1, x2, t * ext) + nx * sway, lerp(y1, y2, t * ext) + ny * sway];
-  };
-  const steps = 26;
-  add(g);
-  for (let i = 0; i <= steps; i++) {
-    const t = i / steps;
-    const [px, py] = at(t);
-    const rr = o.width * (0.55 + 0.45 * t) * 0.5;
-    glow(g, px, py, rr * 2.6, o.colors[0], 0.5);
-    g.fillStyle = rgba(o.colors[1], 0.9);
-    g.beginPath();
-    g.arc(px, py, rr, 0, TAU);
-    g.fill();
-    g.fillStyle = rgba(o.colors[2], 0.9);
-    g.beginPath();
-    g.arc(px, py, rr * 0.5, 0, TAU);
-    g.fill();
-  }
-  // Telapak dan lima jari bercakar.
-  const [hx, hy] = at(1);
-  const grip = o.grip ?? 0;
-  const spread = lerp(0.95, 0.15, grip);
-  const fingerLen = o.width * lerp(1.5, 0.8, grip);
-  for (let f = 0; f < 5; f++) {
-    const a = Math.atan2(diry, dirx) + (f - 2) * spread * 0.5;
-    const tx = hx + Math.cos(a) * fingerLen;
-    const ty = hy + Math.sin(a) * fingerLen;
-    g.strokeStyle = rgba(o.colors[1], 0.95);
-    g.lineWidth = o.width * 0.22;
-    g.lineCap = 'round';
-    g.beginPath();
-    g.moveTo(hx, hy);
-    g.lineTo(tx, ty);
-    g.stroke();
-    g.fillStyle = rgba('#ffffff', 0.95);
-    g.beginPath();
-    g.arc(tx, ty, o.width * 0.11, 0, TAU);
-    g.fill();
-  }
-  glow(g, hx, hy, o.width * 1.4, o.colors[2], 0.8);
-}
-
 /** Tebasan melengkung bergaya anime: bulan sabit yang lancip di kedua ujung dan paling tebal di tengah, menyapu cepat. */
 export function slash(g: CanvasRenderingContext2D, x: number, y: number, p: number, o: { length: number; angle: number; color: string; width?: number; curve?: number }) {
   add(g);

@@ -92,21 +92,21 @@ export interface RosterKing {
 export const ROSTER_PAWNS: RosterPawn[] = [
   {
     id: 'naruto', piece: 'p', name: 'Naruto Uzumaki', anime: 'Naruto', role: 'attacker',
-    movement: tr('Shadow Clone: once per match may advance 2 squares.', 'Kage Bunshin: 1× per pertandingan boleh maju 2 petak.'),
+    movement: tr('Once per match may advance 2 squares.', '1× per pertandingan boleh maju 2 petak.'),
     attacks: [
       tr('Rasengan — capture the target.', 'Rasengan — tangkap target.'),
-      tr('Big Ball Rasengan — capture the target + Push 1 enemy behind it 1 square.', 'Ōdama Rasengan — tangkap target + Dorong 1 musuh di belakangnya 1 petak.'),
-      tr('Rasenshuriken — capture the target + 1 adjacent enemy (not the King) also dies.', 'Rasenshuriken — tangkap target + 1 musuh (bukan Raja) di sebelah target ikut mati.'),
+      tr('Kage Bunshin — a clone appears next to Naruto for 2 turns. The first attack on either one hits the clone.', 'Kage Bunshin — klon muncul di sebelah Naruto selama 2 giliran. Serangan pertama ke salah satunya mengenai klon.'),
+      tr('Rasenshuriken — capture the target + enemies next to it are knocked back 1 square.', 'Rasenshuriken — tangkap target + musuh di sekitarnya terpental 1 petak.'),
     ],
     passive: tr('Never Give Up: if he is your only piece besides the King, he evolves at once.', 'Pantang Menyerah: jika menjadi satu-satunya bidak sekutu selain Raja, langsung berevolusi.'),
     evolution: {
       id: 'naruto_evo', name: tr('Naruto Tailed Beast Mode (Kurama)', 'Naruto Mode Bijū (Kurama)'),
       condition: tr('Reach the last rank. OR 3 captures.', 'Mencapai baris terakhir. ATAU sudah 3× menangkap.'),
-      movement: tr('Like a Queen, up to 4 squares.', 'Seperti Ratu, maks 4 petak.'),
+      movement: tr('Like a Queen.', 'Seperti Ratu.'),
       attacks: [
-        tr('Tailed Beast Bomb — Shoot straight 4 squares.', 'Bijūdama — Tembak lurus 4 petak (tangkap musuh pertama tanpa pindah).'),
-        tr('Chakra Arm — Pull 1 enemy within 3 squares next to Naruto, then capture it.', 'Tangan Chakra — Tarik 1 musuh dalam 3 petak ke sebelah Naruto lalu tangkap.'),
-        tr('Tailed Beast Rasenshuriken — capture the target + up to 2 enemies (not the King) in a 3×3 area.', 'Rasenshuriken Bijū — tangkap target + maks 2 musuh (bukan Raja) di area 3×3.'),
+        tr('Big Ball Rasengan — capture the target.', 'Ōdama Rasengan — tangkap target.'),
+        tr('Tailed Beast Rasenshuriken — capture the target + enemies next to it are knocked back 1 square.', 'Rasenshuriken Bijū — tangkap target + musuh di sekitarnya terpental 1 petak.'),
+        tr('Tailed Beast Bomb — Fire at an enemy + up to 3 more behind it die.', 'Bijūdama — Tembak musuh + maks 3 musuh di belakangnya ikut mati.'),
       ],
       passive: tr("Kurama's Chakra: immune to Freeze and Mind Control.", 'Chakra Kurama: kebal Beku dan Kontrol Pikiran.'),
     },
@@ -116,7 +116,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('May also capture sideways (left/right).', 'Boleh menangkap ke samping kiri/kanan (selain serong depan).'),
     attacks: [
       tr('Water Surface Slash — capture the target.', 'Tebasan Permukaan Air — tangkap target.'),
-      tr('Water Wheel — capture the target, then may step back 1 square.', 'Roda Air — tangkap target lalu boleh mundur 1 petak.'),
+      tr('Water Wheel — roll through: capture the target and land 1 square beyond it, if empty.', 'Roda Air — berguling menembus: tangkap target lalu mendarat 1 petak di belakangnya, kalau kosong.'),
       tr('Dance of the Fire God — capture the target + the next enemy on the same line (max 1).', 'Tarian Dewa Api — tangkap target + musuh berikutnya di garis yang sama (maks 1).'),
     ],
     passive: tr('Keen Nose: immune to Illusion.', 'Penciuman Tajam: kebal Ilusi.'),

@@ -30,19 +30,19 @@ export const PAWN_RULES: Record<string, PawnRule> = {
   naruto: {
     ...form(
       [pawnMove, step(FORWARD, 2, { mode: 'move', once: 'bunshin' })],
-      [plain, atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(capture, { e: 'kill', who: 'nearTarget', n: 1 })],
+      [plain, atk({ kind: 'self' }, { e: 'clone', turns: 2 }), atk(capture, { e: 'push', who: 'nearTarget', dist: 1 })],
     ),
     evolveWhen: [{ lastStanding: true }, { captures: 3 }],
     evolution: form(
       [queen(4)],
-      [atk(shoot(STRAIGHT, 4)), atk(pull(3)), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
+      [plain, atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(shoot(AROUND, 7, { pierce: 3 }))],
       immune('freeze', 'mind'),
     ),
   },
   tanjiro: {
     ...form(
       [pawnMove, step(SIDE, 1, { mode: 'capture' })],
-      [plain, atk(capture, { e: 'stepBack' }), atk(capture, { e: 'kill', who: 'behind' })],
+      [plain, atk(capture, { e: 'through' }), atk(capture, { e: 'kill', who: 'behind' })],
       immune('illusion'),
     ),
     evolution: form(

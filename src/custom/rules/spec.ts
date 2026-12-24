@@ -104,6 +104,8 @@ export type Effect =
   /** Kembali ke petak sebelum menyerang. */
   | { e: 'return' }
   | { e: 'stepBack' }
+  /** Menembus target: mendarat 1 petak di belakangnya, kalau kosong. */
+  | { e: 'through' }
   | { e: 'selfFreeze'; turns: number }
   | { e: 'selfImmune'; turns: number }
   /** Korban tidak bisa dihidupkan kembali oleh efek apa pun. */
@@ -113,7 +115,9 @@ export type Effect =
   /** Korban (bukan Ratu/Raja) pindah ke pihak penyerang selamanya. */
   | { e: 'convert'; who: Who }
   /** Bidak ini ikut mati. */
-  | { e: 'die' };
+  | { e: 'die' }
+  /** Kage Bunshin: klon di petak kosong sebelahnya, bertahan `turns` giliran. */
+  | { e: 'clone'; turns: number };
 
 export interface Attack {
   hit: Hit;
@@ -227,6 +231,7 @@ function power({ hit, effects = [] }: Attack): number {
       case 'selfFreeze': score -= effect.turns * 0.5; break;
       case 'selfImmune': score += 1; break;
       case 'die': score -= 4; break;
+      case 'clone': score += 1.5; break;
       default: score += 0.5; // cleanse, allyStep, return, stepBack, noRevive
     }
   }

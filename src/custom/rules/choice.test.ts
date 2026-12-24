@@ -23,7 +23,7 @@ describe('memilih jurus saat menangkap', () => {
     const next = apply(s, { kind: 'move', from: 'e3', to: 'f4', tier: -1 });
     expect(next.energy.w).toBe(10);
     expect(at(next, 'f4')?.tier ?? 0).toBe(0);
-    expect(at(next, 'g5')).toBeDefined(); // Ōdama tidak dipakai, jadi tidak ada dorongan atau korban tambahan
+    expect(at(next, 'g5')).toBeDefined(); // tanpa jurus, jadi tidak ada dorongan
   });
 
   it('bebas memilih Serangan 3 langsung, biayanya 4 energi dan urutan lanjut ke 1', () => {
@@ -33,11 +33,28 @@ describe('memilih jurus saat menangkap', () => {
     expect(at(next, 'f4')?.tier ?? 0).toBe(0); // tidak lanjut ke tingkat berikutnya
   });
 
-  it('Serangan 2 dipilih bebas dan memotong 2 energi', () => {
-    const s = setup([...KINGS, 'wp e3 naruto', 'bp f4']);
-    const next = apply(s, { kind: 'move', from: 'e3', to: 'f4', tier: 1 });
+  it('Kage Bunshin memanggil klon; serangan pertama ke Naruto mengenai klon', () => {
+    const s = setup([...KINGS, 'wp e3 naruto', 'br e8']);
+    const next = apply(s, { kind: 'attack', from: 'e3', targets: ['e3'], tier: 1 });
     expect(next.energy.w).toBe(8);
-    expect(at(next, 'f4')?.tier ?? 0).toBe(0);
+    const clone = next.pieces.find((p) => p.clone)!;
+    expect(clone.hero).toBe('naruto');
+    expect(actionsFor({ ...next, turn: 'w' }, 'e3').some((a) => a.kind === 'attack' && a.tier === 1)).toBe(false); // satu klon saja
+    const after = apply(next, { kind: 'move', from: 'e8', to: 'e3' });
+    expect(after.pieces.filter((p) => p.hero === 'naruto')).toHaveLength(1);
+    expect(at(after, 'e3')?.color).toBe('b');
+    expect(at(after, clone.square)?.hero).toBe('naruto');
+    expect(after.lost.w).toBe(0);
+  });
+
+  it('klon hilang sendiri setelah 2 giliran', () => {
+    let s = setup([...KINGS, 'wp e3 naruto']);
+    s = apply(s, { kind: 'attack', from: 'e3', targets: ['e3'], tier: 1 });
+    for (let i = 0; i < 4 && s.pieces.some((p) => p.clone); i++) {
+      const king = s.pieces.find((p) => p.type === 'k' && p.color === s.turn)!;
+      s = apply(s, actionsFor(s, king.square)[0]!);
+    }
+    expect(s.pieces.filter((p) => p.hero === 'naruto')).toHaveLength(1);
   });
 
   it('tanpa tier selalu memakai Serangan 1 (otomatis, gratis)', () => {
