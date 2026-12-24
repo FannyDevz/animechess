@@ -14,7 +14,7 @@ import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
 import { chooseDialog } from './confirm';
-import { actionsFor, apply, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
+import { actionsFor, apply, confusedMove, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
 type Kind = PieceType;
@@ -70,6 +70,8 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
     }
     // Venuzdonoa butuh musuh berpasif untuk dicoba: Kuda e5 jadi Levi.
     if (hero === 'anos' && color === 'b' && square === 'e5') piece.hero = 'levi';
+    // Peniru butuh Gajah musuh berkarakter.
+    if (hero === 'kakashi' && color === 'b' && type === 'b') piece.hero = 'mustang';
     return piece;
   });
   next.energy = { w: 10, b: 10 };
@@ -91,7 +93,7 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
 const heroPiece = () => state.pieces.find((p) => p.hero === hero && p.color === 'w');
 const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
 /** Salinan Predator tampil sebagai karakter yang disalin. */
-const faceOf = (piece: Piece) => (piece.copied ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
+const faceOf = (piece: Piece) => (piece.copied && !piece.copied.once ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
 const art = (piece: Piece) => portrait(faceOf(piece).image, piece.color);
 
 /** Batalkan simulasi yang tertunda dan bersihkan sisa efeknya. */
@@ -137,6 +139,8 @@ function describe(before: State, after: State): string {
     [tr('Revived', 'Bangkit'), before.pieces.filter((p) => now.get(p.id)?.revived && !p.revived).map(name)],
     [tr('Moved', 'Pindah'), before.pieces.filter((p) => { const n = now.get(p.id); return n && n.square !== p.square && !(n.revived && !p.revived); }).map((p) => `${name(p)}→${now.get(p.id)!.square}`)],
     [tr('Switched sides', 'Pindah pihak'), after.pieces.filter((p) => before.pieces.find((b) => b.id === p.id && b.color !== p.color)).map(name)],
+    [tr('Ready to flee', 'Siap kabur'), after.pieces.filter((p) => p.escapeLeft && !before.pieces.find((b) => b.id === p.id)?.escapeLeft).map(name)],
+    [tr('Confused', 'Bingung'), after.pieces.filter((p) => p.confused && !before.pieces.find((b) => b.id === p.id)?.confused).map(name)],
     [tr('Frozen', 'Beku'), after.pieces.filter((p) => p.frozen && !before.pieces.find((b) => b.id === p.id)?.frozen).map(name)],
     [tr('Burning', 'Bakar'), after.pieces.filter((p) => p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
     [tr('Shielded', 'Perisai'), after.pieces.filter((p) => p.shielded && !before.pieces.find((b) => b.id === p.id)?.shielded).map(name)],
@@ -145,6 +149,7 @@ function describe(before: State, after: State): string {
     [tr('Appeared', 'Muncul'), after.pieces.filter((p) => !before.pieces.some((b) => b.id === p.id)).map((p) => (p.wall ? `${tr('Wall', 'Tembok')} ${p.square}` : name(p)))],
     [tr('Name written (Death Note)', 'Nama tertulis (Death Note)'), after.pieces.filter((p) => p.doomLeft && !before.pieces.find((b) => b.id === p.id)?.doomLeft).map(name)],
     [tr('Passive removed', 'Pasif dihapus'), after.pieces.filter((p) => p.stripped && !before.pieces.find((b) => b.id === p.id)?.stripped).map(name)],
+    [tr('Skills sealed', 'Jurus disegel'), after.pieces.filter((p) => p.sealed && !before.pieces.find((b) => b.id === p.id)?.sealed).map(name)],
     [tr('Copied an enemy', 'Menyalin musuh'), after.pieces.filter((p) => p.copied && !before.pieces.find((b) => b.id === p.id)?.copied).map(name)],
   ];
   const text = parts.filter(([, list]) => list.length).map(([label, list]) => `${label}: ${list.join(', ')}`);
@@ -175,7 +180,9 @@ function perform(action: Action, label: string) {
   if (power === 2) cutIn(piece.type, state.heroes[piece.color], piece.color, shownOf(piece).image, kingSkill || attackLabel(piece, used), kingSkill ? tr('♚ King skill', '♚ Skill Raja') : undefined, shownOf(piece).name);
   const name = piece.hero ? shownOf(piece).name.split(' ')[0] : `${GLYPHS[piece.type]}︎`;
   const what = kingSkill || (powered ? attackLabel(piece, used) : tr('move', 'gerak'));
+  const real = confusedMove(state, action);
   state = apply(state, action);
+  const landed = state.pieces.find((p) => p.color === 'b' && p.type === 'k');
   const result = describe(before, state);
   // Musuh diam: giliran hitam diisi langkah Raja bolak-balik supaya hitungan Beku/Bakar tetap berjalan.
   for (let i = 0; i < 3 && state.turn === 'b' && !state.winner; i++) state = enemyIdle(state);
@@ -189,7 +196,9 @@ function perform(action: Action, label: string) {
   render();
   showBoard();
   playSkillSfx(attackerOf(piece).hero, action.kind, power);
-  playFx(boardEl, before, state, action, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
+  // Langkah Raja musuh di atas bukan bagian jurus: tanpa ini efek dorong ikut menyasar petak Raja.
+  const seen = { ...state, pieces: state.pieces.map((p) => (p.id === landed?.id ? { ...p, square: landed.square } : p)) };
+  playFx(boardEl, before, seen, real, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
 }
 
 /** Gambar "hantu" bidak yang mati: potret roster, atau simbol catur untuk bidak uji. */
@@ -546,16 +555,22 @@ function allyRows() {
     const { hero: who, evolved: form } = attackerOf(ally);
     const sheet = sheetOf(who, form);
     if (!sheet) continue;
+    // Jurus pinjaman Kakashi: ditaruh paling atas, hanya Serangan 2 dan 3 (1× pakai).
+    const borrowed = !!ally.copied?.once;
     const title = Object.assign(document.createElement('li'), {
-      textContent: `${ally.copied ? tr('Copied to', 'Disalin ke') : tr('Revived at', 'Bangkit di')} ${ally.square}: ${faceOf(ally).name} · ${tr('Moves', 'Gerak')}: ${sheetOf(ally.hero ?? '', !!ally.evolved)?.move ?? sheet.move}`,
+      textContent: borrowed ? `${tr('Borrowed skills (one use), from', 'Jurus pinjaman (1× pakai), dari')} ${shownAs(ally.copied!.type, state.heroes.w, who, form).name}` : `${ally.copied ? tr('Copied to', 'Disalin ke') : tr('Revived at', 'Bangkit di')} ${ally.square}: ${faceOf(ally).name} · ${tr('Moves', 'Gerak')}: ${sheetOf(ally.hero ?? '', !!ally.evolved)?.move ?? tr('as its own piece', 'seperti bidaknya sendiri')}`,
     });
-    byId('attacks').append(title, ...sheet.attacks.map((a, i) => {
+    const rows = sheet.attacks.map((a, i) => {
       const li = document.createElement('li');
       // Teks dari rules/describe.ts, bukan masukan pengguna.
       li.innerHTML = `<div class="skill-head"><strong>${a.name}</strong><i>${i === 0 ? tr('free · auto on capture', 'gratis · otomatis saat menangkap') : `${a.cost} ${tr('energy', 'energi')}`}</i></div><p>${a.text}</p>
         <div class="skill-actions"><button type="button" data-ally="${ally.id}:${i}">✋ ${tr('Try it', 'Coba')}</button></div>`;
       return li;
-    }));
+    });
+    if (borrowed) {
+      byId('attacks').prepend(title, ...rows.slice(1));
+      title.scrollIntoView({ block: 'nearest' });
+    } else byId('attacks').append(title, ...rows);
   }
 }
 
@@ -570,7 +585,19 @@ function tryAlly(id: number, tier: number) {
   armed = tier;
   aiming = !capture;
   picked = [];
-  const pool = options().filter((a) => a.kind !== 'pass' && (!capture || (a.kind === 'move' && pieceAt(state, a.to)?.color === 'b')));
+  const find = () => options().filter((a) => a.kind !== 'pass' && (!capture || (a.kind === 'move' && pieceAt(state, a.to)?.color === 'b')));
+  let pool = find();
+  // Tak ada musuh dalam jangkauan: taruh satu Pion lawan di petak pertama yang bisa dikenai.
+  if (!pool.length) {
+    const id = Math.max(...state.pieces.map((p) => p.id)) + 1;
+    for (const square of [...'abcdefgh'].flatMap((f) => [...'12345678'].map((r) => f + r))) {
+      if (pieceAt(state, square)) continue;
+      state.pieces.push({ id, color: 'b', type: 'p', square, home: square, shielded: false, frozen: false, revived: false });
+      pool = find();
+      if (pool.length) break;
+      state.pieces.pop();
+    }
+  }
   if (!pool.length) return say(NO_TARGET());
   const instant = pool.find((a) => a.kind === 'attack' && a.targets[0] === ally.square);
   if (instant) return perform(instant, '');

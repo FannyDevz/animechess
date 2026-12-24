@@ -9,18 +9,18 @@ export const RARITY_NAME: Record<Rarity, string> = { rare: 'Rare', unique: 'Uniq
 const LEGENDARY = [
   'naruto', 'tanjiro', 'ichigo', 'gohan', // Pion
   'levi', 'killua', 'mikasa', // Kuda
-  'gojo', 'frieren', 'itachi', // Gajah
+  'gojo', 'itachi', // Gajah
   'saitama', 'goku', // Benteng
   'sukuna', 'madara', 'anos', 'gilgamesh', // Ratu
-  'lelouch', 'light', 'dio', 'ainz', // Raja
+  'lelouch', 'light', 'dio', 'rimuru', // Raja
 ];
 const UNIQUE = [
   'deku', 'gon', 'yuji', 'asta', 'denji', 'zenitsu', 'kirito', 'todoroki', 'mob', 'kaneki',
   'zoro', 'minato', 'toji', 'hisoka',
-  'megumin', 'kakashi', 'mustang', 'tatsumaki',
-  'eren', 'vegeta', 'allmight', 'whitebeard', 'escanor',
+  'frieren', 'megumin', 'kakashi', 'mustang', 'kurapika',
+  'eren', 'vegeta', 'allmight', 'whitebeard', 'escanor', 'kenpachi',
   'sasuke', 'luffy', 'meliodas', 'erza', 'makima',
-  'johan', 'aizen', 'rimuru',
+  'johan', 'aizen', 'ainz',
 ];
 
 export function rarityOf(id: string): Rarity | undefined {

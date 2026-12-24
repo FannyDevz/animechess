@@ -17,7 +17,7 @@ import { bindTips, hideTip, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
 import { characterOf, shownAs, type PieceType } from './characters';
-import { actionsFor, apply, area, inCheck, attackOptions, attackerOf, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
+import { actionsFor, apply, area, inCheck, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
 
 const GLYPHS: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -78,7 +78,7 @@ const armedCapture = () => {
 
 const shownOf = (piece: Piece) => shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
 /** Gambar yang dipakai bidak: salinan Predator tampil sebagai karakter yang disalin. */
-const faceOf = (piece: Piece) => (piece.copied ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
+const faceOf = (piece: Piece) => (piece.copied && !piece.copied.once ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
 
 /** Nama serangan roster bidak ini: yang dipilih (0–2), atau yang berikutnya dalam urutan. */
 function attackName(piece: Piece, tier = nextAttack(state, piece)?.tier ?? 0): string {
@@ -188,15 +188,16 @@ function run(action: Action) {
     undos.push(snapshot());
     redos = [];
   }
-  const power = powerOf(action);
-  const delay = announce(action);
+  const real = confusedMove(state, action); // Bingung: cut-in dan animasi mengikuti gerak yang benar-benar terjadi
+  const power = powerOf(real);
+  const delay = announce(real);
   record(action);
   select(null);
   // Gerak tambahan: bidaknya langsung dipilih.
   const extra = state.bonus && !waiting() ? legalActions(state).find((a) => a.kind === 'move') : undefined;
   if (extra) select(extra.from);
   render();
-  animate(before, action, power, delay);
+  animate(before, real, power, delay);
   if (room) void send(action);
   else askBot();
 }
@@ -255,7 +256,8 @@ function targetName(target: string): string {
 }
 
 /** Menjalankan aksi di papan dan mencatatnya di riwayat. */
-function record(action: Action) {
+function record(chosen: Action) {
+  const action = confusedMove(state, chosen);
   const piece = pieceAt(state, action.from)!;
   const name = shownOf(piece).name.split(',')[0];
   const power = powerOf(action);
@@ -264,13 +266,13 @@ function record(action: Action) {
     : action.kind === 'move' ? `${name}${power >= 0 ? ` (${attackName(piece, power)}${spent(piece, power)})` : ''} ${action.from}→${action.to}`
     : `${name} ${tr('uses', 'memakai')} ${action.kind === 'attack' ? `${attackName(piece, power)}${spent(piece, power)}` : skillName(piece)} ${tr('on', 'di')} ${action.targets.map((t) => (t === 'strip' ? tr('(passive removed)', '(Pasif dihapus)') : targetName(t))).join(', ')}`;
   const victim = action.kind === 'move' && !state.bonus ? pieceAt(state, action.to) : undefined;
-  state = apply(state, action);
+  state = apply(state, chosen);
   // Target selamat (mengelak atau digantikan): penyerang tetap di tempat.
   const evaded = victim && victim.color !== piece.color && state.pieces.some((p) => p.id === victim.id) && action.kind === 'move' && pieceAt(state, action.to)?.id !== piece.id;
   const dice = action.kind === 'skill' && state.roll && kingRuleOf(piece)?.ability === 'dice' ? ` (${tr('dice', 'dadu')} ${state.roll.join(', ')})` : '';
   log.push(`${COLOR_NAME[piece.color]}: ${text}${dice}${evaded ? tr(' — evaded!', ' — dielak!') : ''}`);
   lastSquares = action.kind === 'move' ? [action.from, action.to] : action.kind === 'pass' ? [] : [action.from, ...action.targets.filter((t) => t !== 'strip' && !t.startsWith('dead:'))];
-  played.push(JSON.stringify(action));
+  played.push(JSON.stringify(chosen));
 }
 
 function askBot() {
@@ -351,7 +353,7 @@ function card(piece: Piece) {
       if (i === 0) control = `<span class="attack-hint">${tr('Automatic whenever you capture an enemy.', 'Otomatis setiap menangkap lawan.')}</span>`;
       else {
         const aimable = mineNow.some((x) => (x.kind === 'attack' || x.kind === 'move') && tierOf(x) === i);
-        const why = !ownTurn ? '' : !info.ready ? tr('Not enough energy', 'Energi belum cukup') : !aimable ? tr('No target', 'Tidak ada target') : '';
+        const why = !ownTurn ? '' : piece.sealed ? tr('Sealed', 'Disegel') : !info.ready ? tr('Not enough energy', 'Energi belum cukup') : !aimable ? tr('No target', 'Tidak ada target') : '';
         const on = usingSkill && armedTier === i;
         control = `<button type="button" class="attack-use" data-arm="${i}" aria-pressed="${on}" ${aimable || on ? '' : 'disabled'}>${on ? tr('Cancel', 'Batal') : why || tr('Use', 'Pakai')}</button>`;
       }
@@ -361,7 +363,7 @@ function card(piece: Piece) {
     const line = (hero: string, evolved: boolean) => (p: string) => `${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.`;
     const passives = [
       ...(own?.passives ?? []).map(line(piece.hero ?? '', !!piece.evolved)),
-      ...(piece.copied ? sheet.passives.map(line(source.hero, source.evolved)) : []),
+      ...(piece.copied && !piece.copied.once ? sheet.passives.map(line(source.hero, source.evolved)) : []),
     ];
     byId('card-passive').textContent = [...passives, own?.evolve && !piece.noEvolve ? `${tr('Evolves', 'Evolusi')}: ${own.evolve}.` : ''].join(' ');
   } else if (piece.wall) {
@@ -383,6 +385,8 @@ function card(piece: Piece) {
   const notes = [
     piece.frozen && (piece.freezeLeft && piece.freezeLeft > 1 ? tr(`Frozen for ${piece.freezeLeft} turns.`, `Beku ${piece.freezeLeft} giliran.`) : tr('Frozen.', 'Sedang beku.')),
     piece.shielded && tr('Shielded.', 'Dilindungi perisai.'),
+    piece.confused && tr('Confused: its moves go astray.', 'Bingung: geraknya nyasar.'),
+    piece.escapeLeft && tr(`Flees when attacked for ${piece.escapeLeft} more turn(s).`, `Kabur saat diserang, ${piece.escapeLeft} giliran lagi.`),
     piece.counterLeft && tr(`Full Counter for ${piece.counterLeft} more turn(s).`, `Full Counter aktif ${piece.counterLeft} giliran lagi.`),
     piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
     piece.immuneLeft && tr('Immune to enemy effects.', 'Kebal efek musuh.'),
@@ -390,8 +394,10 @@ function card(piece: Piece) {
     piece.noEvolve && piece.type === 'p' && piece.hero && tr('Can no longer evolve.', 'Tidak bisa berevolusi lagi.'),
     piece.revived && tr('Already revived.', 'Sudah pernah bangkit.'),
     piece.disarmed && tr('Can no longer capture.', 'Tidak bisa menangkap lagi.'),
+    piece.sealed && tr('Skills sealed.', 'Jurusnya disegel.'),
     piece.summonEnd && tr(`Vanishes in ${Math.ceil((piece.summonEnd - state.ply) / 2)} turn(s).`, `Hilang dalam ${Math.ceil((piece.summonEnd - state.ply) / 2)} giliran.`),
-    piece.copied && tr(`Attacks and passive copied from ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`, `Serangan dan pasif salinan dari ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`),
+    piece.copied?.once && tr('Holding a borrowed skill (one use).', 'Sedang memegang jurus pinjaman (1× pakai).'),
+    piece.copied && !piece.copied.once && tr(`Attacks and passive copied from ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`, `Serangan dan pasif salinan dari ${shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved).name}.`),
   ];
   byId('card-note').textContent = notes.filter(Boolean).join(' ');
 
@@ -467,10 +473,13 @@ function pieceTip(cell: HTMLElement): string | null {
     notes: [
       piece.frozen && tr('Frozen.', 'Sedang beku.'),
       piece.shielded && tr('Shielded.', 'Dilindungi perisai.'),
+      piece.confused && tr('Confused: its moves go astray.', 'Bingung: geraknya nyasar.'),
+      piece.escapeLeft && tr('Flees when attacked.', 'Kabur saat diserang.'),
       piece.counterLeft && tr('Full Counter active.', 'Full Counter aktif.'),
       piece.burnLeft && tr(`Burning: dies in ${piece.burnLeft} turn(s).`, `Terbakar: mati dalam ${piece.burnLeft} giliran.`),
       piece.stripped && tr('Passive removed.', 'Pasif sudah dihapus.'),
       piece.disarmed && tr('Can no longer capture.', 'Tidak bisa menangkap lagi.'),
+      piece.sealed && tr('Skills sealed.', 'Jurusnya disegel.'),
     ].filter((n): n is string => !!n),
   });
 }
@@ -718,7 +727,8 @@ function showRoom(next: RoomState) {
     // Hanya aksi terbaru dari lawan yang diberi cut-in.
     let last: { before: State; action: Action; power: number; delay: number } | null = null;
     actions.forEach((action, i) => {
-      if (i === actions.length - 1 && actions.length === before + 1) last = { before: state, action, power: powerOf(action), delay: announce(action) };
+      const real = confusedMove(state, action);
+      if (i === actions.length - 1 && actions.length === before + 1) last = { before: state, action: real, power: powerOf(real), delay: announce(real) };
       record(action);
     });
     applyResign(next);

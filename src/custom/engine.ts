@@ -36,11 +36,17 @@ export interface Piece {
   chained?: boolean;
   /** Beku karena ilusi (genjutsu): tampilannya berbeda dari es. */
   illusion?: boolean;
+  /** Sisa giliran Bingung (Shamak). */
+  confused?: number;
   shieldLeft?: number;
   /** Karakter pemberi Perisai; menentukan tampilannya di petak (zirah Reiner, kristal Eren). */
   shieldSkin?: string;
+  /** Karakter yang membekukan ("id" atau "id+"), untuk tanda beku sesuai jurusnya. */
+  freezeSkin?: string;
   /** Sisa giliran lawan selama Full Counter: serangan yang mengenainya dipantulkan. */
   counterLeft?: number;
+  /** Kabur: selama sisa giliran ini, serangan ke bidak ini luput karena ia lari ke petak diagonal. */
+  escapeLeft?: number;
   immuneLeft?: number;
   burnLeft?: number;
   /** Bakar dari Amaterasu: apinya hitam. */
@@ -57,6 +63,8 @@ export interface Piece {
   stripped?: boolean;
   /** Tidak bisa menangkap lagi (Judgment Chain). */
   disarmed?: boolean;
+  /** Jurus dan pasifnya disegel (Judgment Chain). */
+  sealed?: boolean;
   /** Tidak bisa berevolusi lagi. */
   noEvolve?: boolean;
   evolveNow?: boolean;
@@ -69,7 +77,7 @@ export interface Piece {
   /** Sudah pernah kena Geass. */
   geassed?: boolean;
   /** Karakter musuh gugur yang disalin Predator Rimuru: serangan dan pasifnya ikut dipakai bidak ini. */
-  copied?: { type: PieceType; hero: string; evolved: boolean };
+  copied?: { type: PieceType; hero: string; evolved: boolean; once?: true }; // once: salinan jurus Kakashi, habis sesudah dipakai
 }
 
 export interface State {
@@ -183,7 +191,7 @@ export function formOf(piece: Piece): Form | undefined {
   const donor = piece.copied && ownForm({ ...piece, ...piece.copied });
   if (!donor) return own;
   // Pasif berbatas waktu tidak ikut disalin, supaya salinan tidak membunuh penerimanya.
-  return { move: own?.move ?? [], attacks: donor.attacks, passives: [...(own?.passives ?? []), ...donor.passives.filter((p) => p.p !== 'expires')] };
+  return { move: own?.move ?? [], attacks: donor.attacks, passives: [...(own?.passives ?? []), ...(piece.copied!.once ? [] : donor.passives.filter((p) => p.p !== 'expires'))] };
 }
 
 /** Karakter pemilik serangan yang sedang dipakai bidak ini. */
@@ -224,7 +232,7 @@ function attackInfo(state: State, piece: Piece, tier: number): AttackInfo | null
   if (!form || !form.attacks[tier]) return null;
   const cost = attackCost(form.attacks[tier], tier, form.passives.some((p) => p.p === 'cooldown'));
   const hushed = tier === 2 && state.pieces.some((p) => p.color !== piece.color && distance(p.square, piece.square) === 1 && has(p, 'hush'));
-  return { tier, attack: form.attacks[tier], cost, ready: state.energy[piece.color] >= cost && !hushed };
+  return { tier, attack: form.attacks[tier], cost, ready: state.energy[piece.color] >= cost && !hushed && !((piece.sealed || piece.summonEnd) && tier > 0) }; // Death Knight hanya tangkapan biasa
 }
 
 const VALUE: Record<PieceType, number> = { p: 100, n: 320, b: 340, r: 380, q: 800, k: 2000 };
@@ -472,7 +480,7 @@ const revivable = (state: State, color: Color) => [...state.fallen].reverse().fi
 /** Pilihan target serangan roster (selain tangkapan lewat gerak). */
 function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): string[][] {
   const next = attackInfo(state, piece, tier);
-  if (!next || !next.ready || coolingDown(state, piece)) return [];
+  if (!next || !next.ready || coolingDown(state, piece, tier)) return [];
   const { hit } = next.attack;
   const dirs = (list: readonly Step[]) => list.map((d) => rel(piece.color, d));
   const strike = (ranged: boolean) => (t: Piece) => canStrike(state, piece, t, ranged);
@@ -511,6 +519,8 @@ function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): stri
         .map((d) => offset(piece.square, d))
         .filter((s): s is string => !!s && canStrike(state, piece, pieceAt(state, s)))
         .map((s) => [s]);
+    case 'copy':
+      return state.pieces.filter((p) => p.color !== piece.color && p.type === 'b' && p.hero && ownForm(p)).map((p) => [p.square]);
     case 'zone':
       return [...new Set(dirs(hit.dirs).flatMap((d) =>
         Array.from({ length: hit.range }, (_, i) => offset(piece.square, [d[0] * (i + 1), d[1] * (i + 1)])),
@@ -521,10 +531,10 @@ function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): stri
 }
 
 /** Pasif `cooldown`: serangan baru bisa dipakai lagi setelah sekian giliran. */
-function coolingDown(state: State, piece: Piece): boolean {
+function coolingDown(state: State, piece: Piece, tier: number): boolean {
   const cool = has(piece, 'cooldown');
   const last = piece.used?.cool;
-  return !!cool && !!last && state.ply + 1 - last < cool.turns * 2;
+  return !!cool && (cool.only ?? tier) === tier && !!last && state.ply + 1 - last < cool.turns * 2;
 }
 
 export const area = (center: string): string[] =>
@@ -570,14 +580,14 @@ export function actionsFor(state: State, from: string): Action[] {
   if (king) {
     return [
       ...moves.map((to): Action => ({ kind: 'move', from, to })),
-      ...kingTargets(state, piece, king).map((targets): Action => ({ kind: 'skill', from, targets })),
+      ...(piece.sealed ? [] : kingTargets(state, piece, king)).map((targets): Action => ({ kind: 'skill', from, targets })),
     ];
   }
   const form = formOf(piece);
   if (!form) {
     return [
       ...moves.map((to): Action => ({ kind: 'move', from, to })),
-      ...skillTargets(state, piece).map((targets): Action => ({ kind: 'skill', from, targets })),
+      ...(piece.sealed ? [] : skillTargets(state, piece)).map((targets): Action => ({ kind: 'skill', from, targets })),
     ];
   }
   return [...moves.map((to): Action => ({ kind: 'move', from, to })), ...specialActions(state, piece, steps)];
@@ -654,6 +664,16 @@ function tryEvade(state: State, piece: Piece): boolean {
   return true;
 }
 
+/** Kabur: pindah ke petak diagonal kosong (maks 3), acak tapi sama di setiap perangkat. Gagal kalau terkurung. */
+function tryEscape(state: State, piece: Piece): boolean {
+  if (!piece.escapeLeft || piece.frozen) return false;
+  const free = DIAGONAL.flatMap(([dx, dy]) => [1, 2, 3].map((i) => offset(piece.square, [dx * i, dy * i])))
+    .filter((s): s is string => !!s && !pieceAt(state, s));
+  if (!free.length) return false;
+  piece.square = free[(rollDie(state, piece.id) * 7 + state.ply + piece.id) % free.length];
+  return true;
+}
+
 /**
  * Mengalahkan bidak (mengubah state). Hasil 'saved' kalau ia selamat (mengelak, digantikan);
  * bidak yang akan hidup lagi dimasukkan ke `back` dan dikembalikan setelah aksi selesai.
@@ -683,7 +703,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
       kill(state, scapegoat, { ...blow, direct: true, sure: true }, back);
       return 'saved';
     }
-    if (tryEvade(state, target)) return 'saved';
+    if (tryEscape(state, target) || tryEvade(state, target)) return 'saved';
   }
 
   state.pieces = state.pieces.filter((p) => p.id !== target.id);
@@ -745,6 +765,7 @@ function burn(state: State, target: Piece, source: Color) {
 function freeze(state: State, target: Piece, turns: number, source: Color, status: Status = 'freeze') {
   if (resists(state, target, status, source)) return;
   target.frozen = true;
+  target.freezeSkin = undefined;
   target.chained = undefined;
   target.illusion = status === 'illusion' || undefined;
   target.freezeLeft = Math.max(target.freezeLeft ?? 1, turns);
@@ -752,7 +773,7 @@ function freeze(state: State, target: Piece, turns: number, source: Color, statu
 
 function respawn(state: State, piece: Piece) {
   const square = respawnSquare(state, piece);
-  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, illusion: undefined, shieldLeft: undefined, counterLeft: undefined, burnLeft: undefined });
+  if (square) state.pieces.push({ ...piece, square, revived: true, frozen: false, shielded: false, freezeLeft: undefined, chained: undefined, illusion: undefined, shieldLeft: undefined, counterLeft: undefined, escapeLeft: undefined, burnLeft: undefined, confused: undefined });
 }
 
 /** Menghidupkan Pion yang gugur di petak `square`. */
@@ -890,7 +911,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         break;
       case 'push':
         for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color))) {
-          push(state, v, toward(me.square, v.square), effect.dist);
+          push(state, v, toward(effect.from ? ctx.target : me.square, v.square), effect.dist);
         }
         break;
       case 'pull': {
@@ -904,11 +925,17 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
       case 'freeze':
         victims(state, ctx, effect.who, effect.n).forEach((v) => {
           freeze(state, v, effect.turns, color, effect.illusion ? 'illusion' : 'freeze');
+          const by = attackerOf(me);
+          if (v.frozen && by.hero) v.freezeSkin = by.evolved ? `${by.hero}+` : by.hero;
           if (effect.chain && v.frozen) v.chained = true;
         });
         break;
+      case 'confuse':
+        victims(state, ctx, effect.who).filter((v) => !resists(state, v, 'mind', color)).forEach((v) => (v.confused = effect.turns));
+        break;
       case 'disarm':
-        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.disarmed = true));
+        if (effect.who === 'self') me.disarmed = true;
+        else victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.disarmed = true));
         break;
       case 'burn':
         victims(state, ctx, effect.who, effect.n).forEach((v) => {
@@ -919,6 +946,14 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
       case 'counter':
         me.counterLeft = effect.turns;
         break;
+      case 'escape':
+        me.escapeLeft = effect.turns;
+        break;
+      case 'copy': {
+        const donor = pieceAt(state, ctx.target)!;
+        me.copied = { type: donor.type, hero: donor.hero!, evolved: !!donor.evolved, once: true };
+        break;
+      }
       case 'shield': {
         const near = alliesOf(state, me).filter((a) => distance(a.square, me.square) === 1 && !resists(state, a, null, color)).sort(byValue);
         const list = effect.who === 'self' ? [me] : effect.who === 'ally' ? near.slice(0, 1) : near;
@@ -933,10 +968,13 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         const squares = new Set(whoSquares(ctx, effect.who));
         for (const p of state.pieces.filter((p) => squares.has(p.square))) {
           p.shielded = p.frozen = false;
-          p.shieldLeft = p.freezeLeft = p.burnLeft = undefined;
+          p.shieldLeft = p.freezeLeft = p.burnLeft = p.confused = undefined;
         }
         break;
       }
+      case 'seal':
+        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.sealed = p.stripped = true));
+        break;
       case 'strip':
         victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.stripped = true));
         break;
@@ -957,6 +995,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
       case 'selfFreeze':
         // +1 karena giliran ini sendiri ikut dihitung saat giliran berakhir.
         me.frozen = true;
+        me.freezeSkin = undefined;
         me.freezeLeft = effect.turns + 1;
         break;
       case 'selfImmune':
@@ -997,9 +1036,10 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
 function attack(state: State, from: string, targets: string[]): State {
   const next = clone(state);
   const me = pieceAt(next, from)!;
-  const { attack, cost } = nextAttack(next, me)!;
+  const { attack, cost, tier } = nextAttack(next, me)!;
   next.energy[me.color] -= cost;
-  if (has(me, 'cooldown')) use(me, 'cool', next.ply + 1);
+  const cool = has(me, 'cooldown');
+  if (cool && (cool.only ?? tier) === tier) use(me, 'cool', next.ply + 1);
   const [first] = targets;
   const pick = first.startsWith('dead:') ? Number(first.slice(5)) : undefined;
   const target = pick === undefined ? first : from;
@@ -1058,6 +1098,7 @@ function attack(state: State, from: string, targets: string[]): State {
     case 'capture':
     case 'self':
     case 'zone':
+    case 'copy':
       break;
   }
   applyEffects(next, attack.effects ?? [], { me, from, target, dir, range, back, pick });
@@ -1079,6 +1120,7 @@ function endTurn(state: State) {
         p.freezeLeft = left > 0 ? left : undefined;
         if (!p.frozen) p.chained = p.illusion = undefined;
       }
+      if (p.confused) p.confused = p.confused > 1 ? p.confused - 1 : undefined;
       if (p.immuneLeft) p.immuneLeft = p.immuneLeft > 1 ? p.immuneLeft - 1 : undefined;
       const medic = has(p, 'medic');
       if (medic) {
@@ -1105,6 +1147,7 @@ function endTurn(state: State) {
       }
     }
     if (p.color === next && p.counterLeft) p.counterLeft = p.counterLeft > 1 ? p.counterLeft - 1 : undefined;
+    if (p.color === next && p.escapeLeft) p.escapeLeft = p.escapeLeft > 1 ? p.escapeLeft - 1 : undefined;
     if (p.color === next && p.shielded) {
       // perisai sudah melewati giliran lawan
       const left = (p.shieldLeft ?? 1) - 1;
@@ -1171,6 +1214,8 @@ function perform(state: State, action: Action): State {
 
   const me = next.pieces.find((p) => p.id === piece.id);
   if (me) me.actedPly = state.ply;
+  // Jurus pinjaman Kakashi hilang sesudah satu kali dipakai.
+  if (me && tier && piece.copied?.once) delete me.copied;
   const captured = (me?.captures ?? 0) > (piece.captures ?? 0);
   if (me && captured) {
     if (has(me, 'jamKing')) next.jammed = other(me.color);
@@ -1427,12 +1472,21 @@ export function apply(state: State, action: Action): State {
   return advance(state, action);
 }
 
+/** Gerak yang benar-benar terjadi: bidak Bingung nyasar ke petak sah lain (deterministik, supaya server dan bot sepakat). */
+export function confusedMove(state: State, action: Action): Action {
+  const piece = action.kind === 'move' ? pieceAt(state, action.from) : undefined;
+  if (action.kind !== 'move' || !piece?.confused) return action;
+  const others = actionsFor(state, piece.square).filter((a) => a.kind === 'move' && !a.tier && a.to !== action.to);
+  const seed = state.ply * 7 + piece.id * 13 + action.to.charCodeAt(0) * 3 + action.to.charCodeAt(1);
+  return others[seed % others.length] ?? action;
+}
+
 const canAct = (state: State) =>
   state.pieces.some((p) => p.color === state.turn && !p.frozen && actionsFor(state, p.square).length > 0);
 
 /** Seperti apply tanpa pemeriksaan; hanya untuk aksi yang berasal dari legalActions. */
 export function advance(state: State, action: Action): State {
-  const next = perform(state, action);
+  const next = perform(state, confusedMove(state, action));
   settle(next, true);
   if (next.winner) return next;
   if (next.free) {

@@ -1,6 +1,6 @@
 // Aturan Kuda, Gajah, Benteng, dan Ratu roster. Gerak dasar: Kuda lompat L, Gajah diagonal + 1 petak lurus,
 // Benteng lurus maks 4 petak, Ratu segala arah maks 3 petak. Efek yang belum bisa dibuat persis disederhanakan ("Disederhanakan").
-import { reorder } from './order.ts';
+import { plainFirst, reorder } from './order.ts';
 import {
   AROUND, DIAGONAL, DOUBLE_KNIGHT, KNIGHT, STRAIGHT, WITHIN_2, WITHIN_3,
   type Attack, type Effect, type Hit, type Passive, type Pattern, type PieceRule, type Step,
@@ -89,29 +89,31 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   // ----- Gajah -----
   gojo: rule(
     bishop,
-    [atk({ kind: 'pull', range: 3 }), atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(shoot(DIAGONAL, 4, { pierce: ALL }))],
+    [atk(capture), atk(shoot(AROUND, 3), { e: 'push', who: 'behind', dist: 2 }), atk(shoot(DIAGONAL, 4, { pierce: ALL }))],
     evade(1, { every: 6 }),
   ),
   frieren: rule(
     bishop,
-    [atk(shoot(DIAGONAL, 4)), atk(capture, { e: 'shield', who: 'ally', turns: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 })],
+    // Perisai menahan serangan langsung, selfImmune menahan jurus area dan status.
+    [atk(capture), atk(self, { e: 'shield', who: 'self', turns: 3 }, { e: 'selfImmune', turns: 3 }), atk(capture, { e: 'kill', who: 'area3Target', n: 1 })],
     // Disederhanakan: Mana Tersembunyi → tidak bisa ditembak dari jauh.
     { p: 'hidden', range: 2 },
   ),
   rukia: rule(
     bishop,
-    [atk(capture, { e: 'freeze', who: 'nearTarget', turns: 1 }), atk(shoot(DIAGONAL, 3)), atk(capture, { e: 'freeze', who: 'area3Target', turns: 2 })],
+    [plain, atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'freeze', who: 'target', turns: 2 }), atk(capture, { e: 'freeze', who: 'area3Target', turns: 2 })],
     // Disederhanakan: Suhu Absolut → kebal Beku.
     immune('freeze'),
   ),
   megumin: rule(
-    [step(DIAGONAL, 7, { mode: 'move' }), step(STRAIGHT, 1, { mode: 'move' })],
+    [step(DIAGONAL, 7), step(STRAIGHT, 1, { mode: 'move' })],
     [
-      atk(capture, { e: 'burn', who: 'nearTarget', n: 1 }),
-      atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
+      plain,
+      // Kabur: selama 2 giliran, serangan ke dirinya luput karena ia lari diagonal.
+      atk({ kind: 'self' }, { e: 'escape', turns: 2 }),
       atk({ kind: 'zone', dirs: DIAGONAL, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }, { e: 'selfFreeze', turns: 2 }),
     ],
-    { p: 'cooldown', turns: 5 },
+    { p: 'cooldown', turns: 5, only: 2 },
   ),
   itachi: rule(
     [...bishop, step(STRAIGHT, 2)],
@@ -124,13 +126,13 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   kakashi: rule(
     bishop,
-    // Disederhanakan: Kamui → Tembak diagonal; Peniru → hapus pasif musuh di sebelah target; Sharingan → Mengelak 1×.
-    [plain, atk(shoot(DIAGONAL, 7)), atk(capture, { e: 'strip', who: 'nearTarget' })],
+    // Disederhanakan: Kamui → Tembak diagonal; Sharingan → Mengelak 1×. Peniru: salin jurus Gajah musuh pilihan, 1× pakai.
+    [plain, atk(shoot(DIAGONAL, 7)), { ...atk({ kind: 'copy' }, { e: 'copy' }), cost: 1 }], // total = 1 + energi jurus yang dipinjam
     evade(),
   ),
   mustang: rule(
     bishop,
-    [atk(shoot(DIAGONAL, 3)), atk(capture, { e: 'burn', who: 'nearTarget', n: 2 }), atk(capture, { e: 'burn', who: 'area3Target' })],
+    [plain, atk(capture, { e: 'burn', who: 'nearTarget', n: 2 }), atk(capture, { e: 'burn', who: 'area3Target' })],
     // Disederhanakan: Hujan (lempar koin) → kebal Bakar.
     immune('burn'),
   ),
@@ -145,12 +147,12 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   kurapika: rule(
     [...bishop, step(AROUND, 3, { once: 'emperor', every: 6 })],
-    [plain, atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'disarm', who: 'target' })],
+    [plain, atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }), atk(shoot(DIAGONAL, 3, { kill: false }), { e: 'disarm', who: 'target' }, { e: 'seal', who: 'target' })],
     immune('mind'),
   ),
   robin: rule(
     bishop,
-    [atk(shoot(DIAGONAL, 7)), atk({ kind: 'zone', dirs: AROUND, range: 4 }, { e: 'freeze', who: 'area3Target', turns: 2, n: 2 }), atk(capture, { e: 'push', who: 'area3Target', dist: 1 })],
+    [plain, atk({ kind: 'zone', dirs: AROUND, range: 4 }, { e: 'freeze', who: 'area3Target', turns: 2, n: 2 }), atk(capture, { e: 'push', who: 'area3Target', dist: 1 })],
     // Disederhanakan: Arkeolog → kebal Kontrol Pikiran dan Ilusi.
     immune('mind', 'illusion'),
   ),
@@ -170,7 +172,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   eren: rule(
     [rook()],
-    [plain, atk(capture, { e: 'shield', who: 'nearSelf', turns: 1 }), atk(shoot(STRAIGHT, 4, { pierce: ALL }), { e: 'selfFreeze', turns: 2 })],
+    [plain, atk(capture, { e: 'push', who: 'nearTarget', dist: 1, from: 'target' }, { e: 'shield', who: 'nearSelf', turns: 1 }), atk(shoot(STRAIGHT, 4, { pierce: ALL }), { e: 'selfFreeze', turns: 2 })],
     evade(1, { every: 6 }),
   ),
   vegeta: rule(
@@ -202,12 +204,12 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   reiner: rule(
     [rook(3)],
-    [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(self, { e: 'shield', who: 'ally', turns: 2 }), atk(shoot(STRAIGHT, 3, { pierce: ALL }))],
+    [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(self, { e: 'shield', who: 'self', turns: 2 }), atk(shoot(STRAIGHT, 3, { pierce: ALL }))],
     { p: 'pawnProof' },
   ),
   guy: rule(
     [rook()],
-    [plain, atk(shoot(STRAIGHT, 3, { pierce: 1 })), atk(shoot(STRAIGHT, 5, { pierce: ALL }), { e: 'die' })],
+    [plain, atk(shoot(STRAIGHT, 3, { pierce: 1 })), atk(shoot(STRAIGHT, 5, { pierce: ALL }), { e: 'disarm', who: 'self' })],
     // Disederhanakan: Guru Lee → langkah gratis saat Rock Lee sekutu menangkap.
     { p: 'freeStep', ally: 'lee', on: 'capture' },
   ),
@@ -222,7 +224,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   subaru: rule(
     [queen],
-    [plain, plain, plain],
+    [plain, atk({ kind: 'pull', range: 3, kill: false }), atk(self, { e: 'confuse', who: 'area5Self', turns: 2 })],
     // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat), tanpa batas.
     evade(Infinity),
   ),
@@ -241,8 +243,8 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   madara: rule(
     [queen],
     [
-      atk(capture, { e: 'push', who: 'behind', dist: 2 }),
-      atk(shoot(AROUND, 1, { kill: false }), { e: 'freeze', who: 'target', turns: 3 }),
+      atk(capture),
+      atk(shoot(AROUND, 3), { e: 'push', who: 'nearTarget', dist: 1, from: 'target' }),
       atk({ kind: 'zone', dirs: AROUND, range: 7 }, { e: 'kill', who: 'area3Target', allies: true }),
     ],
     immune('illusion'),
@@ -283,16 +285,18 @@ export const PIECE_RULES: Record<string, PieceRule> = {
 };
 
 // Urutan jurus baru (lihat order.ts).
-for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);
+for (const [id, rule] of Object.entries(PIECE_RULES)) (rule as { attacks: unknown }).attacks = plainFirst(reorder(id, false, rule.attacks));
 
-/** Biaya Serangan 2 dan 3 para Ratu dan Benteng, disetel menurut kekuatan (energi maksimal 10). */
+/** Biaya Serangan 2 dan 3 para Gajah, Benteng, dan Ratu, disetel menurut kekuatan (energi maksimal 10). Kakashi disetel di atas. */
 const SKILL_COST: Record<string, [number, number]> = {
+  // Gajah
+  gojo: [3, 5], frieren: [3, 4], rukia: [2, 4], megumin: [2, 6], itachi: [3, 6], mustang: [3, 6], tatsumaki: [2, 4], kurapika: [3, 5], robin: [3, 4],
   // Ratu
-  sasuke: [2, 4], luffy: [3, 4], sukuna: [2, 8], madara: [3, 7], meliodas: [3, 4],
-  anos: [4, 6], makima: [2, 6], erza: [2, 5], gilgamesh: [3, 7],
+  sasuke: [3, 5], subaru: [2, 4], luffy: [3, 6], sukuna: [2, 8], madara: [3, 7], meliodas: [3, 6],
+  anos: [4, 7], makima: [2, 6], erza: [3, 6], gilgamesh: [3, 7],
   // Benteng
-  saitama: [2, 6], goku: [2, 7], whitebeard: [3, 5], vegeta: [2, 5], kenpachi: [2, 5],
-  eren: [2, 4], allmight: [2, 4], escanor: [2, 4], reiner: [2, 4], guy: [2, 3],
+  saitama: [2, 6], goku: [2, 7], whitebeard: [3, 5], vegeta: [2, 5], kenpachi: [3, 5],
+  eren: [3, 5], allmight: [2, 6], escanor: [3, 4], reiner: [2, 4], guy: [2, 4],
 };
 for (const [id, [second, third]] of Object.entries(SKILL_COST)) {
   const [first, a, b] = PIECE_RULES[id].attacks;

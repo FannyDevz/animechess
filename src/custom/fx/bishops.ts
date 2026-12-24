@@ -2,12 +2,12 @@
 // Gojo ada di heroes.ts. Semuanya abstrak dan digambar prosedural di kanvas.
 import type { HeroFx } from './heroes';
 import {
-  beamLine, bladeLine, burst, clamp, debris, ease, embers, flames, glow, lerp, lightPillar, rgba,
-  rng, shockRing, smokeCloud, speedLines, spiralOrb, type Stage,
+  beamLine, bladeLine, burst, clamp, debris, ease, embers, flames, glow, lerp, rgba,
+  rng, shockRing, SLOW, smokeCloud, speedLines, spiralOrb, type Stage,
 } from './canvas';
-import { flash, ghost, shake, type FxContext, type Point } from './kit';
+import { flash, ghost, put, shake, type FxContext, type Point } from './kit';
 import { chain, hit, polar, scene, title, veil } from './queens';
-import { beamShot, charge, dome, newShields, sparks, windCone } from './rooks';
+import { beamShot, charge, dome, sparks, windCone } from './rooks';
 
 const TAU = Math.PI * 2;
 type G = CanvasRenderingContext2D;
@@ -74,6 +74,8 @@ function zoltraak(st: Stage, at: number, from: Point, to: Point, width: number) 
 }
 
 const frieren: HeroFx = {
+  // Zoltraak: Frieren baru pindah sesudah sinarnya habis (dilepas 480 ms, berlangsung 650 ms, ditambah freeze).
+  moveAt: (tier) => (tier === 0 ? 1250 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -83,7 +85,7 @@ const frieren: HeroFx = {
       veil(st, t0, 1400, '#060a2a', 0.45);
       st.act(t0, 1100, (g, p, ms) => magicCircle(g, front.x, front.y, S * 0.6 * ease.back(clamp(p * 3)), ms, '#9fb8ff', 1 - ease.in(clamp((p - 0.7) / 0.3)), 0.45, ang));
       const release = t0 + 480;
-      zoltraak(st, release, front, polar(to, ang, S * 0.8), S * 0.4);
+      zoltraak(st, release, front, to, S * 0.4); // berhenti tepat di sasaran
       const end = release + 140;
       title(st, t0 + 100, 'ZOLTRAAK', from.x, from.y - S, S, '#cfe0ff', 0.34);
       hit(st, end, to, '#7f9fff', '#ffffff', 1.1, 90);
@@ -91,25 +93,21 @@ const frieren: HeroFx = {
       return end;
     }
     if (tier === 1) {
-      // Sihir Pertahanan: panel segi enam menyusun diri di sekutu, sinar pendek menjatuhkan sasaran.
+      // Sihir Pertahanan: panel segi enam menyusun diri mengurung Frieren; ia tetap di tempat.
       veil(st, t0, 1600, '#060a2a', 0.4);
-      for (const [i, ally] of newShields(ctx).entries()) {
-        st.act(t0 + 150 + i * 90, 1100, (g, p) => {
-          const fade = 1 - ease.in(clamp((p - 0.7) / 0.3));
-          [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]].forEach(([dx, dy], k) => {
-            const q = ease.back(clamp((p - k * 0.04) / 0.2));
-            if (q <= 0) return;
-            const x = ally.x + dx * S * 0.42, y = ally.y + dy * S * 0.42, r = S * 0.23 * q;
-            g.globalAlpha = fade;
-            poly(g, Array.from({ length: 6 }, (_, n) => [x + Math.cos((n * TAU) / 6 + TAU / 12) * r, y + Math.sin((n * TAU) / 6 + TAU / 12) * r]).flat(), 'rgba(160,190,255,0.35)', '#e8f0ff', 1.5);
-          });
+      st.act(t0, 1500, (g, p) => {
+        const fade = 1 - ease.in(clamp((p - 0.75) / 0.25));
+        [[0, 0], [1, 0], [-1, 0], [0.5, 0.87], [-0.5, 0.87], [0.5, -0.87], [-0.5, -0.87]].forEach(([dx, dy], k) => {
+          const q = ease.back(clamp((p - k * 0.04) / 0.2));
+          if (q <= 0) return;
+          const x = from.x + dx * S * 0.42, y = from.y + dy * S * 0.42, r = S * 0.23 * q;
+          g.globalAlpha = fade;
+          poly(g, Array.from({ length: 6 }, (_, n) => [x + Math.cos((n * TAU) / 6 + TAU / 12) * r, y + Math.sin((n * TAU) / 6 + TAU / 12) * r]).flat(), 'rgba(160,190,255,0.35)', '#e8f0ff', 1.5);
         });
-      }
-      const release = t0 + 450;
-      zoltraak(st, release, front, to, S * 0.3);
-      const end = release + 140;
+      });
+      const end = t0 + 500;
       title(st, t0 + 150, 'DEFENSIVE MAGIC', from.x, from.y - S, S, '#cfe0ff', 0.3);
-      hit(st, end, to, '#7f9fff', '#ffffff', 1, 80);
+      st.act(end, 700, (g, p) => shockRing(g, from.x, from.y, p, S * 1.4, '#9fb8ff', 5));
       return end;
     }
     // Sihir Pemecah Bumi: lingkaran raksasa di bawah sasaran, deretan lingkaran di langit menghujani sinar.
@@ -190,25 +188,37 @@ const frost = (st: Stage, at: number, c: Point, r: number) =>
   });
 
 const rukia: HeroFx = {
+  // Jurus 1 dan 3: Rukia melesat bersamaan dengan tebasannya. Tsukishiro tidak bergerak.
+  moveAt: (tier) => (tier === 0 ? 220 : tier === 2 ? 530 : undefined),
+  slide: (tier) => (tier === 0 ? 240 : tier === 2 ? 290 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, others, t0, S } = s;
-    const wave = (at: number, ms: number) => {
-      const n = 6;
-      for (let i = 1; i <= n; i++) {
-        const k = i / n;
-        iceSpire(st, at + (ms * i) / n, { x: lerp(from.x, to.x, k), y: lerp(from.y, to.y, k), size: S }, S * (0.35 + k * 0.5), 700);
-      }
-    };
     if (tier === 0) {
-      // Tsukishiro: cakram bulan putih di lantai, lalu pilar es naik ke langit.
-      veil(st, t0, 1700, '#03142c', 0.55);
-      st.act(t0 + 150, 1200, (g, p) => {
-        const r = S * 1.5 * ease.out(clamp(p * 2.5));
+      // Sode no Shirayuki: satu tebasan es pada sasaran.
+      const end = t0 + 420;
+      veil(st, t0, 1100, '#03142c', 0.35);
+      title(st, t0 + 60, 'SODE NO SHIRAYUKI', from.x, from.y - S, S, ICE, 0.3);
+      st.act(t0 + 250, 520, (g, p) => {
+        const k = ease.out(clamp(p * 3));
+        bladeLine(g, to.x - S * 0.8, to.y - S * 0.8, to.x - S * 0.8 + S * 1.6 * k, to.y - S * 0.8 + S * 1.6 * k, 1, 1 - ease.in(p), { color: '#8fd4ff', width: S * 0.13 });
+      });
+      hit(st, end, to, '#8fd4ff', '#ffffff', 1, 80);
+      frost(st, end, to, S * 1.2);
+      shake(ctx, 7, end);
+      return end;
+    }
+    if (tier === 1) {
+      // Tsukishiro (segel es): lingkaran bulan di bawah musuh, es merapat lalu mengurungnya dalam kristal.
+      const end = t0 + 900;
+      veil(st, t0, 2200, '#03142c', 0.55);
+      title(st, t0 + 100, 'TSUKISHIRO', from.x, from.y - S, S, ICE, 0.34);
+      st.act(t0 + 100, 1800, (g, p) => {
+        const r = S * 0.95 * ease.out(clamp(p * 3));
         g.translate(to.x, to.y + S * 0.3);
         g.scale(1, 0.42);
-        g.globalAlpha = 1 - ease.in(clamp((p - 0.7) / 0.3));
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.75) / 0.25));
         glow(g, 0, 0, r * 1.3, '#dff4ff', 0.8);
         g.strokeStyle = '#ffffff';
         g.lineWidth = 5;
@@ -216,51 +226,59 @@ const rukia: HeroFx = {
         g.arc(0, 0, r, 0, TAU);
         g.stroke();
       });
-      const end = t0 + 620;
-      title(st, t0 + 100, 'TSUKISHIRO', from.x, from.y - S, S, ICE, 0.34);
-      st.act(end, 1000, (g, p) => lightPillar(g, to.x, to.y + S * 0.4, p, S * 1.4, S * 5, '#cfeeff'));
-      iceSpire(st, end, to, S * 1.7);
-      frost(st, end, to, S * 2);
-      st.freeze(end, 130);
+      for (let i = 0; i < 6; i++) {
+        const t = (i / 6) * TAU;
+        iceSpire(st, t0 + 350 + i * 70, { x: to.x + Math.cos(t) * S * 0.55, y: to.y + Math.sin(t) * S * 0.25, size: S }, S * 0.8, 1300 - i * 70);
+      }
+      st.act(end, 1100, (g, p) => {
+        // Peti kristal tembus pandang yang menutup dari bawah ke atas.
+        const up = ease.out(clamp(p * 4)), w = S * 0.55, base = to.y + S * 0.45, h = S * 1.35 * up;
+        g.globalCompositeOperation = 'source-over';
+        g.globalAlpha = 1 - ease.in(clamp((p - 0.75) / 0.25));
+        g.beginPath();
+        for (const [x, y] of [[-1, 0], [-1.1, 0.7], [-0.45, 1], [0.45, 1], [1.1, 0.7], [1, 0]]) g.lineTo(to.x + x * w, base - y * h);
+        g.closePath();
+        g.fillStyle = rgba('#9fd8ff', 0.45);
+        g.fill();
+        g.strokeStyle = '#ffffff';
+        g.lineWidth = 3;
+        g.stroke();
+        g.beginPath();
+        g.moveTo(to.x - w * 0.55, base);
+        g.lineTo(to.x - w * 0.45, base - h);
+        g.moveTo(to.x + w * 0.55, base);
+        g.lineTo(to.x + w * 0.45, base - h);
+        g.lineWidth = 1.5;
+        g.stroke();
+        glow(g, to.x - w * 0.3, base - h * 0.75, S * 0.25, '#ffffff', 0.9 * (1 - p));
+      });
+      frost(st, end, to, S * 1.5);
+      st.freeze(end, 180);
+      flash(ctx, '#dff4ff', end, 0.45);
       shake(ctx, 7, end);
       return end;
     }
-    if (tier === 1) {
-      // Hakuren: gelombang es putih meluncur diagonal.
-      veil(st, t0, 1500, '#03142c', 0.45);
-      charge(st, t0, 420, from, S * 0.28, '#8fd4ff');
-      wave(t0 + 420, 280);
-      beamShot(st, t0 + 450, 600, from, to, S * 0.75, ['#5ab8ff', '#dff4ff', '#ffffff']);
-      const end = t0 + 700;
-      title(st, t0 + 150, 'HAKUREN', from.x, from.y - S, S, ICE, 0.36);
-      hit(st, end, to, '#8fd4ff', '#ffffff', 1.2, 100);
-      frost(st, end, to, S * 1.6);
-      shake(ctx, 9, end);
-      return end;
-    }
-    // Hakka no Togame: dunia memutih, es melahap 3×3, lalu sasaran pecah jadi serpihan.
-    veil(st, t0, 2800, '#dff4ff', 0.5);
-    st.act(t0, 2400, (g, p, ms) => {
-      const a = ease.pulse(p, 0.15, 0.85);
-      for (let i = 0; i < 40; i++) {
-        const q = (ms / 2200 + i * 0.137) % 1;
-        snowflake(g, ((i * 97) % 100) / 100 * st.w + Math.sin(ms / 400 + i) * 14, q * st.h, S * (0.06 + (i % 4) * 0.025), ms / 500 + i, a);
-      }
+    // Hakka no Togame: tebasan es membelah sasaran, lalu es menjalar ke sekelilingnya dan membekukan.
+    const end = t0 + 800;
+    veil(st, t0, 2800, '#06203e', 0.6);
+    title(st, t0 + 100, 'BANKAI — HAKKA NO TOGAME', st.w / 2, S * 1.1, S, '#ffffff', 0.42);
+    st.act(t0 + 550, 650, (g, p) => {
+      const k = ease.out(clamp(p * 3));
+      bladeLine(g, to.x - S * 1.3, to.y - S * 1.3, to.x - S * 1.3 + S * 2.6 * k, to.y - S * 1.3 + S * 2.6 * k, 1, 1 - ease.in(p), { color: '#8fd4ff', width: S * 0.2 });
     });
-    title(st, t0 + 200, 'BANKAI — HAKKA NO TOGAME', st.w / 2, S * 1.1, S, '#ffffff', 0.42);
-    const end = t0 + 1300;
-    for (const [dx, dy] of [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
-      const delay = (Math.abs(dx) + Math.abs(dy)) * 140;
-      iceSpire(st, t0 + 650 + delay, { x: to.x + dx * S, y: to.y + dy * S, size: S }, S * (dx || dy ? 1 : 2.2), 1400 - delay);
+    hit(st, end, to, '#8fd4ff', '#ffffff', 1.4, 160);
+    iceSpire(st, end + 180, to, S * 1.6, 1500);
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
+      const delay = (Math.abs(dx) + Math.abs(dy)) * 150;
+      const c = { x: to.x + dx * S, y: to.y + dy * S, size: S };
+      iceSpire(st, end + 150 + delay, c, S, 1500 - delay);
+      frost(st, end + 150 + delay, c, S * 1.1);
     }
-    st.freeze(end, 260);
-    st.act(end, 1200, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.13, count: 30, life: 1100, color: '#cfeeff' }));
-    for (const [i, v] of [to, ...others].entries()) {
-      frost(st, end + i * 90, v, S * 2.2);
-      st.act(end + i * 90, 600, (g, p) => shockRing(g, v.x, v.y, p, S * 2, '#ffffff', 7));
-    }
-    flash(ctx, '#ffffff', end, 0.85);
+    st.act(end + 200, 900, (g, p) => shockRing(g, to.x, to.y, p, S * 2.4, '#dff4ff', 8));
+    for (const [i, v] of others.entries()) frost(st, end + 500 + i * 90, v, S * 2);
+    flash(ctx, '#ffffff', end + 180, 0.7);
     shake(ctx, 14, end);
+    shake(ctx, 8, end + 300);
     return end;
   },
 };
@@ -312,7 +330,72 @@ function explosion(ctx: FxContext) {
   shake(ctx, 8, end + 900);
   return end;
 }
-const megumin: HeroFx = { attack: explosion };
+/** Tongkat Megumin: batang kayu gelap, cakar di ujung, dan bola merah; dipegang di (x, y), mengarah `a`. */
+function crimsonStaff(g: G, x: number, y: number, a: number, len: number, S: number) {
+  g.save();
+  g.translate(x, y);
+  g.rotate(a);
+  g.globalCompositeOperation = 'source-over';
+  g.lineCap = 'round';
+  const orb = len + S * 0.16;
+  for (const [color, width] of [['#1c0d06', 0.13], ['#7a4a2a', 0.075]] as const) {
+    g.strokeStyle = color;
+    g.lineWidth = S * width;
+    g.beginPath();
+    g.moveTo(-len * 0.35, 0);
+    g.lineTo(len, 0);
+    for (const dy of [-1, 1]) {
+      g.moveTo(len, 0);
+      g.quadraticCurveTo(len + S * 0.1, dy * S * 0.3, orb + S * 0.14, dy * S * 0.13);
+    }
+    g.stroke();
+  }
+  glow(g, orb, 0, S * 0.45, '#ff3a2a', 0.9);
+  g.globalCompositeOperation = 'source-over';
+  g.fillStyle = '#e8221a';
+  g.strokeStyle = '#4a0500';
+  g.lineWidth = S * 0.035;
+  g.beginPath();
+  g.arc(orb, 0, S * 0.14, 0, TAU);
+  g.fill();
+  g.stroke();
+  g.restore();
+}
+
+const megumin: HeroFx = {
+  // Pukulan Tongkat: avatar maju bersamaan dengan ayunannya.
+  moveAt: (tier) => (tier === 0 ? 260 : undefined),
+  slide: (tier) => (tier === 0 ? 240 : undefined),
+  attack(ctx, tier) {
+    if (tier === 2) return explosion(ctx);
+    const s = scene(ctx);
+    if (!s) return ctx.start + 200;
+    const { st, from, to, ang, t0, S } = s;
+    if (tier === 1) {
+      // Kabur: kepulan asap, garis angin, dan teriakan.
+      st.act(t0, 800, (g, p) => smokeCloud(g, from.x, from.y + S * 0.3, p, S * 1.1, 21, '#e8e0f0'));
+      st.act(t0 + 80, 600, (g, p) => speedLines(g, from.x, from.y, p, { inner: S * 0.5, outer: S * 1.6, color: '#ffffff', count: 22, width: 3, seed: 5 }));
+      title(st, t0 + 60, 'KABUR!', from.x, from.y - S, S, '#ffd0c0', 0.4);
+      return t0 + 300;
+    }
+    const side = to.x >= from.x ? 1 : -1;
+    const end = t0 + 500;
+    const goal = { x: to.x - Math.cos(ang) * S * 0.8, y: to.y - Math.sin(ang) * S * 0.8 };
+    st.act(t0, 800, (g, p) => {
+      const t = p * 800;
+      const go = ease.out(clamp((t - 260) / 240)), strike = ease.in(clamp((t - 340) / 160));
+      const lift = ease.out(clamp(t / 260));
+      g.globalAlpha = clamp(t / 80) * (1 - ease.in(clamp((p - 0.75) / 0.25)));
+      crimsonStaff(g, lerp(from.x, goal.x, go), lerp(from.y, goal.y, go), ang - side * 2.1 * lift * (1 - strike), S * 0.65, S);
+    });
+    st.freeze(end, 100);
+    hit(st, end, to, '#ff4a2a', '#fff0d0', 1.1, 0);
+    st.act(end, 450, (g, p) => shockRing(g, to.x, to.y, p, S * 1.1, '#ffd0a0', 5));
+    title(st, end, 'BONK!', to.x, to.y - S, S, '#ffe0c0', 0.34);
+    shake(ctx, 9, end);
+    return end;
+  },
+};
 
 // ----- Itachi -----
 const RAVEN = '#14060c';
@@ -401,6 +484,8 @@ function blackFlames(st: Stage, at: number, c: Point, dur = 1300) {
 }
 
 const itachi: HeroFx = {
+  // Katon: Itachi baru pindah sesudah kobaran apinya padam.
+  moveAt: (tier) => (tier === 0 ? 1850 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -530,16 +615,20 @@ const kakashi: HeroFx = {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, t0, S } = s;
-    if (tier !== 1) {
-      // Raikiri: petir dihimpun di tangan lalu diterjang; Peniru diawali Sharingan yang menyalin.
-      const copy = tier === 2;
-      const lead = copy ? 500 : 0;
-      veil(st, t0, lead + 1500, '#020c22', 0.55);
-      if (copy) {
-        st.act(t0, 900, (g, p, ms) => sharingan(g, from.x, Math.max(S, from.y - S * 1.2), S * 0.6 * ease.back(clamp(p * 3)), ms / 80, 1 - ease.in(clamp((p - 0.7) / 0.3))));
-        title(st, t0 + 80, 'COPY!', from.x, from.y + S * 0.9, S, '#ff8a9a', 0.36);
-      }
-      const charged = t0 + lead, dash = charged + 520, end = dash + 220;
+    if (tier === 2) {
+      // Peniru: Sharingan menyala di atas Kakashi dan Gajah sasaran; bayangan jurusnya mengalir ke Kakashi.
+      veil(st, t0, 1600, '#14040a', 0.55);
+      for (const c of [from, to]) st.act(t0, 1300, (g, p, ms) => sharingan(g, c.x, Math.max(S, c.y - S * 1.1), S * 0.55 * ease.back(clamp(p * 3)), ms / 80, 1 - ease.in(clamp((p - 0.75) / 0.25))));
+      for (let i = 0; i < 4; i++) st.act(t0 + 350 + i * 110, 500, (g, p) => glow(g, lerp(to.x, from.x, ease.io(p)), lerp(to.y, from.y, ease.io(p)) - Math.sin(p * Math.PI) * S * 0.8, S * 0.45, '#ff3a4a', 1 - p * 0.4));
+      title(st, t0 + 80, 'COPY!', from.x, from.y + S * 0.9, S, '#ff8a9a', 0.36);
+      const end = t0 + 900;
+      st.act(end, 600, (g, p) => shockRing(g, from.x, from.y, p, S * 1.4, '#ff5a6a', 5));
+      return end;
+    }
+    if (tier === 0) {
+      // Raikiri: petir dihimpun di tangan lalu diterjang.
+      veil(st, t0, 1500, '#020c22', 0.55);
+      const charged = t0, dash = charged + 520, end = dash + 220;
       const hand = polar(from, ang, S * 0.45);
       st.act(charged, 520, (g, p, ms) => chidori(g, hand.x, hand.y, S * (0.4 + 0.45 * p), ms, clamp(p * 3)));
       st.act(dash, 420, (g, p, ms) => {
@@ -549,7 +638,7 @@ const kakashi: HeroFx = {
         chidori(g, x, y, S * 0.85, ms, fade);
       });
       ghost(ctx, { x: lerp(from.x, to.x, 0.5), y: lerp(from.y, to.y, 0.5), size: S }, ctx.art(ctx.me), { delay: dash + 60, ms: 260, tint: '#8fd4ff' });
-      if (!copy) title(st, t0 + 120, 'RAIKIRI!', from.x, from.y - S, S, '#bfe6ff', 0.36);
+      title(st, t0 + 120, 'RAIKIRI!', from.x, from.y - S, S, '#bfe6ff', 0.36);
       st.freeze(end, 150);
       st.act(end, 700, (g, p, ms) => chidori(g, to.x, to.y, S * 1.5, ms, 1 - p));
       hit(st, end, to, '#4fb0ff', '#ffffff', 1.4, 0);
@@ -605,18 +694,22 @@ function fireBlast(st: Stage, at: number, c: Point, size: number) {
 }
 
 const mustang: HeroFx = {
+  // Mustang melangkah sesudah apinya padam.
+  moveAt: (tier) => (tier === 0 ? 1500 : tier === 1 ? 1900 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     const hand = polar(from, ang, S * 0.45);
     if (tier === 0) {
+      // Jentikan Api: satu jentikan, api meledak di sasaran.
+      veil(st, t0, 1500, '#1c0600', 0.4);
       snap(st, t0, hand, to);
-      const end = t0 + 420;
+      const end = t0 + 450;
       title(st, t0, 'SNAP!', from.x, from.y - S, S, '#ffd27a', 0.34);
-      st.freeze(end, 100);
+      st.freeze(end, 110);
       fireBlast(st, end, to, 1);
-      shake(ctx, 9, end);
+      shake(ctx, 10, end);
       return end;
     }
     if (tier === 1) {
@@ -658,97 +751,199 @@ const mustang: HeroFx = {
 
 // ----- Tatsumaki -----
 const PSI = '#4dffb0';
+const PSI_LIGHT = '#d0ffe8';
 
-/** Cengkeraman telekinesis: aura hijau dan cincin energi yang berputar miring. */
-function grip(st: Stage, at: number, dur: number, c: Point, size = 1) {
+/** Aura melayang: lidah tenaga hijau naik dari kaki, dengan cincin angkat di lantai. */
+function psiAura(st: Stage, at: number, dur: number, c: Point, size = 1) {
   const S = c.size * size;
   st.act(at, dur, (g, p, ms) => {
     const a = ease.pulse(p, 0.15, 0.8);
-    glow(g, c.x, c.y, S * 1.1, PSI, 0.65 * a);
+    glow(g, c.x, c.y, S * 1.2, PSI, 0.6 * a);
+    flames(g, c.x, c.y + S * 0.45, ms, { colors: ['#0a7a4a', PSI, PSI_LIGHT], width: S * 0.55, rise: S * 1.5, size: S * 0.13, count: 18, seed: 41, alpha: 0.8 * a });
     g.globalCompositeOperation = 'lighter';
-    g.strokeStyle = rgba('#d0ffe8', a);
-    g.lineWidth = 2;
     for (let i = 0; i < 3; i++) {
+      const q = (ms / 600 + i / 3) % 1;
+      g.strokeStyle = rgba(PSI_LIGHT, a * (1 - q));
+      g.lineWidth = 2;
       g.beginPath();
-      g.ellipse(c.x, c.y + Math.sin(ms / 130 + i * 2) * S * 0.3, S * 0.6, S * 0.17, Math.sin(ms / 200 + i) * 0.4, 0, TAU);
+      g.ellipse(c.x, c.y + S * 0.45 - q * S, S * (0.7 - q * 0.3), S * 0.16, 0, 0, TAU);
       g.stroke();
-    }
-    for (let i = 0; i < 6; i++) {
-      const q = (ms / 500 + i / 6) % 1;
-      glow(g, c.x + Math.sin(i * 4) * S * 0.45, c.y + S * 0.4 - q * S, S * 0.08, '#d0ffe8', a * (1 - q));
     }
   });
 }
 
-/** Lintasan lempar/tarik: pita hijau dari petak lama ke petak baru. */
+/** Puing batu yang terangkat dan mengorbit `c`. */
+function rubble(st: Stage, at: number, dur: number, c: Point, count: number, reach: number, seed: number) {
+  const S = c.size;
+  st.act(at, dur, (g, p, ms) => {
+    const rand = rng(seed);
+    const lift = ease.out(clamp(p * 1.6)), a = 1 - ease.in(clamp((p - 0.8) / 0.2));
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = a;
+    for (let i = 0; i < count; i++) {
+      const t = rand() * TAU + ms / (240 + rand() * 220), d = S * (0.45 + rand() * reach), r = S * (0.05 + rand() * 0.13);
+      const x = c.x + Math.cos(t) * d, y = c.y + S * 0.45 + Math.sin(t) * d * 0.4 - lift * S * (0.3 + rand() * 1.7);
+      poly(g, [x - r, y, x - r * 0.7, y - r * 0.6, x - r * 0.1, y - r * 0.9, x + r * 0.6, y - r * 0.55, x + r, y + r * 0.1, x + r * 0.4, y + r * 0.6, x - r * 0.4, y + r * 0.5], '#8a7a68');
+    }
+  });
+}
+
+/** Sulur telekinesis bergelombang dari `a` ke `b`, ujungnya melingkari sasaran. */
+function tether(st: Stage, at: number, dur: number, a: Point, b: Point, phase = 0) {
+  const S = a.size;
+  st.act(at, dur, (g, p, ms) => {
+    const reach = ease.out(clamp(p * 2.4)), al = 1 - ease.in(clamp((p - 0.7) / 0.3));
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy) || 1;
+    g.globalCompositeOperation = 'lighter';
+    g.lineCap = 'round';
+    for (const [w, color] of [[S * 0.2, PSI], [S * 0.07, PSI_LIGHT]] as const) {
+      g.strokeStyle = rgba(color, al * (w > S * 0.1 ? 0.45 : 0.95));
+      g.lineWidth = w;
+      g.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const u = (i / 24) * reach, wave = Math.sin(u * 10 - ms / 70 + phase) * S * 0.2 * Math.sin(u * Math.PI);
+        g.lineTo(a.x + dx * u - (dy / len) * wave, a.y + dy * u + (dx / len) * wave);
+      }
+      g.stroke();
+    }
+    if (reach > 0.95) {
+      g.strokeStyle = rgba(PSI_LIGHT, al);
+      g.lineWidth = 3;
+      for (let i = 0; i < 2; i++) {
+        g.beginPath();
+        g.ellipse(b.x, b.y, S * 0.56, S * 0.2, ms / 160 + i * 1.6, 0, TAU);
+        g.stroke();
+      }
+    }
+  });
+}
+
+/** Jejak seretan/lemparan: pendar hijau yang meluncur dan awan debu di tempat mendarat. */
 function fling(st: Stage, at: number, a: Point, b: Point) {
   const S = a.size;
-  st.act(at, 520, (g, p) => {
-    const k = ease.out(clamp(p * 2.2));
-    bladeLine(g, a.x, a.y, lerp(a.x, b.x, k), lerp(a.y, b.y, k), 1, 1 - ease.in(p), { color: PSI, width: S * 0.55 });
-    glow(g, lerp(a.x, b.x, k), lerp(a.y, b.y, k), S * 0.8, PSI, 1 - p);
+  st.act(at, 620, (g, p) => {
+    const k = ease.out(clamp(p * 1.7));
+    for (let i = 0; i < 6; i++) {
+      const u = Math.max(0, k - i * 0.09);
+      glow(g, lerp(a.x, b.x, u), lerp(a.y, b.y, u), S * (0.8 - i * 0.1), PSI, (1 - p) * (1 - i * 0.14));
+    }
   });
-  st.act(at + 220, 500, (g, p) => smokeCloud(g, b.x, b.y + S * 0.2, p, S * 0.7, 37, '#cfe8dc'));
+  st.act(at + 300, 520, (g, p) => smokeCloud(g, b.x, b.y + S * 0.25, p, S * 0.75, 37, '#cfe8dc'));
+}
+
+/** Benturan tenaga psikis: pendar dan gelombang bundar. */
+function psiPop(st: Stage, at: number, c: Point, size = 1) {
+  const S = c.size * size;
+  st.act(at, 420, (g, p) => glow(g, c.x, c.y, S * (0.6 + ease.out(p) * 0.5), PSI, 0.85 * (1 - p)));
+  st.act(at, 600, (g, p) => shockRing(g, c.x, c.y, p, S * 1.3, PSI_LIGHT, 5));
+}
+
+/** Pusaran telekinesis: cincin bertumpuk yang melebar ke atas. */
+function vortex(st: Stage, at: number, dur: number, c: Point, width: number) {
+  const S = c.size;
+  st.act(at, dur, (g, p, ms) => {
+    const grow = ease.out(clamp(p * 2)), a = 1 - ease.in(clamp((p - 0.82) / 0.18));
+    g.globalCompositeOperation = 'lighter';
+    for (let i = 0; i < 11; i++) {
+      const u = i / 10, rx = S * (0.35 + u * width) * grow, y = c.y + S * 0.45 - u * S * 3 * grow;
+      const turn = ms / 110 + i * 1.3;
+      g.lineWidth = 2 + u * 3;
+      g.strokeStyle = rgba(i % 2 ? PSI_LIGHT : PSI, a * (0.85 - u * 0.4));
+      g.beginPath();
+      g.ellipse(c.x + Math.sin(turn * 0.7) * S * 0.12 * u, y, rx, rx * 0.24, 0, turn, turn + Math.PI * 1.45);
+      g.stroke();
+    }
+  });
 }
 
 const tatsumaki: HeroFx = {
+  // Ia melayang pelan ke petak korban sesudah seluruh efek lemparannya selesai.
+  moveAt: (tier) => (tier === 0 ? 1950 : undefined),
+  slide: (tier) => (tier === 0 ? 420 : tier === 1 ? 460 : tier === 2 ? 540 : undefined),
+  takes: (tier) => tier === 0,
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     const paths = moved(ctx);
-    const aura = (dur: number, size = 1) => grip(st, t0, dur, from, size);
     if (tier === 0) {
-      // Lempar: sasaran dicengkeram, diangkat, lalu dihempaskan.
-      veil(st, t0, 1500, '#02170e', 0.4);
-      aura(1100);
-      grip(st, t0 + 150, 700, to);
-      const end = t0 + 700;
+      // Lempar: korban dicengkeram, diangkat sambil berputar, lalu dibanting ke petaknya.
+      const end = t0 + 1050;
+      veil(st, t0, 1700, '#02170e', 0.5);
+      psiAura(st, t0, 1350, from, 1.1);
+      tether(st, t0 + 80, 950, from, { x: to.x, y: to.y - S * 0.9, size: S });
+      rubble(st, t0 + 200, 1150, to, 12, 0.7, 53);
       title(st, t0 + 100, 'THROW!', from.x, from.y - S, S, '#a8ffd8', 0.36);
-      for (const [a, b] of paths) fling(st, end, a, b);
-      if (!paths.length) windCone(st, end, to, ang, '#d0ffe8', 3);
-      hit(st, end + 150, paths[0]?.[1] ?? to, PSI, '#e8fff4', 1.1, 90);
-      for (const v of others) hit(st, end + 200, v, PSI, '#e8fff4', 1, 0);
-      shake(ctx, 11, end + 150);
+      st.act(t0 + 150, 900, (g, p, ms) => {
+        // Cengkeraman menyempit mengelilingi korban yang sedang terangkat.
+        const y = to.y - S * 0.9 * ease.out(clamp(p * 1.8)) * (1 - ease.in(clamp((p - 0.83) / 0.17)));
+        glow(g, to.x, y, S, PSI, 0.6);
+        g.globalCompositeOperation = 'lighter';
+        g.lineWidth = 2.5;
+        for (let i = 0; i < 3; i++) {
+          g.strokeStyle = rgba(PSI_LIGHT, 0.9);
+          g.beginPath();
+          g.ellipse(to.x, y, S * (0.95 - p * 0.35), S * 0.22, ms / 120 + i * 1.05, 0, TAU);
+          g.stroke();
+        }
+      });
+      const victim = ctx.victims.find((v) => v.square === ctx.target);
+      if (victim) {
+        const el = put(ctx, 'ghost', to, 1, ctx.art(victim));
+        ctx.layer.prepend(el); // di bawah kanvas, supaya cengkeramannya menutupi
+        el.animate(
+          [
+            { transform: 'translateY(0) scale(1) rotate(0)', opacity: 1, offset: 0 },
+            { transform: 'translateY(0) scale(1) rotate(0)', opacity: 1, offset: 0.15 },
+            { transform: `translateY(${-S * 0.9}px) scale(1.2) rotate(200deg)`, opacity: 1, offset: 0.55 },
+            { transform: `translateY(${-S * 0.95}px) scale(1.15) rotate(330deg)`, opacity: 1, offset: 0.72 },
+            { transform: 'translateY(0) scale(1.3, .6) rotate(360deg)', opacity: 1, offset: 0.84 },
+            { transform: 'translateY(0) scale(.2) rotate(380deg)', opacity: 0, offset: 1 },
+          ],
+          { duration: 1250 * SLOW, delay: t0 * SLOW, easing: 'linear', fill: 'both' },
+        );
+      }
+      st.freeze(end, 130);
+      st.act(end, 600, (g, p) => shockRing(g, to.x, to.y, p, S * 1.9, PSI_LIGHT, 9));
+      st.act(end, 700, (g, p) => smokeCloud(g, to.x, to.y + S * 0.3, p, S * 1.1, 37, '#cfe8dc'));
+      st.act(end, 800, (g, p, ms) => debris(g, to.x, to.y, ms, { color: '#8a7a68', size: S * 0.12, count: 16, speed: S * 2.2, life: 700 }));
+      hit(st, end, to, PSI, '#e8fff4', 1.2, 90);
+      shake(ctx, 14, end);
       return end;
     }
     if (tier === 1) {
-      // Tarik Paksa: benang tenaga menyambar musuh lalu menyeretnya mendekat.
-      veil(st, t0, 1600, '#02170e', 0.45);
-      aura(1300, 1.4);
-      const end = t0 + 650;
+      // Tarik Paksa: dua sulur menyambar musuh, mengangkat, lalu menyeretnya mendekat.
+      const end = t0 + 800;
+      veil(st, t0, 1800, '#02170e', 0.5);
+      psiAura(st, t0, 1600, from, 1.3);
       title(st, t0 + 80, 'COME HERE!', from.x, from.y - S, S, '#a8ffd8', 0.34);
-      for (const [a, b] of paths) {
-        st.act(t0 + 150, 600, (g, p) => bladeLine(g, from.x, from.y, a.x, a.y, ease.out(clamp(p * 2.5)), 1 - ease.in(p), { color: PSI, width: S * 0.2 }));
-        grip(st, t0 + 300, 500, a);
+      for (const [i, [a, b]] of paths.entries()) {
+        tether(st, t0 + 150 + i * 100, 850, from, a, i * 2);
         fling(st, end, a, b);
+        psiPop(st, end + 420, b, 0.8);
       }
-      shake(ctx, 8, end);
+      if (!paths.length) windCone(st, end, to, ang, PSI_LIGHT, 3);
+      st.act(end, 600, (g, p) => shockRing(g, from.x, from.y, 1 - ease.out(p), S * 3, PSI, 6)); // cincin mengisap ke dalam
+      shake(ctx, 9, end + 420);
       return end;
     }
-    // Badai Telekinesis: puing terangkat, pusaran hijau, lalu semua terhempas.
-    veil(st, t0, 2600, '#02170e', 0.6);
-    aura(2000, 1.8);
-    st.act(t0 + 200, 1600, (g, p, ms) => {
-      const rand = rng(53);
-      const lift = ease.out(clamp(p * 1.8)), a = 1 - ease.in(clamp((p - 0.8) / 0.2));
-      g.globalCompositeOperation = 'source-over';
-      for (let i = 0; i < 26; i++) {
-        const t = rand() * TAU + ms / (260 + rand() * 200), d = S * (0.6 + rand() * 1.9), r = S * (0.06 + rand() * 0.12);
-        const x = from.x + Math.cos(t) * d, y = from.y + Math.sin(t) * d * 0.45 - lift * S * rand() * 1.8;
-        g.globalAlpha = a;
-        poly(g, [x - r, y, x - r * 0.2, y - r, x + r, y - r * 0.3, x + r * 0.4, y + r * 0.8], '#8a7a68', '#4dffb0', 1);
-      }
-    });
-    title(st, t0 + 200, 'PSYCHIC STORM!', st.w / 2, S * 1.1, S, '#d0ffe8', 0.48);
-    const end = t0 + 1300;
-    st.freeze(end, 180);
-    for (let i = 0; i < 4; i++) st.act(end + i * 110, 700, (g, p) => shockRing(g, from.x, from.y, p, S * (2 + i * 0.8), i % 2 ? '#d0ffe8' : PSI, 8));
-    st.act(end, 800, (g, p) => speedLines(g, from.x, from.y, p, { inner: S * 0.6, outer: S * 3.5, color: '#d0ffe8', count: 50, width: 3, seed: 59 }));
-    for (const [a, b] of paths) fling(st, end + 80, a, b);
-    for (const v of others) hit(st, end + 100, v, PSI, '#e8fff4', 1, 0);
-    flash(ctx, '#d0ffe8', end, 0.55);
-    shake(ctx, 17, end);
+    // Badai Telekinesis: puing terangkat, pusaran membesar, lalu semuanya terhempas.
+    const end = t0 + 1700;
+    veil(st, t0, 2900, '#02170e', 0.65);
+    psiAura(st, t0, 2300, from, 1.7);
+    rubble(st, t0 + 150, 2100, from, 34, 2.1, 53);
+    vortex(st, t0 + 500, 1700, from, 1.7);
+    title(st, t0 + 200, 'PSYCHIC STORM!', st.w / 2, S * 1.1, S, PSI_LIGHT, 0.48);
+    charge(st, t0 + 700, 1000, from, S * 0.36, PSI);
+    st.freeze(end, 200);
+    st.act(end, 900, (g, p) => glow(g, from.x, from.y, S * (1 + ease.out(p) * 2.6), PSI, 0.8 * (1 - p)));
+    for (let i = 0; i < 4; i++) st.act(end + i * 110, 700, (g, p) => shockRing(g, from.x, from.y, p, S * (2 + i * 0.8), i % 2 ? PSI_LIGHT : PSI, 9));
+    st.act(end, 1000, (g, p, ms) => debris(g, from.x, from.y, ms, { color: '#8a7a68', size: S * 0.14, count: 34, speed: S * 4, life: 900 }));
+    for (const [a, b] of paths) fling(st, end, a, b);
+    for (const [i, v] of others.entries()) psiPop(st, end + 100 + i * 60, v, 1.1);
+    flash(ctx, PSI_LIGHT, end, 0.65);
+    shake(ctx, 18, end);
+    shake(ctx, 8, end + 420);
     return end;
   },
 };
@@ -792,18 +987,45 @@ const dagger = (S: number) => (g: G, x: number, y: number, a: number) => {
 };
 
 const kurapika: HeroFx = {
+  // Jurus 1: Kurapika melesat bersamaan dengan sabetan pedangnya.
+  moveAt: (tier) => (tier === 0 ? 230 : undefined),
+  slide: (tier) => (tier === 0 ? 240 : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, t0, S } = s;
     const hand = polar(from, s.ang, S * 0.35);
     if (tier === 0) {
-      veil(st, t0, 1500, '#14060a', 0.4);
-      chainShot(st, t0 + 150, 800, hand, to, pendulum(S));
-      const end = t0 + 480;
-      title(st, t0, 'DOWSING CHAIN', from.x, from.y - S, S, STEEL, 0.3);
-      hit(st, end, to, '#aeb8d8', '#ffffff', 1, 90);
-      shake(ctx, 8, end);
+      // Pedang kayu ganda: Kurapika melesat, dua bokken menyabet menyilang di sasaran.
+      const end = t0 + 450;
+      veil(st, t0, 1100, '#14060a', 0.35);
+      title(st, t0 + 40, 'TWIN BOKKEN!', from.x, from.y - S, S, '#ffd9a0', 0.3);
+      for (const [i, side] of [-1, 1].entries()) {
+        const at = t0 + 260 + i * 110;
+        st.act(at, 480, (g, p) => {
+          // Pedang berputar dari atas ke bawah di sekitar gagangnya, meninggalkan busur tipis.
+          const k = ease.out(clamp(p * 2.6)), a = 1 - ease.in(clamp((p - 0.55) / 0.45));
+          const hx = to.x + side * S * 0.55, hy = to.y + S * 0.25;
+          const from0 = -Math.PI / 2 + side * 0.5, turn = -side * 1.9;
+          const t = from0 + turn * k, len = S * 1.15;
+          g.globalCompositeOperation = 'lighter';
+          g.strokeStyle = rgba('#ffe9c4', 0.8 * a * (1 - p));
+          g.lineWidth = S * 0.08;
+          g.beginPath();
+          g.arc(hx, hy, len * 0.85, from0, t, turn < 0);
+          g.stroke();
+          g.globalCompositeOperation = 'source-over';
+          g.globalAlpha = a;
+          g.translate(hx, hy);
+          g.rotate(t);
+          poly(g, [S * 0.22, -S * 0.06, len * 0.9, -S * 0.055, len, 0, len * 0.9, S * 0.055, S * 0.22, S * 0.06], '#b5793c', '#4a2a10', 2);
+          poly(g, [-S * 0.12, -S * 0.065, S * 0.22, -S * 0.065, S * 0.22, S * 0.065, -S * 0.12, S * 0.065], '#3a2412', '#14060a', 1.5);
+        });
+      }
+      st.act(end, 500, (g, p) => shockRing(g, to.x, to.y, p, S * 1.2, '#ffe9c4', 5));
+      st.act(end, 600, (g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#d9a86a'], count: 16, speed: S * 1.3, life: 420, seed: 67 }));
+      st.freeze(end, 90);
+      shake(ctx, 9, end);
       return end;
     }
     // Mata merah menyala lebih dulu.
@@ -921,21 +1143,6 @@ function crossArms(st: Stage, at: number, c: Point, dur = 650) {
   });
 }
 
-/** Tangan-tangan kecil bermekaran berurutan di sepanjang lantai dari `a` ke `b`. Mengembalikan saat tangan terakhir mekar (ms). */
-function handPath(st: Stage, at: number, a: Point, b: Point, step = 60): number {
-  const S = a.size;
-  const n = Math.max(3, Math.round(Math.hypot(b.x - a.x, b.y - a.y) / (S * 0.55)));
-  for (let i = 1; i <= n; i++) {
-    const k = i / (n + 1);
-    const x = lerp(a.x, b.x, k), y = lerp(a.y, b.y, k) + S * 0.25;
-    st.act(at + i * step, 520, (g, p) => {
-      g.globalAlpha = 1 - ease.in(clamp((p - 0.55) / 0.45));
-      arm(g, x, y, -Math.PI / 2 + (i % 2 ? 0.25 : -0.25), S * 0.42, S * 0.075, ease.back(clamp(p * 2.2)), 0.2 * ease.in(p));
-    });
-  }
-  return at + (n + 1) * step;
-}
-
 /** Lengan tumbuh dari tubuh sasaran sendiri, melengkung mengunci, lalu memuntir. */
 function bloomOn(st: Stage, at: number, c: Point, dur: number, count: number) {
   const S = c.size;
@@ -948,77 +1155,117 @@ function bloomOn(st: Stage, at: number, c: Point, dur: number, count: number) {
   });
 }
 
+/** Telapak raksasa dilihat dari atas; `r` = jari-jari telapak. */
+function giantPalm(g: G, x: number, y: number, r: number, alpha: number) {
+  g.save();
+  g.globalCompositeOperation = 'source-over';
+  g.globalAlpha = alpha;
+  g.lineCap = 'round';
+  for (const [w, color] of [[1.12, '#7a3a22'], [1, '#f4c49c']] as const) {
+    g.strokeStyle = color;
+    g.fillStyle = color;
+    for (const [dx, dy, ex, ey, width] of [[-0.6, -0.5, -0.95, -1.55, 0.42], [-0.2, -0.7, -0.3, -1.95, 0.46], [0.22, -0.7, 0.34, -1.92, 0.46], [0.62, -0.45, 1, -1.5, 0.4], [-0.75, 0.25, -1.6, -0.15, 0.48]]) {
+      g.lineWidth = r * width * w;
+      g.beginPath();
+      g.moveTo(x + dx * r, y + dy * r);
+      g.lineTo(x + ex * r, y + ey * r);
+      g.stroke();
+    }
+    g.beginPath();
+    g.ellipse(x, y, r * 0.92 * w, r * w, 0, 0, TAU);
+    g.fill();
+  }
+  g.restore();
+}
+
 const robin: HeroFx = {
-  moveAt: (slot) => (slot === 2 ? 2300 : undefined), // Gigantesco Mano (jurus 1, menangkap): tepukannya selesai dulu, baru melangkah
+  // Clutch: melangkah sesudah patahan; Gigantesco Mano: sesudah telapaknya menghantam. Mil Fleur tidak bergerak.
+  moveAt: (tier) => (tier === 0 ? 1450 : tier === 2 ? 2300 : undefined),
+  takes: (tier) => tier === 0,
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, others, t0, S } = s;
+    crossArms(st, t0, from, 600);
     if (tier === 0) {
-      // Clutch: tangan merambat di lantai, tumbuh dari tubuh sasaran, lalu memuntir sampai patah.
-      veil(st, t0, 2000, '#200816', 0.35);
-      crossArms(st, t0, from, 600);
-      title(st, t0 + 100, 'FLEUR…', from.x, from.y - S, S, '#ffb0d4', 0.34);
-      const arrive = handPath(st, t0 + 350, from, to);
-      const dur = 900;
-      bloomOn(st, arrive, to, dur, 6);
-      const end = arrive + dur * 0.72;
-      st.freeze(end, 140);
-      title(st, end - 80, 'CLUTCH!', to.x, to.y - S, S, '#ffffff', 0.46);
+      // Clutch: enam lengan mekar dari tubuh korban, lalu menekuknya ke belakang sampai patah.
+      const end = t0 + 900;
+      veil(st, t0, 1700, '#200816', 0.45);
+      title(st, t0 + 80, 'SEIS FLEUR…', from.x, from.y - S, S, '#ffb0d4', 0.3);
+      bloomOn(st, t0 + 250, to, 900, 6);
+      title(st, end - 60, 'CLUTCH!', to.x, to.y - S, S, '#ffffff', 0.46);
+      const victim = ctx.victims.find((v) => v.square === ctx.target);
+      if (victim) {
+        const el = put(ctx, 'ghost', to, 1, ctx.art(victim));
+        ctx.layer.prepend(el); // di bawah kanvas, supaya lengannya menutupi
+        el.animate(
+          [
+            { transform: 'skewX(0) scale(1) rotate(0)', opacity: 1, offset: 0 },
+            { transform: 'skewX(0) scale(1) rotate(0)', opacity: 1, offset: 0.4 },
+            { transform: 'skewX(-24deg) scale(1.05, .85) rotate(-22deg)', opacity: 1, offset: 0.72 },
+            { transform: 'skewX(30deg) scale(.95, .7) rotate(38deg)', opacity: 1, offset: 0.8 },
+            { transform: 'skewX(30deg) scale(.3) rotate(60deg)', opacity: 0, offset: 1 },
+          ],
+          { duration: 1150 * SLOW, delay: t0 * SLOW, fill: 'both' },
+        );
+      }
+      st.freeze(end, 160);
       st.act(end, 520, (g, p) => shockRing(g, to.x, to.y, p, S * 1.5, '#ffd0e4', 6));
-      st.act(end, 450, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.3, outer: S * 1.7, color: '#ffffff', count: 30, width: 2.4, seed: 63 }));
       petals(st, end, to, 900);
       flash(ctx, '#ffd0e4', end, 0.35);
       shake(ctx, 11, end);
       return end;
     }
     if (tier === 1) {
-      // Mil Fleur: jalur tangan menyebar ke tiap sasaran, lalu semuanya dikunci serentak.
-      veil(st, t0, 2300, '#200816', 0.5);
-      crossArms(st, t0, from, 650);
+      // Mil Fleur: hujan kelopak, lalu menara lengan tumbuh di tiap sasaran dan mencengkeramnya.
+      const end = t0 + 1250;
+      veil(st, t0, 2500, '#200816', 0.55);
       title(st, t0 + 100, 'MIL FLEUR!', st.w / 2, S * 1.1, S, '#ffb0d4', 0.5);
+      for (const dx of [-2.4, 0, 2.4]) petals(st, t0 + 150 + Math.abs(dx) * 60, { x: st.w / 2 + dx * S, y: st.h / 2, size: S * 2.6 }, 1700);
       const frozen = ctx.after.pieces.filter((x) => x.frozen && !ctx.before.pieces.find((o) => o.id === x.id)?.frozen).map((x) => ctx.spot(x.square)).filter((v): v is Point => !!v);
-      const targets = frozen.length ? frozen : [to];
-      let last = t0;
-      for (const [i, v] of targets.entries()) {
-        const arrive = handPath(st, t0 + 350 + i * 160, from, v);
-        bloomOn(st, arrive, v, 1200, 5);
-        last = Math.max(last, arrive);
+      for (const [i, v] of (frozen.length ? frozen : [to]).entries()) {
+        st.act(t0 + 550 + i * 180, 1500 - i * 180, (g, p, ms) => {
+          g.globalAlpha = 1 - ease.in(clamp((p - 0.75) / 0.25));
+          // Lima tingkat lengan bertumpuk, makin atas makin kecil, melingkupi sasaran.
+          for (let k = 0; k < 5; k++) {
+            const bloom = ease.back(clamp((ms - k * 110) / 300));
+            const y = v.y + S * (0.45 - k * 0.24), sway = Math.sin(ms / 170 + k) * 0.12;
+            for (const m of [-1, 1]) arm(g, v.x + m * S * (0.62 - k * 0.07), y, m < 0 ? -0.5 + sway : Math.PI + 0.5 - sway, S * (0.55 - k * 0.04), S * 0.1, bloom, 0.55);
+          }
+        });
+        st.act(end + i * 90, 600, (g, p) => shockRing(g, v.x, v.y, p, S * 1.2, '#ffd0e4', 5));
       }
-      petals(st, t0 + 300, { x: st.w / 2, y: st.h / 2, size: S * 3 }, 1400);
-      const end = last + 350;
       st.freeze(end, 150);
-      for (const v of targets) st.act(end, 500, (g, p) => shockRing(g, v.x, v.y, p, S * 1.1, '#ffd0e4', 5));
-      shake(ctx, 7, end);
+      shake(ctx, 8, end);
       return end;
     }
-    // Gigantesco Mano: bayangan jatuh di sasaran, dua tangan raksasa mekar lalu menepuknya.
-    veil(st, t0, 2600, '#1a0612', 0.62);
-    crossArms(st, t0, from, 650);
-    const end = t0 + 1450;
-    st.act(t0 + 300, end - t0 - 300, (g, p) => {
-      const r = S * (1.7 - 0.5 * ease.in(p));
+    // Gigantesco Mano: lengan-lengan berjalin jadi satu telapak raksasa yang turun dan menghantam dari atas.
+    const end = t0 + 1500;
+    veil(st, t0, 2700, '#1a0612', 0.62);
+    title(st, t0 + 200, 'GIGANTESCO MANO!', st.w / 2, S * 1.1, S, '#ffb0d4', 0.46);
+    petals(st, t0 + 200, { x: to.x, y: to.y - S, size: S * 1.6 }, 1300);
+    st.act(t0 + 350, end - t0 - 350, (g, p) => {
+      // Bayangan menyempit sementara telapaknya mendekat.
       g.globalCompositeOperation = 'source-over';
-      g.fillStyle = rgba('#000000', 0.4 * ease.out(clamp(p * 1.5)));
+      g.fillStyle = rgba('#000000', 0.45 * p);
       g.beginPath();
-      g.ellipse(to.x, to.y + S * 0.3, r, r * 0.6, 0, 0, TAU);
+      g.ellipse(to.x, to.y, S * (2 - p * 0.7), S * (2 - p * 0.7), 0, 0, TAU);
       g.fill();
     });
-    st.act(t0 + 300, 1500, (g, p, ms) => {
-      const clap = ease.in(clamp((ms - (end - t0 - 300 - 170)) / 170));
-      const bloom = ease.back(clamp(p * 3));
-      g.globalAlpha = 1 - ease.in(clamp((p - 0.82) / 0.18));
-      for (const m of [-1, 1]) arm(g, to.x + m * S * lerp(3.4, 1.7, clap), to.y + S * 1.7 * (1 - clap), Math.atan2(-(1 - clap) * 1.2, -m), S * 1.5, S * 0.5, bloom, 0.1);
+    st.act(t0 + 500, end - t0 - 500, (g, p) => {
+      const fall = ease.in(clamp((p - 0.55) / 0.45));
+      giantPalm(g, to.x, to.y + S * 0.3 - S * 1.1 * (1 - fall), S * lerp(1.7, 1.15, fall), ease.out(clamp(p * 3)) * (0.75 + 0.25 * fall));
     });
-    petals(st, t0 + 300, to, 1200);
-    title(st, t0 + 200, 'GIGANTESCO MANO!', st.w / 2, S * 1.1, S, '#ffb0d4', 0.46);
-    st.freeze(end, 220);
-    hit(st, end, to, '#ff7ab4', '#ffe0ee', 2.1, 0);
+    st.act(end, 800, (g, p) => giantPalm(g, to.x, to.y + S * 0.3, S * 1.15, 1 - ease.in(clamp((p - 0.45) / 0.55))));
+    st.freeze(end, 240);
+    st.act(end, 700, (g, p) => shockRing(g, to.x, to.y, p, S * 3.4, '#ffe0ee', 11));
+    st.act(end, 900, (g, p) => smokeCloud(g, to.x, to.y + S * 0.6, p, S * 2.2, 73, '#f4dce6'));
     petals(st, end, to, 1100);
     for (const [i, v] of others.entries()) hit(st, end + 70 + i * 60, v, '#ff7ab4', '#ffe0ee', 1.1, 0);
     for (const [, b] of moved(ctx)) st.act(end + 100, 600, (g, p) => smokeCloud(g, b.x, b.y, p, S * 0.8, 73, '#f4dce6'));
     flash(ctx, '#ffd0e4', end, 0.6);
-    shake(ctx, 18, end);
+    shake(ctx, 19, end);
+    shake(ctx, 8, end + 420);
     return end;
   },
 };

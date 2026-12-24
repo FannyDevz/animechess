@@ -301,17 +301,29 @@ summary { cursor: pointer; }
 .square:not(.shielded) .st-shield { display: none; }
 @keyframes shield-hold { from { filter: drop-shadow(0 0 1px rgb(255 232 170 / 0.7)); } to { filter: drop-shadow(0 0 6px rgb(255 232 170 / 0.95)); } }
 @media (prefers-reduced-motion: reduce) { .st-shield { animation: none; } }
-.frozen .portrait { filter: saturate(0.2) brightness(1.1); }
+.frozen .portrait { filter: brightness(0.85); }
+.iced.frozen .portrait { filter: saturate(0.2) brightness(1.1); }
+.st-bind { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.st-bind svg { width: 100%; height: 100%; }
+.square:not(.frozen) .st-bind { display: none; }
 .st-genjutsu { position: absolute; inset: 0; z-index: 2; pointer-events: none; filter: drop-shadow(0 0 4px #e0142c); }
 .st-genjutsu svg { width: 100%; height: 100%; }
 .st-genjutsu .spin { transform-origin: 50% 50%; animation: genjutsu-spin 3.2s linear infinite; }
 @keyframes genjutsu-spin { to { rotate: 360deg; } }
+.confused .portrait, .confused .piece { animation: dizzy-sway 1.1s ease-in-out infinite alternate; }
+@keyframes dizzy-sway { from { rotate: -9deg; } to { rotate: 9deg; } }
+.st-dizzy { position: absolute; inset: -18% 14% 46% 14%; z-index: 3; pointer-events: none; transform: scaleY(.55); }
+.st-dizzy svg { width: 100%; height: 100%; overflow: visible; transform-origin: 50% 34%; animation: dizzy-spin 1.4s linear infinite; }
+@keyframes dizzy-spin { to { transform: rotate(360deg); } }
+.square:not(.confused) .st-dizzy { display: none; }
 .genjutsu.frozen .portrait { filter: saturate(0.5) brightness(0.8) sepia(0.4) hue-rotate(-35deg); }
 .square:not(.genjutsu) .st-genjutsu { display: none; }
 @media (prefers-reduced-motion: reduce) { .st-genjutsu .spin { animation: none; } }
 .st-ice, .st-fire { position: absolute; inset: 0; z-index: 2; pointer-events: none; overflow: hidden; }
 .st-ice svg, .st-fire svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .st-ice { filter: drop-shadow(0 0 4px #8fd4ff); }
+.st-sealed { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+.st-sealed svg { width: 100%; height: 100%; }
 .st-counter { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .st-counter svg { width: 100%; height: 100%; animation: counter-hold 1.4s ease-in-out infinite alternate; }
 .st-counter b { position: absolute; right: 1px; bottom: 1px; min-width: 15px; border-radius: 999px; background: #06331f; color: #7dffc0; font-size: 11px; line-height: 15px; text-align: center; }
@@ -340,6 +352,11 @@ summary { cursor: pointer; }
 @media (prefers-reduced-motion: reduce) { .st-fire svg, .st-ice::after, .st-counter svg { animation: none; } }
 /* Rantai Langit (Enkidu): menggantikan tanda beku selama bidaknya terikat. */
 .chained.frozen::after { content: ''; position: absolute; inset: 0; z-index: 2; pointer-events: none; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100' fill='none'%3E%3Cg stroke='%234a3200' stroke-width='6'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3Cg stroke='%23ffd45a' stroke-width='3'%3E%3Cellipse cx='8' cy='8' rx='9' ry='5' transform='rotate(45 8 8)'/%3E%3Cellipse cx='92' cy='8' rx='9' ry='5' transform='rotate(-45 92 8)'/%3E%3Cellipse cx='20' cy='20' rx='9' ry='2' transform='rotate(45 20 20)'/%3E%3Cellipse cx='80' cy='20' rx='9' ry='2' transform='rotate(-45 80 20)'/%3E%3Cellipse cx='32' cy='32' rx='9' ry='5' transform='rotate(45 32 32)'/%3E%3Cellipse cx='68' cy='32' rx='9' ry='5' transform='rotate(-45 68 32)'/%3E%3Cellipse cx='44' cy='44' rx='9' ry='2' transform='rotate(45 44 44)'/%3E%3Cellipse cx='56' cy='44' rx='9' ry='2' transform='rotate(-45 56 44)'/%3E%3Cellipse cx='56' cy='56' rx='9' ry='5' transform='rotate(45 56 56)'/%3E%3Cellipse cx='44' cy='56' rx='9' ry='5' transform='rotate(-45 44 56)'/%3E%3Cellipse cx='68' cy='68' rx='9' ry='2' transform='rotate(45 68 68)'/%3E%3Cellipse cx='32' cy='68' rx='9' ry='2' transform='rotate(-45 32 68)'/%3E%3Cellipse cx='80' cy='80' rx='9' ry='5' transform='rotate(45 80 80)'/%3E%3Cellipse cx='20' cy='80' rx='9' ry='5' transform='rotate(-45 20 80)'/%3E%3Cellipse cx='92' cy='92' rx='9' ry='2' transform='rotate(45 92 92)'/%3E%3Cellipse cx='8' cy='92' rx='9' ry='2' transform='rotate(-45 8 92)'/%3E%3C/g%3E%3C/svg%3E") center / 100% 100%; animation: chain-hold 1.8s ease-in-out infinite alternate; }
+/* Cacat / dilucuti: tak bisa menyerang lagi. */
+.disarmed .portrait, .disarmed .piece { filter: grayscale(0.9) brightness(0.8); }
+/* Kabur siap: kepulan angin di sudut petak, angka = giliran tersisa. */
+.st-escape { position: absolute; left: 2%; top: 2%; font-size: clamp(12px, 2.2vmin, 22px); line-height: 1; z-index: 3; pointer-events: none; }
+.st-escape b { font-size: 0.6em; color: #fff; text-shadow: 0 0 3px #000; }
 .chained.frozen .portrait { filter: saturate(0.6) brightness(0.9); }
 @keyframes chain-hold { from { filter: drop-shadow(0 0 1px #ffd45a); } to { filter: drop-shadow(0 0 6px #ffd45a); } }
 

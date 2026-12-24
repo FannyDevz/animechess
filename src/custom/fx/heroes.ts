@@ -12,7 +12,7 @@ import { rooks, saitamaAttack } from './rooks';
 import { bishops } from './bishops';
 import { knights } from './knights';
 import { pawns } from './pawns';
-import { flash, ghost, shake, type FxContext, type Point } from './kit';
+import { flash, ghost, put, shake, type FxContext, type Point } from './kit';
 
 export interface HeroFx {
   /** Serangan roster (tier 0–2). Mengembalikan null bila tingkat itu memakai animasi umum, atau saat pukulan mendarat (ms, dihitung dari awal) untuk jadwal korban. */
@@ -23,6 +23,10 @@ export interface HeroFx {
   reveal?: number;
   /** Kalau diisi, bidak baru berpindah setelah efeknya selesai (ms sejak efek mulai); fungsi = beda tiap jurus. */
   moveAt?: number | ((tier: number) => number | undefined);
+  /** Lama bidak meluncur (ms) kalau jurusnya punya tarikan sendiri; kurvanya lepas cepat lalu mengerem. */
+  slide?: (tier: number) => number | undefined;
+  /** Jurus yang menganimasikan sendiri potret korban di petak target (animasi kalah umum dilewati). */
+  takes?: (tier: number) => boolean;
   /** Saat berevolusi. */
   evolve?(ctx: FxContext, piece: Piece, at: Point, delay: number): void;
   /** Saat karakter ini diserang tapi selamat karena mengelak. */
@@ -1604,6 +1608,9 @@ function purpleOrb(g: CanvasRenderingContext2D, x: number, y: number, r: number,
 }
 
 const gojo: HeroFx = {
+  // Blue: Gojo baru berpindah sesudah musuh tertelan.
+  moveAt: (tier) => (tier === 0 ? 760 : undefined),
+  takes: (tier) => tier === 0,
   attack(ctx, tier) {
     const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
     const to = ctx.spot(ctx.target);
@@ -1617,53 +1624,68 @@ const gojo: HeroFx = {
     const uy = Math.sin(ang);
 
     if (tier === 0) {
-      // Blue (Ao): singularitas biru menyedot ruang di sekitar target, lalu menghantam ke dalam.
-      st.act(t0, 420, (g, p, ms) => {
-        const r = S * 0.36 * ease.out(clamp(p * 2));
-        spiralOrb(g, hand.x, hand.y, r * 0.75, ms, { color: GOJO_BLUE, core: GOJO_CYAN, arms: 4, twist: 3.5, spin: 2.0 });
-        inflow(g, to.x, to.y, S * 0.55, p, GOJO_BLUE, 18, 7);
+      // Blue (Ao): singularitas biru terbuka di depan musuh, menyeretnya masuk, baru Gojo pindah ke petak itu.
+      const core = { x: to.x - ux * S, y: to.y - uy * S, size: S };
+      const pullAt = t0 + 260;
+      const end = pullAt + 420;
+      st.act(t0, end - t0 + 80, (g, p, ms) => {
+        const r = S * 0.44 * ease.pulse(p, 0.25, 0.85);
+        spiralOrb(g, core.x, core.y, r, ms, { color: GOJO_BLUE, core: GOJO_CYAN, arms: 5, twist: 4.2, spin: 2.4 });
+        inflow(g, core.x, core.y, S * 0.75, p, GOJO_BLUE, 22, 7);
         // Cincin gravitasi menyusut ke dalam (efek tarikan).
         for (let k = 0; k < 2; k++) {
-          const kp = (p + k * 0.5) % 1;
+          const kp = (p * 2 + k * 0.5) % 1;
           g.save();
           g.globalCompositeOperation = 'lighter';
-          g.strokeStyle = rgba(GOJO_CYAN, 0.75 * Math.sin(Math.PI * kp));
+          g.strokeStyle = rgba(GOJO_CYAN, 0.75 * Math.sin(Math.PI * kp) * (1 - p * 0.5));
           g.lineWidth = 3;
           g.beginPath();
-          g.arc(to.x, to.y, S * (1.25 - kp * 0.95), 0, TAU);
+          g.arc(core.x, core.y, S * (1.35 - kp * 1.05), 0, TAU);
           g.stroke();
           g.restore();
         }
       });
-      const pullAt = t0 + 240;
-      st.act(pullAt, 480, (g, p, ms) => {
-        const r = S * 0.44 * ease.pulse(p, 0.2, 0.7);
-        spiralOrb(g, to.x, to.y, r, ms, { color: GOJO_BLUE, core: '#ffffff', arms: 5, twist: 4.2, spin: 2.4 });
-      });
-      const end = pullAt + 140;
-      st.act(end, 680, (g, p) => ripple(g, to.x, to.y + S * 0.1, p, S * 1.45, GOJO_BLUE, 4));
-      impact(st, end, to, { colors: [GOJO_BLUE, GOJO_CYAN, '#ffffff'], size: 1.45, freeze: 70, rings: 3, debris: true });
+      // Potret musuh terseret ke inti (menggantikan animasi kalah umum, lihat `takes`).
+      const victim = ctx.victims.find((v) => v.square === ctx.target);
+      if (victim) {
+        const el = put(ctx, 'ghost', to, 1, ctx.art(victim));
+        ctx.layer.prepend(el); // di bawah kanvas, supaya bola biru menutupinya
+        const move = `translate(${core.x - to.x}px, ${core.y - to.y}px)`;
+        el.animate(
+          [
+            { transform: 'translate(0, 0) scale(1) rotate(0)', opacity: 1, offset: 0 },
+            { transform: 'translate(0, 0) scale(1) rotate(0)', opacity: 1, offset: pullAt - t0 > 0 ? (pullAt - t0) / (end - t0) : 0 },
+            { transform: `${move} scale(.15) rotate(320deg)`, opacity: 0, offset: 1 },
+          ],
+          { duration: (end - t0) * SLOW, delay: t0 * SLOW, easing: 'ease-in', fill: 'both' },
+        );
+      }
+      impact(st, end, core, { colors: [GOJO_BLUE, GOJO_CYAN, '#ffffff'], size: 1.45, freeze: 70, rings: 3, debris: true });
       shake(ctx, 7, end);
       return end;
     }
 
     if (tier === 1) {
-      // Red (Aka): bola merah padat memampat di jari, lalu meledak menolak musuh ke belakang.
-      st.act(t0, 440, (g, p, ms) => {
+      // Red (Aka): bola merah memampat di jari lalu ditembakkan; Gojo tetap di tempat.
+      st.act(t0, 460, (g, p, ms) => {
         const r = S * 0.34 * ease.out(clamp(p * 2.2));
         inflow(g, hand.x, hand.y, r, p, GOJO_ROSE, 16, 11);
         spiralOrb(g, hand.x, hand.y, r, ms, { color: GOJO_RED, core: '#ffffff', arms: 5, twist: 4.5, spin: 2.6 });
         glow(g, hand.x, hand.y, r * 2.5, GOJO_RED, 0.75 * ease.pulse(p, 0.2, 0.85));
       });
-      const fire = t0 + 320;
-      st.act(fire, 300, (g, p, ms) => {
-        const e = ease.out(clamp(p * 2.5));
+      const fire = t0 + 440;
+      const flight = 340;
+      st.act(fire, flight, (g, p, ms) => {
+        const e = ease.in(p) * 0.6 + p * 0.4;
         const px = lerp(hand.x, to.x, e);
         const py = lerp(hand.y, to.y, e);
-        spiralOrb(g, px, py, S * 0.38, ms, { color: GOJO_RED, core: '#ffffff', arms: 5, twist: 4.5, spin: 2.8 });
-        beamLine(g, hand.x, hand.y, px, py, 1, ms, { layers: [GOJO_RED, GOJO_ROSE, '#ffffff'], width: S * 0.36 * (1 - p * 0.5), fade: 1 - p * 0.5 });
+        const tail = Math.max(0, e - 0.35);
+        beamLine(g, lerp(hand.x, to.x, tail), lerp(hand.y, to.y, tail), px, py, 1, ms, { layers: [GOJO_RED, GOJO_ROSE, '#ffffff'], width: S * 0.22, fade: 0.7 });
+        spiralOrb(g, px, py, S * 0.36, ms, { color: GOJO_RED, core: '#ffffff', arms: 5, twist: 4.5, spin: 2.8 });
+        glow(g, px, py, S * 0.8, GOJO_RED, 0.6);
       });
-      const end = fire + 120;
+      st.act(fire, 320, (g, p) => shockRing(g, hand.x, hand.y, p, S * 0.9, GOJO_ROSE, 4));
+      const end = fire + flight;
       st.act(end, 750, (g, p) => ripple(g, to.x, to.y + S * 0.12, p, S * 1.65, GOJO_RED, 4));
       impact(st, end, to, { colors: [GOJO_RED, GOJO_ROSE, '#ffffff'], size: 1.85, freeze: 90, rings: 3, debris: true });
       for (const [pushed] of ctx.shoved) {
@@ -3939,6 +3961,8 @@ function meteorShards(g: CanvasRenderingContext2D, x: number, y: number, S: numb
 }
 
 const madara: HeroFx = {
+  // Limbo: Madara baru maju sesudah bayangannya selesai memukul.
+  moveAt: (tier) => (tier === 0 ? 1150 : undefined),
   attack(ctx, tier) {
     if (tier !== 2) return madaraBasic(ctx, tier);
     const to = ctx.spot(ctx.target);

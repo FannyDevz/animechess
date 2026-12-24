@@ -39,9 +39,9 @@ describe('aturan Pion roster', () => {
     state = wait(state);
     state = apply(state, move('c3', 'c4'));
     state = wait(state);
-    // Ōdama Rasengan (Serangan 2): tangkap + dorong musuh di belakangnya, 1 energi.
+    // Ōdama Rasengan (Serangan 2): tangkap + dorong musuh di belakangnya, 2 energi.
     state = apply(state, moveWith(1, 'c4', 'd5'));
-    expect(state.energy.w).toBe(10 - 1);
+    expect(state.energy.w).toBe(10 - 2);
     expect(at(state, 'e6')).toBeUndefined();
     expect(at(state, 'f7')).toBeDefined();
     state = wait(state);
@@ -56,7 +56,7 @@ describe('aturan Pion roster', () => {
 
   it('energi kurang: tetap menangkap biasa tanpa efek dan tingkat tidak naik', () => {
     let state = setup([...KINGS, 'wp e4 naruto', 'bp f5', 'bp g6', 'wn b1'], { energy: { w: 0, b: 10 } });
-    expect(() => apply(state, moveWith(1, 'e4', 'f5'))).toThrow(); // Serangan 2 butuh 1 energi
+    expect(() => apply(state, moveWith(1, 'e4', 'f5'))).toThrow(); // Serangan 2 butuh 2 energi
     state = apply(state, move('e4', 'f5'));
     expect(at(state, 'g6')?.color).toBe('b');
   });

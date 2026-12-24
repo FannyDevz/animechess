@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineupOf, ROSTER, type PieceType } from '../characters';
-import { actionsFor, apply, formOf, inCheck, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
+import { attackOptions, actionsFor, apply, formOf, inCheck, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
 import { chooseAction } from '../bot';
 import { kingSheetOf } from './describe';
 import { KING_RULES } from './kings';
@@ -157,6 +157,7 @@ describe('Kemampuan Raja roster', () => {
     expect(actionsFor({ ...state, turn: 'b' }, 'd3').some((a) => a.kind === 'move' && a.to === 'd2')).toBe(false);
     state = wait(apply(state, skill('e1', 'f2')));
     expect(at(state, 'f2')?.hero).toBe('deathknight');
+    expect(attackOptions(state, at(state, 'f2')!).slice(1).some((o) => o.ready)).toBe(false); // hanya tangkapan biasa
     expect(actionsFor(state, 'e1').some((a) => a.kind === 'skill')).toBe(false);
     for (let i = 0; i < 6; i++) state = wait(apply(state, move(i % 2 ? 'f3' : 'f2', i % 2 ? 'f2' : 'f3')));
     expect(state.pieces.some((p) => p.hero === 'deathknight')).toBe(false);

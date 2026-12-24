@@ -1,4 +1,4 @@
-// Lapisan detail di atas efek jurus Benteng, Ratu, dan Raja: ancang-ancang di pelempar, aksen di saat kena,
+// Lapisan detail di atas efek jurus Gajah, Benteng, Ratu, dan Raja: ancang-ancang di pelempar, aksen di saat kena,
 // dan sisa-sisa sesudahnya, dengan motif khas tiap karakter. Tidak mengubah waktu kena maupun waktu gerak.
 import { bladeLine, clamp, ease, glow, lerp, rgba, rng, sealCircle, type Stage } from './canvas';
 import type { FxContext, Point } from './kit';
@@ -7,11 +7,11 @@ type G = CanvasRenderingContext2D;
 const TAU = Math.PI * 2;
 
 /** Bentuk satu butir partikel. */
-type Shape =
+export type Shape =
   | 'bolt' | 'ember' | 'star' | 'shard' | 'leaf' | 'feather' | 'petal' | 'slash' | 'smoke'
   | 'bubble' | 'drop' | 'card' | 'rune' | 'glint' | 'tick' | 'butterfly' | 'tile' | 'streak';
 
-interface Theme {
+export interface Theme {
   shape: Shape;
   colors: [string, string];
   /** Warna pijar di lantai setelah kena. */
@@ -22,7 +22,17 @@ interface Theme {
   falls?: boolean;
 }
 
-const THEMES: Record<string, Theme> = {
+export const THEMES: Record<string, Theme> = {
+  // Gajah
+  frieren: { shape: 'rune', colors: ['#cfe0ff', '#ffffff'], ground: '#4f7dff', seal: true },
+  rukia: { shape: 'glint', colors: ['#bfe9ff', '#ffffff'], ground: '#4d9cff', falls: true },
+  megumin: { shape: 'ember', colors: ['#ff5a2a', '#ffe0a0'], ground: '#d01a00', seal: true },
+  itachi: { shape: 'feather', colors: ['#2a2a34', '#d0102a'], ground: '#a0001a', falls: true },
+  kakashi: { shape: 'bolt', colors: ['#8fdcff', '#ffffff'], ground: '#3a7ad0' },
+  mustang: { shape: 'ember', colors: ['#ff8a1a', '#fff0b0'], ground: '#d01a00', seal: true },
+  tatsumaki: { shape: 'bubble', colors: ['#4dffb0', '#d0ffe8'], ground: '#1a9a60' },
+  kurapika: { shape: 'glint', colors: ['#e4e9f7', '#ff5a6a'], ground: '#b00020' },
+  robin: { shape: 'petal', colors: ['#ff9ac4', '#ffe0ee'], ground: '#c0407a', falls: true },
   // Benteng
   saitama: { shape: 'streak', colors: ['#ffffff', '#ffe066'], ground: '#ffd23a' },
   goku: { shape: 'bolt', colors: ['#8fdcff', '#ffffff'], ground: '#2f8dff' },
@@ -243,7 +253,7 @@ function gather(st: Stage, at: number, dur: number, c: Point, t: Theme, big: num
 }
 
 /** Letusan bermotif di satu titik, lalu butirnya melayang naik atau jatuh berayun. */
-function shed(st: Stage, at: number, c: Point, t: Theme, count: number, seed: number) {
+export function shed(st: Stage, at: number, c: Point, t: Theme, count: number, seed: number) {
   const S = c.size;
   st.act(at, 1100, (g, p) => {
     g.globalCompositeOperation = 'source-over';
@@ -269,7 +279,7 @@ function shed(st: Stage, at: number, c: Point, t: Theme, count: number, seed: nu
 }
 
 /** Pijar di lantai tempat jurus mendarat, dengan dua riak tipis. */
-function scorch(st: Stage, at: number, c: Point, color: string, big: number) {
+export function scorch(st: Stage, at: number, c: Point, color: string, big: number) {
   const S = c.size;
   st.act(at, 1200, (g, p) => {
     const fade = 1 - ease.in(clamp((p - 0.25) / 0.75));
@@ -289,20 +299,82 @@ function scorch(st: Stage, at: number, c: Point, color: string, big: number) {
   });
 }
 
+/** Butir berpilin naik mengelilingi pelempar, lewat depan dan belakang tubuhnya. */
+function helix(st: Stage, at: number, dur: number, c: Point, t: Theme, big: number) {
+  const S = c.size;
+  st.act(at, dur, (g, p) => {
+    g.globalCompositeOperation = 'source-over';
+    const count = 8 + big * 4;
+    for (let i = 0; i < count; i++) {
+      const k = (p * 1.4 + i / count) % 1, a = k * TAU * 1.5 + i * 2.4;
+      g.save();
+      g.globalAlpha = ease.pulse(p, 0.2, 0.75) * (1 - k) * (Math.sin(a) > 0 ? 1 : 0.45);
+      g.translate(c.x + Math.cos(a) * S * 0.62, c.y + S * 0.45 - k * S * 1.25 + Math.sin(a) * S * 0.14);
+      mote(g, t.shape, S * 0.05, a, t.colors, i);
+      g.restore();
+    }
+  });
+}
+
+/** Berkas cahaya lembut berbentuk kipas yang berputar pelan di titik kena. */
+function rays(st: Stage, at: number, c: Point, color: string, big: number) {
+  const S = c.size;
+  st.act(at, 620, (g, p) => {
+    g.globalCompositeOperation = 'lighter';
+    const r = S * (1 + 0.55 * big) * (0.5 + 0.5 * ease.out(p));
+    const grad = g.createRadialGradient(c.x, c.y, 0, c.x, c.y, r);
+    grad.addColorStop(0, rgba(color, 0.5 * (1 - p)));
+    grad.addColorStop(1, rgba(color, 0));
+    g.fillStyle = grad;
+    for (let i = 0; i < 7 + big * 2; i++) {
+      const a = (i / (7 + big * 2)) * TAU + p * 0.7;
+      g.beginPath();
+      g.moveTo(c.x, c.y);
+      g.arc(c.x, c.y, r * (i % 2 ? 1 : 0.7), a - 0.09, a + 0.09);
+      g.fill();
+    }
+  });
+}
+
+/** Sisa jurus: butir yang masih melayang pelan sesudah semuanya reda. */
+function linger(st: Stage, at: number, c: Point, t: Theme, count: number) {
+  const S = c.size;
+  st.act(at, 1300, (g, p) => {
+    g.globalCompositeOperation = 'source-over';
+    const rand = rng(211);
+    for (let i = 0; i < count; i++) {
+      const x = c.x + (rand() - 0.5) * S * 2.2, y = c.y + (rand() - 0.5) * S * 1.4;
+      const k = clamp(p * 1.3 - rand() * 0.3);
+      if (k <= 0 || k >= 1) continue;
+      g.save();
+      g.globalAlpha = 0.85 * ease.pulse(k, 0.2, 0.6);
+      g.translate(x + Math.sin(k * 6 + i) * S * 0.12, y + (t.falls ? 1 : -1) * k * S * 0.8);
+      mote(g, t.shape, S * (0.035 + rand() * 0.035), k * 3 + i, t.colors, i);
+      g.restore();
+    }
+  });
+}
+
 /**
  * Menambah detail khas karakter `hero` pada jurus tingkat `tier` (0–2) yang mendarat pada `impact`.
  * Karakter tanpa tema dibiarkan apa adanya.
  */
 export function detail(ctx: FxContext, hero: string, tier: number, impact: number) {
   const t = THEMES[hero];
-  if (!t) return;
+  // Cambuk Subaru memindahkan sasaran: asap di petak asalnya akan tertinggal tanpa bidak.
+  if (!t || (hero === 'subaru' && tier > 0)) return;
   const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
   const to = ctx.spot(ctx.target) ?? from;
   if (!from || !to) return;
   const st = ctx.stage();
+  const S = to.size;
   const big = clamp(tier, 0, 2);
   gather(st, ctx.start, clamp(impact - ctx.start, 260, 700), from, t, big);
+  helix(st, ctx.start, clamp(impact - ctx.start, 260, 900), from, t, big);
   scorch(st, impact, to, t.ground, big);
+  rays(st, impact, to, t.colors[0], big);
+  linger(st, impact + 420, to, t, 7 + big * 5);
+  if (big === 2) st.act(impact, 1100, (g, p, ms) => sealCircle(g, to.x, to.y + S * 0.3, S * 1.25 * ease.out(clamp(p * 3)), ms, t.ground, 0.7 * (1 - ease.in(p))));
   shed(st, impact, to, t, 14 + big * 8, 101);
   // Korban lain ikut mendapat letusan kecil, berurutan. (Bidak terdorong sudah diurus efek karakternya.)
   const rest = ctx.victims.filter((v) => v.square !== ctx.target).map((v) => ctx.spot(v.square)).filter((v): v is Point => !!v);

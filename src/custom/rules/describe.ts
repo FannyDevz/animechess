@@ -142,6 +142,8 @@ function hitText(hit: Hit): string {
     }
     case 'self':
       return tr('No target (click the piece itself)', 'Tanpa target (klik bidak ini)');
+    case 'copy':
+      return tr('Pick any enemy Bishop', 'Pilih Gajah musuh mana pun');
     case 'zone':
       return tr(`Pick any square ${dirsText(hit.dirs)} within ${hit.range} squares as the center`, `Pilih petak mana pun ${dirsText(hit.dirs)} dalam ${hit.range} petak sebagai pusat`);
   }
@@ -163,8 +165,14 @@ function effectText(e: Effect): string {
     case 'freeze':
       return tr(`Freeze ${whoText(e.who, e.n)} for ${turns(e.turns)}`, `${capital(whoText(e.who, e.n))} Beku ${turns(e.turns)}`) +
         (e.illusion ? tr(' (illusion)', ' (ilusi)') : '');
+    case 'confuse':
+      return tr(`Confuse ${whoText(e.who)} for ${turns(e.turns)}: their moves go astray`, `${capital(whoText(e.who))} Bingung ${turns(e.turns)}: geraknya nyasar`);
     case 'burn':
       return tr(`Burn ${whoText(e.who, e.n)}`, `${capital(whoText(e.who, e.n))} terkena Bakar`);
+    case 'copy':
+      return tr('Copy its skills, to be used once', 'Salin jurusnya, bisa dipakai 1×');
+    case 'escape':
+      return tr(`For ${turns(e.turns)}, when attacked it flees to a random diagonal square`, `Selama ${turns(e.turns)}, kalau diserang ia kabur ke petak diagonal acak`);
     case 'counter':
       return tr(`Reflect every attack back at the attacker for ${turns(e.turns)}`, `Pantulkan setiap serangan ke penyerangnya selama ${turns(e.turns)}`);
     case 'shield':
@@ -178,7 +186,10 @@ function effectText(e: Effect): string {
     case 'convert':
       return tr(`${capital(whoText(e.who))} joins your side for good (not Queen/King)`, `${capital(whoText(e.who))} pindah ke pihakmu selamanya (bukan Ratu/Raja)`);
     case 'disarm':
+      if (e.who === 'self') return tr('It is crippled: it can still move but never attack again', 'Dirinya cacat: masih bisa bergerak, tapi tidak bisa menyerang lagi');
       return tr('The target can never capture again (it can still move)', 'Target tidak bisa menangkap lagi selamanya (masih bisa bergerak)');
+    case 'seal':
+      return tr('The target can no longer use skills and loses its passive for good', 'Target tidak bisa memakai jurus dan pasifnya hilang selamanya');
     case 'strip':
       return tr("Remove the target's passive for good", 'Hapus pasif target selamanya');
     case 'again':
@@ -312,6 +323,8 @@ function moveText(hero: string, evolved: boolean, form: { move: Pattern[] }): st
 
 /** Kartu aturan Pion roster, atau null kalau karakter ini belum punya aturan. */
 export function sheetOf(hero: string, evolved: boolean): Sheet | null {
+  // Bidak panggilan Ainz: bukan karakter roster, hanya punya tangkapan biasa.
+  if (hero === 'deathknight') return { move: tr('1 square in any direction', '1 petak segala arah'), attacks: [{ name: tr('Sword Slash', 'Tebasan Pedang'), cost: 0, text: tr('Capture by moving.', 'Tangkap dengan bergerak.') }], passives: [] };
   const piece = PIECE_RULES[hero];
   const other = (Object.values(ROSTER).flat() as (RosterHero | RosterKing)[]).find((c): c is RosterHero => c.id === hero && 'attacks' in c);
   if (piece) {

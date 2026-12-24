@@ -64,7 +64,9 @@ export type Hit =
   /** Tanpa target; klik bidak itu sendiri. Efeknya di sekitar bidak ini. */
   | { kind: 'self' }
   /** Pilih petak mana pun di garis sejauh `range` (melewati bidak) sebagai pusat area. */
-  | { kind: 'zone'; dirs: readonly Step[]; range: number };
+  | { kind: 'zone'; dirs: readonly Step[]; range: number }
+  /** Pilih Gajah musuh mana pun untuk disalin jurusnya. */
+  | { kind: 'copy' };
 
 /** Siapa yang kena efek. 'behind' = petak tepat setelah target; 'path' = garis serangan. */
 export type Who = 'target' | 'nearTarget' | 'behind' | 'nearSelf' | 'area3Target' | 'area3Self' | 'area5Self' | 'path';
@@ -73,17 +75,24 @@ export type Effect =
   /** Korban tambahan (bukan Raja). `n` = paling banyak; `allies` = sekutu ikut kena. */
   /** `depth` = berapa petak segaris di belakang target untuk 'behind' (bawaan 1). */
   | { e: 'kill'; who: Who; n?: number; allies?: true; depth?: number }
-  | { e: 'push'; who: Who; dist: number; n?: number }
+  | { e: 'push'; who: Who; dist: number; n?: number; from?: 'target' } // from: menjauh dari sasaran, bukan dari penyerang
   /** Tarik musuh terdekat dalam `range` (garis lurus/diagonal) ke sebelah bidak ini. */
   | { e: 'pull'; range: number }
   /** `illusion` = Beku lewat ilusi (ditolak yang kebal Ilusi, bukan yang kebal Beku). */
   | { e: 'freeze'; who: Who; turns: number; n?: number; illusion?: true; chain?: true }
   /** Korban tidak bisa menangkap lagi selamanya (masih bisa bergerak). */
-  | { e: 'disarm'; who: Who }
+  | { e: 'disarm'; who: Who | 'self' } // self: cacat sesudah memakai jurus
+  | { e: 'seal'; who: Who } // jurus dan pasif target disegel selamanya
+  /** Bingung: selama `turns` giliran pemiliknya, gerakannya nyasar ke petak sah lain. */
+  | { e: 'confuse'; who: Who; turns: number }
   | { e: 'burn'; who: Who; n?: number; black?: true }
   /** 'ally' = satu sekutu di sebelahnya (yang paling berharga). */
   | { e: 'shield'; who: 'self' | 'nearSelf' | 'ally'; turns: number }
   | { e: 'counter'; turns: number }
+  /** Kabur: selama `turns` giliran, saat diserang ia lari ke petak diagonal acak. */
+  | { e: 'escape'; turns: number }
+  /** Salin jurus target untuk 1× pemakaian. */
+  | { e: 'copy' }
   /** Hapus Perisai, Beku, dan Bakar dari semua bidak di area. */
   | { e: 'cleanse'; who: Who }
   /** Hapus pasif target selamanya. */
@@ -170,7 +179,7 @@ export type Passive =
   /** Kalau sekutu di sebelahnya gugur, dapat Perisai 1 giliran. */
   | { p: 'grief' }
   /** Serangan hanya bisa dipakai sekali tiap `turns` giliran. */
-  | { p: 'cooldown'; turns: number }
+  | { p: 'cooldown'; turns: number; only?: number } // only: hanya Serangan itu yang menunggu
   /** Setelah berevolusi `turns` giliran, mati atau kembali jadi Pion. */
   | { p: 'expires'; turns: number; then: 'die' | 'revert' };
 
@@ -210,7 +219,8 @@ function power({ hit, effects = [] }: Attack): number {
       case 'burn': score += reach * 0.75 + 0.25; break;
       case 'shield': score += effect.who === 'nearSelf' ? 2 : 1; break;
       case 'counter': score += 1; break;
-      case 'disarm': score += 2; break;
+      case 'disarm': score += effect.who === 'self' ? -3 : 2; break;
+      case 'seal': score += 2; break;
       case 'again': case 'strip': score += 1; break;
       case 'revive': score += effect.what === 'pawn' ? 2 : 4; break;
       case 'convert': score += 4; break;
@@ -225,12 +235,14 @@ function power({ hit, effects = [] }: Attack): number {
 
 /**
  * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa dan Serangan 1 (otomatis saat menangkap) selalu gratis,
- * Serangan 2 = 1–3, Serangan 3 = 3–6. `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
+ * Serangan 2 = 2–3, Serangan 3 = 4–6 (kecuali Peniru Kakashi). `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
  */
 export function attackCost(attack: Attack, tier: number, cooled = false): number {
-  if (attack.hit.kind === 'capture' && !attack.effects?.length) return 0;
-  if (tier > 0 && attack.cost !== undefined) return attack.cost;
-  const score = Math.round(power(attack)) - (cooled ? 1 : 0);
   if (tier === 0) return 0;
-  return tier === 1 ? Math.min(3, Math.max(1, score)) : Math.min(6, Math.max(3, score + 1));
+  // Peniru Kakashi murah: ia masih membayar energi jurus yang dipinjam.
+  if (attack.hit.kind === 'copy') return attack.cost ?? 1;
+  // Batas bawah supaya jurus kuat tidak keluar terlalu cepat: Serangan 2 minimal 2, Serangan 3 minimal 4.
+  const min = tier === 1 ? 2 : 4;
+  const score = Math.round(power(attack)) - (cooled ? 1 : 0);
+  return Math.max(min, attack.cost ?? Math.min(tier === 1 ? 3 : 6, tier === 1 ? score : score + 1));
 }

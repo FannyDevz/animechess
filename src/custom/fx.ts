@@ -1,8 +1,10 @@
 // Animasi aksi di atas papan. Dibaca dari selisih state sebelum dan sesudah aksi, jadi cocok untuk jurus apa pun.
 // Karakter yang punya animasi khas (fx/heroes.ts) memakai miliknya; yang belum memakai animasi umum.
+import { freezeSkinOf, SKIN_COLOR } from './status';
 import type { Action, Piece, State } from './engine';
 import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
 import { HERO_FX } from './fx/heroes';
+import { defeatOf } from './fx/defeat';
 import { detail } from './fx/detail';
 import { oldSlot } from './rules/order';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
@@ -99,9 +101,22 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       );
       continue;
     }
+    // Pindah pihak (Kontrak): warna lama bertahan sampai rantainya selesai mengikat, baru berganti.
+    if (old.color !== piece.color && impact > 0) {
+      const ghost = add('ghost', piece.square);
+      if (ghost) {
+        ghost.innerHTML = art(old);
+        layer.prepend(ghost); // di bawah kanvas, supaya rantainya menutupi
+        ghost.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 180, delay: impact * SLOW, fill: 'both' });
+      }
+      cell(piece.square)?.querySelector<HTMLElement>('.portrait, .piece')?.animate(
+        [{ opacity: 0, filter: 'brightness(3)', scale: '1.25' }, { opacity: 1, filter: 'brightness(1)', scale: '1' }],
+        { duration: 320, delay: impact * SLOW, fill: 'backwards' },
+      );
+    }
     // Tampilan beku juga menunggu pukulannya mendarat.
     const target = cell(piece.square);
-    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', piece.illusion && !old.illusion && 'genjutsu', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
+    const fresh = [piece.frozen && !old.frozen && 'frozen', piece.chained && !old.chained && 'chained', piece.illusion && !old.illusion && 'genjutsu', !!piece.burnLeft && !old.burnLeft && 'burning', !!piece.counterLeft && !old.counterLeft && 'countering', !!piece.confused && !old.confused && 'confused', piece.shielded && !old.shielded && 'shielded', piece.color === after.timeStop && before.timeStop !== after.timeStop && 'timestop'].filter((c): c is string => !!c);
     if (!target || !fresh.length || impact <= 0) continue;
     target.classList.remove(...fresh);
     setTimeout(() => target.classList.add(...fresh), impact * SLOW);
@@ -120,13 +135,14 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const mover = piece.id === me.id;
     // Penyerang tiba saat pukulan mendarat; yang terdorong bergerak sesudahnya.
     const after = !custom ? undefined : typeof hero?.moveAt === 'function' ? hero.moveAt(slot) : hero?.moveAt; // menunggu seluruh efek selesai
+    const slide = custom ? hero?.slide?.(slot) : undefined;
     const arrive = after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
     portrait.animate(
       [
         { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${mover && power >= 0 ? 1.15 : 1})` },
         { transform: 'translate(0, 0) scale(1)' },
       ],
-      { duration: mover ? 260 : 320, delay: arrive, easing: 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' },
+      { duration: slide ?? (mover ? 260 : 320), delay: arrive, easing: slide ? 'cubic-bezier(.25,.46,.45,.94)' : 'cubic-bezier(.2,.8,.3,1)', fill: 'backwards' },
     ).finished.then(() => (target.style.zIndex = ''), () => {});
   }
 
@@ -156,10 +172,12 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     deaths++;
     const delay = impact + deaths * 60;
     const at = spot(old.square);
-    const own = old.hero ? HERO_FX[old.hero]?.defeated : undefined;
-    if (own && at) own(ctx, old, at, delay);
+    // Korban yang potretnya sudah dianimasikan jurus penyerang tidak diberi animasi kalah lagi.
+    const taken = custom && old.square === ctx.target && !!hero?.takes?.(slot);
+    const own = old.hero ? HERO_FX[old.hero]?.defeated ?? defeatOf(old.hero) : undefined;
+    if (own && at && !taken) own(ctx, old, at, delay);
     else {
-      const ghost = add('ghost', old.square);
+      const ghost = taken ? null : add('ghost', old.square);
       if (ghost) {
         ghost.innerHTML = art(old); // potret dari gambar roster sendiri
         layer.prepend(ghost); // di bawah kanvas, supaya tidak menutupi efek jurus
@@ -211,7 +229,16 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
   for (const piece of after.pieces) {
     const old = before.pieces.find((p) => p.id === piece.id);
     if (!old) continue;
-    if (piece.frozen && !old.frozen && !piece.chained && !piece.illusion) freezeOver(piece.square, impact);
+    if (piece.frozen && !old.frozen && !piece.chained && !piece.illusion) freezeOver(piece.square, impact, SKIN_COLOR[freezeSkinOf(piece)]);
+    // Tanda terkunci baru muncul saat jurusnya mendarat.
+    if (piece.frozen && !old.frozen) cell(piece.square)?.querySelector('.st-ice, .st-bind, .st-genjutsu')?.animate([{ opacity: 0 }, { opacity: 0 }], { duration: impact * SLOW, fill: 'backwards' });
+    // Judgment Chain: rantai penanda (dan potret abu-abunya) baru muncul setelah hati terbelit selesai.
+    if (piece.sealed && !old.sealed) {
+      const target = cell(piece.square);
+      const wait = { duration: (impact + 1300) * SLOW, fill: 'backwards' as const };
+      target?.querySelector('.st-sealed')?.animate([{ opacity: 0 }, { opacity: 0 }], wait);
+      target?.querySelector('.portrait, .piece')?.animate([{ filter: 'none' }, { filter: 'none' }], wait);
+    }
     if (piece.illusion && !old.illusion) entrance(piece.square, impact);
     if (piece.burnLeft && !old.burnLeft) ignite(piece.square, impact, !!piece.blackFire);
     if (piece.shielded && !old.shielded) icon(piece.square, 'shield', impact + 120);
@@ -235,14 +262,14 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     );
   }
 
-  /** Es mengunci petak: serpihan tersedot masuk, lalu pecah jadi kristal. */
-  function freezeOver(square: string, delay: number) {
+  /** Tanda terkunci: serpihan tersedot masuk, lalu pecah, berwarna sesuai jurusnya. */
+  function freezeOver(square: string, delay: number, color: string) {
     const at = spot(square);
     if (!at) return;
     const st = ctx.stage();
-    st.act(delay, 420, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.3, '#bfe9ff', 5));
-    st.act(delay, 500, (g, p) => glow(g, at.x, at.y, at.size * 0.9, '#d6f4ff', ease.out(1 - p)));
-    st.act(delay + 80, 750, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', '#8fd4ff'], count: 22, speed: at.size * 1.1, life: 650, seed: 71 }));
+    st.act(delay, 420, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.3, color, 5));
+    st.act(delay, 500, (g, p) => glow(g, at.x, at.y, at.size * 0.9, color, ease.out(1 - p)));
+    st.act(delay + 80, 750, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', color], count: 22, speed: at.size * 1.1, life: 650, seed: 71 }));
   }
 
   /** Genjutsu: pandangan menggelap, pusaran merah menyempit ke korban. */

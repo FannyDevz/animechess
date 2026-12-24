@@ -26,17 +26,17 @@ describe('memilih jurus saat menangkap', () => {
     expect(at(next, 'g5')).toBeDefined(); // Ōdama tidak dipakai, jadi tidak ada dorongan atau korban tambahan
   });
 
-  it('bebas memilih Serangan 3 langsung, biayanya 3 energi dan urutan lanjut ke 1', () => {
+  it('bebas memilih Serangan 3 langsung, biayanya 4 energi dan urutan lanjut ke 1', () => {
     const s = setup([...KINGS, 'wp e3 naruto', 'bp f4', 'bp g5', 'bp e5']);
     const next = apply(s, { kind: 'move', from: 'e3', to: 'f4', tier: 2 });
-    expect(next.energy.w).toBe(7);
+    expect(next.energy.w).toBe(6);
     expect(at(next, 'f4')?.tier ?? 0).toBe(0); // tidak lanjut ke tingkat berikutnya
   });
 
-  it('Serangan 2 dipilih bebas dan memotong 1 energi', () => {
+  it('Serangan 2 dipilih bebas dan memotong 2 energi', () => {
     const s = setup([...KINGS, 'wp e3 naruto', 'bp f4']);
     const next = apply(s, { kind: 'move', from: 'e3', to: 'f4', tier: 1 });
-    expect(next.energy.w).toBe(9);
+    expect(next.energy.w).toBe(8);
     expect(at(next, 'f4')?.tier ?? 0).toBe(0);
   });
 
@@ -46,7 +46,7 @@ describe('memilih jurus saat menangkap', () => {
   });
 
   it('ditolak: energi kurang, tier di luar jangkauan, tier pada gerak biasa', () => {
-    const poor = setup([...KINGS, 'wp e3 naruto', 'bp f4'], 2);
+    const poor = setup([...KINGS, 'wp e3 naruto', 'bp f4'], 3);
     expect(() => apply(poor, { kind: 'move', from: 'e3', to: 'f4', tier: 2 })).toThrow();
     const s = setup([...KINGS, 'wp e3 naruto', 'bp f4']);
     expect(() => apply(s, { kind: 'move', from: 'e3', to: 'f4', tier: 3 })).toThrow();
@@ -59,12 +59,12 @@ describe('memilih jurus saat menangkap', () => {
     expect(actionsFor(s, 'd4').filter((a) => a.kind === 'attack').map((a) => (a as { tier?: number }).tier)).toEqual([1, 2]); // Amaterasu dan Kirin siap, Serangan 1 adalah tangkapan
     const next = apply(s, { kind: 'attack', from: 'd4', targets: ['d7'], tier: 2 }); // Kirin
     expect(at(next, 'd7')).toBeUndefined();
-    expect(next.energy.w).toBe(6); // Kirin: tembus seluruh garis = 4 energi
+    expect(next.energy.w).toBe(5); // Kirin: tembus seluruh garis = 5 energi
   });
 
   it('attackOptions memberi biaya dan kesiapan tiap serangan', () => {
-    const s = setup([...KINGS, 'wp e3 naruto'], 1);
+    const s = setup([...KINGS, 'wp e3 naruto'], 2);
     const info = attackOptions(s, at(s, 'e3')!);
-    expect(info.map((o) => [o.cost, o.ready])).toEqual([[0, true], [1, true], [3, false]]);
+    expect(info.map((o) => [o.cost, o.ready])).toEqual([[0, true], [2, true], [4, false]]);
   });
 });

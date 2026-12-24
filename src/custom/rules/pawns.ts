@@ -1,7 +1,7 @@
 // Aturan 30 Pion roster dan wujud evolusinya.
 // Efek yang belum bisa dibuat persis disederhanakan; teks kartu dibuat dari data ini (describe.ts),
 // jadi yang tampil selalu sama dengan aturan yang berjalan. Penyederhanaan ditandai "Disederhanakan".
-import { reorder } from './order.ts';
+import { plainFirst, reorder } from './order.ts';
 import {
   AROUND, BACK, BACK_DIAGONAL, DIAGONAL, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2,
   type Attack, type Effect, type Form, type Hit, type Passive, type Pattern, type PawnRule, type Step,
@@ -402,6 +402,6 @@ export const PAWN_RULES: Record<string, PawnRule> = {
 
 // Urutan jurus baru (lihat order.ts).
 for (const [id, rule] of Object.entries(PAWN_RULES)) {
-  (rule as { attacks: unknown }).attacks = reorder(id, false, rule.attacks);
+  (rule as { attacks: unknown }).attacks = plainFirst(reorder(id, false, rule.attacks));
   (rule.evolution as { attacks: unknown }).attacks = reorder(id, true, rule.evolution.attacks);
 }
