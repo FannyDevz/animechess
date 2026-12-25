@@ -1,3 +1,4 @@
+import { DEFAULT_LINEUPS, lineupFrom, randomLineup } from './characters';
 import { describe, expect, it } from 'vitest';
 import { canPick, heroAt, heroOf, HEROES, lineupOf, QUEEN_SKILL, ROSTER, ROSTER_PAWNS, shownAs } from './characters';
 
@@ -55,5 +56,13 @@ describe('roster anime', () => {
     expect(heroAt(lineup, 'p', 'h7')).toBe('deku');
     expect(heroAt(lineup, 'r', 'h1')).toBe('goku');
     expect(heroAt(lineup, 'q', 'd1')).toBe('subaru');
+  });
+});
+
+describe('susunan acak bot', () => {
+  it('semua pilihan sah dan tidak kembar dalam satu jenis', () => {
+    const lineup = randomLineup();
+    expect(new Set(lineup.p).size).toBe(8);
+    expect(lineupFrom(lineup, DEFAULT_LINEUPS.w)).toEqual(lineup);
   });
 });

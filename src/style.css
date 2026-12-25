@@ -133,12 +133,33 @@ button.level span:last-child { font-weight: 500; font-size: 0.9rem; }
 .segmented { display: flex; gap: 12px; }
 #menu .segmented { width: min(100%, 560px); }
 .segmented button { flex: 1; padding: 10px; }
-.roster { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 20px; }
-.character { display: grid; grid-template-columns: 92px 1fr; gap: 14px; align-content: start; padding: 18px; background: var(--surface); border: var(--line); box-shadow: var(--shadow); font-size: 0.95rem; }
-.character.wide { grid-column: 1 / -1; }
-.piece-name { display: inline-block; padding: 0 10px; background: var(--ink); color: #fff; font-weight: 800; font-size: 0.8rem; text-transform: uppercase; }
-.character h3 { margin-top: 6px; font-family: var(--display); font-weight: 400; }
-.character .anime { color: var(--muted); margin-top: -2px; }
+.skill-move { margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+.skill-move span, .skill-passive span { display: block; font-weight: 800; font-size: 0.72rem; letter-spacing: 0.06em; text-transform: uppercase; }
+.skills { display: grid; gap: 8px; margin: 10px 0; padding: 0; list-style: none; }
+.skill { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px; padding: 10px; border: var(--line); font-size: 0.9rem; line-height: 1.45; }
+.skill-no { display: grid; place-items: center; width: 30px; height: 30px; background: var(--ink); color: var(--surface); font-family: var(--display); }
+.skill-head { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; align-items: center; margin-bottom: 2px; }
+.skill-cost { padding: 0 8px; border: var(--line); background: var(--ink); color: var(--surface); font-weight: 800; font-size: 0.75rem; white-space: nowrap; }
+.skill-cost.free { background: var(--surface); color: var(--ink); }
+.skill-passive { padding: 10px; border: 2px solid var(--accent); background: var(--tint); font-size: 0.9rem; }
+.skill-passive span { color: var(--accent); }
+.skill-note { margin-top: 8px; font-size: 0.82rem; color: var(--muted); }
+#menu .skill-forms { width: 100%; margin-top: 10px; }
+.skill-forms button { font-size: 0.82rem; }
+.picker { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 340px); gap: 14px; align-items: start; margin-block: 14px; }
+.picker-tabs { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.picker-tabs button { display: grid; justify-items: center; gap: 4px; padding: 8px 2px; border: var(--line); background: var(--panel); color: var(--text); font: 800 0.8rem var(--body); cursor: pointer; }
+.picker-tabs button[aria-pressed='true'] { background: var(--ink); color: var(--surface); }
+.picker-tabs svg { width: 100%; max-width: 44px; display: block; }
+.picker > .choices { grid-column: 1; max-height: 62vh; overflow: auto; padding: 2px; }
+.picker-detail { grid-column: 2; max-height: 62vh; overflow: auto; padding: 14px; border: var(--line); background: var(--panel); color: var(--text); }
+.picker-detail h3 { font-family: var(--display); font-weight: 400; }
+.picker-detail .anime { color: var(--muted); margin-top: -2px; }
+@media (max-width: 720px) {
+  .picker { grid-template-columns: minmax(0, 1fr); }
+  .picker > .choices { max-height: 40vh; }
+  .picker-detail { grid-column: 1; max-height: none; }
+}
 .choices { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(auto-fill, minmax(92px, 1fr)); gap: 10px; }
 .choices button { display: grid; justify-items: center; align-content: start; gap: 4px; padding: 10px 6px; border: var(--line); background: var(--surface); color: var(--ink); font: 800 1rem var(--body); cursor: pointer; }
 .choices button:hover { background: var(--tint); }

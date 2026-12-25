@@ -15,9 +15,9 @@ const pieceName = (type: PieceType) =>
 
 const rosterOf = (type: PieceType, id: string) => (ROSTER[type] as readonly (RosterHero | RosterKing)[]).find((c) => c.id === id)!;
 
-/** Biaya energi sebagai 10 belah ketupat. */
+/** Biaya energi sebagai 15 belah ketupat (biaya jurus tertinggi). */
 export const pips = (cost: number) =>
-  `<span class="pips" role="img" aria-label="${cost} ${tr('energy', 'energi')}">${Array.from({ length: 10 }, (_, i) => `<i${i < cost ? ' class="on"' : ''}></i>`).join('')}</span>`;
+  `<span class="pips" role="img" aria-label="${cost} ${tr('energy', 'energi')}">${Array.from({ length: 15 }, (_, i) => `<i${i < cost ? ' class="on"' : ''}></i>`).join('')}</span>`;
 
 export function stage(index: number) {
   const [type, hero, id] = SHOWCASE[index];

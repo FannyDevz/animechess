@@ -1,6 +1,6 @@
 // Aturan ruangan online. Tidak bergantung pada Supabase supaya bisa dites.
 import { Chess } from 'chess.js';
-import type { Hero } from '../../../src/custom/characters.ts';
+import { DEFAULT_LINEUPS, heroOf, lineupFrom, type Hero, type Lineup } from '../../../src/custom/characters.ts';
 import { advance, apply, newGame, type Action, type State } from '../../../src/custom/engine.ts';
 
 export type Seat = 'w' | 'b';
@@ -11,6 +11,8 @@ export interface Row {
   mode: Mode;
   white_hero: Hero | null;
   black_hero: Hero | null;
+  white_lineup?: Lineup | null;
+  black_lineup?: Lineup | null;
   /** Pemain yang menyerah; permainan selesai dan lawannya menang. */
   resigned: Seat | null;
   moves: string[];
@@ -20,7 +22,7 @@ export interface Row {
 }
 
 export interface Store {
-  create(room: Pick<Row, 'mode' | 'white_hash' | 'black_hash' | 'white_hero' | 'black_hero'>): Promise<Row>;
+  create(room: Pick<Row, 'mode' | 'white_hash' | 'black_hash' | 'white_hero' | 'black_hero' | 'white_lineup' | 'black_lineup'>): Promise<Row>;
   get(id: string): Promise<Row | null>;
   /** Hanya menyimpan kalau version masih sama; null berarti keduluan permintaan lain. */
   update(id: string, version: number, patch: Partial<Row>): Promise<Row | null>;
@@ -31,6 +33,8 @@ export interface RoomState {
   color: Seat;
   mode: Mode;
   heroes: Record<Seat, Hero>;
+  /** Custom: karakter tiap bidak; tidak ada di ruangan lama. */
+  lineups?: Record<Seat, Lineup>;
   /** Normal: notasi SAN. Custom: aksi dalam bentuk JSON. */
   moves: string[];
   opponentJoined: boolean;
@@ -55,6 +59,7 @@ const ok = (row: Row, color: Seat, changed: boolean): Result => ({
     color,
     mode: row.mode,
     heroes: heroesOf(row),
+    lineups: lineupsOf(row),
     moves: row.moves,
     opponentJoined: Boolean(row.white_hash && row.black_hash),
     resigned: row.resigned ?? null,
@@ -75,6 +80,20 @@ function heroFor(input: unknown, seat: Seat): Hero {
   return HEROES.includes(chosen as Hero) ? (chosen as Hero) : 'penyihir';
 }
 
+/** Kursi yang belum terisi memakai susunan bawaan. */
+function lineupsOf(row: Pick<Row, 'white_lineup' | 'black_lineup'>): Record<Seat, Lineup> | undefined {
+  if (!row.white_lineup && !row.black_lineup) return undefined;
+  return { w: row.white_lineup ?? DEFAULT_LINEUPS.w, b: row.black_lineup ?? DEFAULT_LINEUPS.b };
+}
+
+/** Kolom susunan dan Ratu milik satu kursi, dari masukan pemain. */
+function seatSetup(body: Record<string, unknown>, mode: Mode, seat: Seat) {
+  const lineup = mode === 'custom' && body.lineup ? lineupFrom(body.lineup, DEFAULT_LINEUPS[seat]) : null;
+  return { lineup, hero: lineup ? heroOf(lineup.q) : heroFor(body.heroes, seat) };
+}
+
+const start = (row: Row): State => newGame(heroesOf(row), lineupsOf(row));
+
 /** Menyusun ulang aksi dari masukan, dengan urutan kunci yang dipakai mesin aturan. */
 function toAction(input: unknown): Action | null {
   const a = (input ?? {}) as Record<string, unknown>;
@@ -93,7 +112,7 @@ function toAction(input: unknown): Action | null {
 }
 
 function moveCustom(row: Row, seat: Seat, input: unknown): { error: string; status: 400 | 409 } | { moves: string[] } {
-  let state: State = newGame(heroesOf(row));
+  let state = start(row);
   for (const saved of row.moves) state = advance(state, JSON.parse(saved) as Action);
   if (state.winner) return { status: 409, error: 'Permainan sudah selesai.' };
   if (state.turn !== seat) return { status: 409, error: 'Bukan giliran Anda.' };
@@ -110,7 +129,7 @@ function moveCustom(row: Row, seat: Seat, input: unknown): { error: string; stat
 /** Sudah ada pemenang atau seri lewat langkah biasa? */
 function isOver(row: Row): boolean {
   if (row.mode === 'custom') {
-    let state: State = newGame(heroesOf(row));
+    let state = start(row);
     for (const saved of row.moves) state = advance(state, JSON.parse(saved) as Action);
     return Boolean(state.winner);
   }
@@ -137,10 +156,13 @@ export async function handle(input: unknown, store: Store): Promise<Result> {
   if (action === 'create') {
     const color: Seat = body.color === 'b' ? 'b' : 'w';
     const mode: Mode = body.mode === 'custom' ? 'custom' : 'normal';
+    const mine = seatSetup(body, mode, color);
     const row = await store.create({
       mode,
-      white_hero: color === 'w' ? heroFor(body.heroes, 'w') : null,
-      black_hero: color === 'b' ? heroFor(body.heroes, 'b') : null,
+      white_hero: color === 'w' ? mine.hero : null,
+      black_hero: color === 'b' ? mine.hero : null,
+      white_lineup: color === 'w' ? mine.lineup : null,
+      black_lineup: color === 'b' ? mine.lineup : null,
       white_hash: color === 'w' ? hash : null,
       black_hash: color === 'b' ? hash : null,
     });
@@ -156,8 +178,8 @@ export async function handle(input: unknown, store: Store): Promise<Result> {
     if (seat) return ok(row, seat, false);
     const empty: Seat | null = !row.white_hash ? 'w' : !row.black_hash ? 'b' : null;
     if (!empty) return fail(403, 'Ruangan sudah penuh.');
-    const hero = heroFor(body.heroes, empty);
-    const patch = empty === 'w' ? { white_hash: hash, white_hero: hero } : { black_hash: hash, black_hero: hero };
+    const { hero, lineup } = seatSetup(body, row.mode, empty);
+    const patch = empty === 'w' ? { white_hash: hash, white_hero: hero, white_lineup: lineup } : { black_hash: hash, black_hero: hero, black_lineup: lineup };
     const joined = await store.update(id, row.version, { ...patch, version: row.version + 1 });
     return joined ? ok(joined, empty, true) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
   }

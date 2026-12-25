@@ -43,7 +43,7 @@ describe('bot custom', () => {
   it('level Master menjawab dalam batas waktu', () => {
     const start = Date.now();
     const state = newGame();
-    state.energy = { w: 10, b: 10 };
+    state.energy = { w: 50, b: 50 };
     expect(() => apply(state, chooseAction(state, BOT_LEVELS[4]))).not.toThrow();
     expect(Date.now() - start).toBeLessThan(7000);
   }, 20_000);

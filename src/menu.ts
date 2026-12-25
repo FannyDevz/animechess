@@ -109,24 +109,33 @@ function slotStrip(type: SlotType, lineup: Lineup, hero: Hero) {
   return `<div class="slots" role="group" aria-label="${tr('Which piece', 'Bidak mana')}">${all}${each.join('')}</div>`;
 }
 
-/** Aturan roster (Pion, Kuda, Gajah, Benteng) yang sudah berjalan di permainan. */
+/** Kartu satu jurus: nomor, nama, biaya energi, dan penjelasan. */
+const skillCard = (no: string, name: string, badge: string, text: string) => `
+  <li class="skill"><span class="skill-no" aria-hidden="true">${no}</span>
+    <div><p class="skill-head"><strong>${name}</strong>${badge}</p><p>${text}</p></div></li>`;
+const badge = (text: string, free = false) => `<span class="skill-cost${free ? ' free' : ''}">${text}</span>`;
+const passiveBox = (id: string, evolved: boolean, text: string) => `
+  <p class="skill-passive"><span>${tr('Passive', 'Pasif')} · ${passiveName(id, evolved)}</span>${text}.</p>`;
+const moveLine = (move: string) => `<p class="skill-move"><span>${tr('Moves', 'Gerak')}</span>${move}.</p>`;
+
+/** Wujud Pion yang sedang dibaca di panel detail. */
+let showEvolved = false;
+
+/** Aturan roster (Pion, Kuda, Gajah, Benteng, Ratu) yang sudah berjalan di permainan. */
 function rosterRules(type: PieceType, id: string) {
   const base = sheetOf(id, false);
   if (!base) return '';
   const list = (sheet: Sheet, evolved: boolean) => `
-    <p>${tr('Moves', 'Gerak')}: ${sheet.move}.</p>
-    <ol class="attacks">${sheet.attacks.map((a) => `<li><strong>${a.name}</strong> (${a.cost} ${tr('energy', 'energi')}): ${a.text}</li>`).join('')}</ol>
-    ${sheet.passives.map((p) => `<p class="passive">${tr('Passive', 'Pasif')} — ${passiveName(id, evolved)}: ${p}.</p>`).join('')}`;
+    ${moveLine(sheet.move)}
+    <ol class="skills">${sheet.attacks.map((a, i) => skillCard(String(i + 1), a.name, badge(a.cost ? `⚡ ${a.cost}` : tr('Free', 'Gratis'), !a.cost), a.text)).join('')}</ol>
+    ${sheet.passives.map((p) => passiveBox(id, evolved, p)).join('')}`;
   const roster = ROSTER_PAWNS.find((c) => c.id === id);
   const evo = sheetOf(id, true);
   if (type !== 'p' || !roster || !evo) return list(base, false);
+  const tab = (on: boolean, label: string) => `<button type="button" data-form="${on ? 1 : 0}" aria-pressed="${showEvolved === on}">${label}</button>`;
   return `
-    ${list(base, false)}
-    <p>${tr('Evolves', 'Evolusi')}: ${base.evolve}.</p>
-    <details class="planned">
-      <summary>${tr('Evolved form', 'Wujud evolusi')}: ${roster.evolution.name}</summary>
-      ${list(evo, true)}
-    </details>`;
+    <div class="segmented skill-forms">${tab(false, tr('Base form', 'Wujud awal'))}${tab(true, roster.evolution.name)}</div>
+    ${showEvolved ? list(evo, true) : `${list(base, false)}<p class="skill-note">${tr('Evolves', 'Evolusi')}: ${base.evolve}.</p>`}`;
 }
 
 /** Kemampuan Raja roster yang berjalan di permainan. */
@@ -134,9 +143,9 @@ function kingRules(id: string) {
   const sheet = kingSheetOf(id);
   if (!sheet) return '';
   return `
-    <p>${tr('Moves', 'Gerak')}: ${sheet.move}.</p>
-    <p><strong>${sheet.ability.name}</strong>: ${sheet.ability.text}. <em>${sheet.ability.when}.</em></p>
-    ${sheet.passives.map((p) => `<p class="passive">${tr('Passive', 'Pasif')} — ${passiveName(id, false)}: ${p}.</p>`).join('')}`;
+    ${moveLine(sheet.move)}
+    <ol class="skills">${skillCard('♚', sheet.ability.name, badge(tr('No energy', 'Tanpa energi'), true), `${sheet.ability.text}. <em>${sheet.ability.when}.</em>`)}</ol>
+    ${sheet.passives.map((p) => passiveBox(id, false, p)).join('')}`;
 }
 
 /** Jurus roster yang dirancang, belum dipakai aturan permainan. */
@@ -164,45 +173,53 @@ function plannedMoves(type: PieceType, id: string) {
     <ul>${items.map((i) => `<li>${i}</li>`).join('')}</ul></details>`;
 }
 
+/** Jenis bidak yang sedang dibuka di pemilih karakter. */
+let piece: PieceType = 'q';
+
+/** Pemilih karakter: satu tab per jenis bidak, grid karakter, dan detail pilihan di sampingnya. */
+function picker(lineup: Lineup, hero: Hero) {
+  const tabs = PIECES.map(([type, label]) => {
+    const shown = shownAs(type, hero, currentId(type, lineup));
+    return `<button type="button" data-piece="${type}" aria-pressed="${type === piece}">${portrait(shown.image, team)}<span>${label}</span></button>`;
+  }).join('');
+  const id = currentId(piece, lineup);
+  const c = characterOf(piece, hero);
+  const shown = shownAs(piece, hero, id);
+  const rules = piece === 'k' ? kingRules(id) : rosterRules(piece, id);
+  const original = `
+    <p>${c.movement}</p>
+    <p><strong>${c.skillName}</strong> (${c.cost} ${tr('energy', 'energi')}): ${c.description}</p>
+    ${c.passive ? `<p class="passive">${tr('Passive', 'Pasif')}: ${c.passive}</p>` : ''}`;
+  return `
+    <div class="picker">
+      <div class="picker-tabs" role="group" aria-label="${tr('Piece type', 'Jenis bidak')}">${tabs}</div>
+      ${isSlotType(piece) ? slotStrip(piece, lineup, hero) : ''}
+      ${choices(piece, lineup)}
+      <article class="picker-detail" aria-live="polite">
+        <h3>${shown.name} ${rarityTag(id)}</h3>
+        <p class="anime">${shown.anime}</p>
+        ${rules || original + plannedMoves(piece, id)}
+      </article>
+    </div>`;
+}
+
 function characters(local = false) {
   const prefs = loadPrefs();
-  const lineup = prefs.lineups[team];
-  const hero = prefs.heroes[team];
+  // Lawan bot hanya mengatur tim sendiri.
+  if (!local) team = 'w';
   const tabs = (['w', 'b'] as const)
     .map((c) => `<button type="button" data-team="${c}" aria-pressed="${c === team}">${c === 'w' ? tr('White team', 'Tim Putih') : tr('Black team', 'Tim Hitam')}</button>`)
     .join('');
-  const cards = PIECES.map(([type, piece]) => {
-    const id = currentId(type, lineup);
-    const c = characterOf(type, hero);
-    const shown = shownAs(type, hero, id);
-    const rules = type === 'k' ? kingRules(id) : rosterRules(type, id);
-    const original = `
-          <p>${c.movement}</p>
-          <p><strong>${c.skillName}</strong> (${c.cost} ${tr('energy', 'energi')}): ${c.description}</p>
-          ${c.passive ? `<p class="passive">${tr('Passive', 'Pasif')}: ${c.passive}</p>` : ''}`;
-    return `
-      <article class="character wide">
-        <div class="character-art">${portrait(shown.image, team)}</div>
-        <div>
-          <p class="piece-name">${piece}</p>
-          <h3>${shown.name}</h3>
-          <p class="anime">${shown.anime}</p>
-          ${rules || original + plannedMoves(type, id)}
-        </div>
-        ${isSlotType(type) ? slotStrip(type, lineup, hero) : ''}
-        ${choices(type, lineup)}
-      </article>`;
-  }).join('');
   return `
     ${back('vs/custom')}
     <h2>${local ? tr('Set up both teams', 'Atur kedua tim') : tr('Set up heroes', 'Atur karakter')}</h2>
-    ${local ? `<p class="subtitle">${tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.')}</p>` : ''}
+    <p class="subtitle">${local ? tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.') : tr("This is your team, whichever color you play. The bot picks its heroes at random every game.", 'Ini tim Anda, apa pun warnanya. Bot memilih karakternya secara acak tiap permainan.')}</p>
     <p class="subtitle">${tr(
-      'Pick a hero for every piece; each Pawn, Knight, Bishop and Rook can be different. Every piece plays with its own attacks and passives (Pawns also evolve), and every King has its own King Ability. Online games still use the original skills for now.',
-      'Pilih karakter untuk tiap bidak; tiap Pion, Kuda, Gajah, dan Benteng boleh berbeda. Semua bidak bermain dengan serangan dan pasifnya sendiri (Pion juga berevolusi), dan tiap Raja punya Kemampuan Raja sendiri. Main online untuk sementara masih memakai jurus bawaan.',
+      'Pick a hero for every piece; each Pawn, Knight, Bishop and Rook can be different. Every piece plays with its own attacks and passives (Pawns also evolve), and every King has its own King Ability.',
+      'Pilih karakter untuk tiap bidak; tiap Pion, Kuda, Gajah, dan Benteng boleh berbeda. Semua bidak bermain dengan serangan dan pasifnya sendiri (Pion juga berevolusi), dan tiap Raja punya Kemampuan Raja sendiri.',
     )}</p>
-    <div class="segmented">${tabs}</div>
-    <div class="roster">${cards}</div>
+    ${local ? `<div class="segmented">${tabs}</div>` : ''}
+    ${picker(prefs.lineups[team], prefs.heroes[team])}
     ${local
       ? `<button type="button" class="button primary" data-opponent="local" data-mode="custom">${tr('Start playing', 'Mulai main')} →</button>`
       : `<a class="button primary" href="#level/custom">${tr('Choose level', 'Lanjut pilih level')} →</a>`}`;
@@ -273,7 +290,8 @@ function enterLobby(route: string) {
       if (mine.role !== 'guest' || lobby !== mine || !UUID.test(String(msg.room)) || (msg.mode !== 'normal' && msg.mode !== 'custom')) return;
       const prefs = loadPrefs();
       const guestColor: Color = msg.hostColor === 'w' ? 'b' : 'w';
-      savePick(guestColor, 'q', prefs.lineups[prefs.color].q);
+      // Susunan yang dipilih di lobi ikut ke ruangan, apa pun warna yang didapat.
+      localStorage.setItem(`lineup:${msg.room}`, JSON.stringify(prefs.lineups[prefs.color]));
       savePrefs({ color: guestColor, opponent: 'friend' });
       location.assign(gameUrl(msg.room, msg.mode));
     },
@@ -292,12 +310,10 @@ function lobbyView() {
   if (!online) return `${head}<p>${tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.')}</p>`;
   const prefs = loadPrefs();
   team = prefs.color;
-  const queen = characterOf('q', prefs.heroes[team]);
-  const queens =
+  const heroes =
     l.mode === 'custom'
-      ? `<p class="subtitle">${tr('Your Queen', 'Ratu Anda')}</p>
-         ${choices('q', prefs.lineups[team])}
-         <p class="subtitle">${queen.skillName}: ${queen.description}</p>`
+      ? `<p class="subtitle">${tr('Your heroes, from Queen to Pawn', 'Karakter Anda, dari Ratu sampai Pion')}</p>
+         ${picker(prefs.lineups[team], prefs.heroes[team])}`
       : '';
   const colors = (['w', 'b'] as const)
     .map((c) => `<button type="button" data-color="${c}" aria-pressed="${c === prefs.color}">${c === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam')}</button>`)
@@ -307,16 +323,17 @@ function lobbyView() {
     body = `<p>${tr('Send this link to your friend:', 'Kirim link ini ke teman:')}</p>
        <input id="invite" readonly value="${inviteLink(l)}" aria-label="${tr('Invite link', 'Link undangan')}" />
        <button type="button" class="button" data-copy="1">${tr('Copy link', 'Salin link')}</button>
-       <p role="status" class="waiting">${tr('Waiting for your friend to join…', 'Menunggu teman bergabung…')}</p>`;
+       <p role="status" class="waiting">${tr('Waiting for your friend to join…', 'Menunggu teman bergabung…')}</p>
+       ${heroes}`;
   } else if (l.role === 'host') {
     body = `<p role="status"><strong>${tr('Your friend joined!', 'Teman sudah bergabung!')}</strong></p>
        <p class="subtitle">${tr('Your side', 'Sisi Anda')}</p>
        <div class="segmented">${colors}</div>
-       ${queens}
-       <button type="button" class="button primary" data-start="1" ${l.starting ? 'disabled' : ''}>${l.starting ? tr('Starting…', 'Memulai…') : tr('Start game', 'Mulai permainan')}</button>`;
+       <button type="button" class="button primary" data-start="1" ${l.starting ? 'disabled' : ''}>${l.starting ? tr('Starting…', 'Memulai…') : tr('Start game', 'Mulai permainan')}</button>
+       ${heroes}`;
   } else {
     body = l.peers.host
-      ? `<p role="status" class="waiting">${tr('Connected. Waiting for the host to pick sides…', 'Tersambung. Menunggu tuan rumah memilih sisi…')}</p>${queens}`
+      ? `<p role="status" class="waiting">${tr('Connected. Waiting for the host to pick sides…', 'Tersambung. Menunggu tuan rumah memilih sisi…')}</p>${heroes}`
       : `<p role="status" class="waiting">${tr('Looking for the host…', 'Mencari tuan rumah…')}</p>`;
   }
   return `${head}<section class="panel">${body}</section><p role="alert">${l.error}</p>`;
@@ -401,6 +418,8 @@ app.addEventListener('click', (event) => {
     team = data.team as Color;
     slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
   }
+  if (data.piece) piece = data.piece as PieceType;
+  if (data.form) showEvolved = data.form === '1';
   if (data.slot) {
     const [type, slot] = data.slot.split(':');
     slots[type as SlotType] = slot === 'all' ? 'all' : Number(slot);

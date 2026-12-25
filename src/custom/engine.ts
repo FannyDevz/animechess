@@ -146,7 +146,7 @@ export type Action =
   /** Melewatkan gerak tambahan. */
   | { kind: 'pass'; from: string };
 
-export const MAX_ENERGY = 10;
+export const MAX_ENERGY = 50;
 export const MAX_PLY = 300;
 const IMMORTAL_REWARD = 3;
 const BURN_TURNS = 2;
@@ -680,15 +680,38 @@ const bonusPieces = (state: State) =>
 export function inCheck(state: State, color: Color): boolean {
   const king = state.pieces.find((p) => p.type === 'k' && p.color === color);
   if (!king || state.winner) return false;
-  const probe: State = { ...state, turn: other(color), bonus: undefined };
-  return probe.pieces.some((p) => p.color !== color && actionsFor(probe, p.square).some((a) =>
-    a.kind === 'move' ? a.to === king.square : a.kind !== 'pass' && !kingRuleOf(p) && a.targets.includes(king.square)));
+  const probe: State = { ...state, turn: other(color), bonus: undefined, sage: undefined, banned: undefined };
+  // Sasaran yang menunjuk petak Raja belum tentu membunuhnya (efek area, pengalihan), jadi dicoba dulu.
+  return probe.pieces.some((p) => p.color !== color && allActions(probe, p.square).some((a) =>
+    (a.kind === 'move' ? a.to === king.square : a.kind !== 'pass' && !kingRuleOf(p) && a.targets.includes(king.square))
+    && perform(probe, a).winner === other(color)));
 }
 
 export function actionsFor(state: State, from: string): Action[] {
+  const all = openActions(state, from);
+  // Diskak: hanya aksi yang menyelamatkan Raja yang boleh.
+  return all.length && inCheck(state, state.turn) ? all.filter((a) => escapes(state, a)) : all;
+}
+
+/** Aksi menurut aturan gerak saja, belum memperhitungkan skak. */
+function openActions(state: State, from: string): Action[] {
   const all = allActions(state, from);
   return state.banned ? all.filter((a) => !state.banned!.includes(actionKey(a))) : all;
 }
+
+/** Benar kalau sesudah `action` Raja pemain tidak bisa dimakan (atau permainan dimenangkannya). */
+function escapes(state: State, action: Action, depth = 1): boolean {
+  const color = state.turn;
+  const next = resolve(state, action);
+  if (next.winner) return next.winner !== other(color);
+  if (!inCheck(next, color)) return true;
+  // Giliran belum pindah (gerak tambahan, The World): masih boleh menyelamatkan diri dengan aksi lanjutan.
+  return next.turn === color && depth > 0 && openLegalActions(next).some((a) => escapes(next, a, depth - 1));
+}
+
+/** Diskak dan tidak ada satu aksi pun yang menyelamatkan Raja. */
+const checkmated = (state: State): boolean =>
+  inCheck(state, state.turn) && !openLegalActions(state).some((a) => escapes(state, a));
 
 const actionKey = (a: Action) => JSON.stringify([a.kind, a.from, (a as { to?: string }).to, (a as { targets?: string[] }).targets, (a as { tier?: number }).tier || 0]);
 
@@ -738,12 +761,18 @@ export function specialActions(state: State, piece: Piece, steps = moveTargets(s
 }
 
 export const legalActions = (state: State): Action[] => {
-  if (state.sage?.before) return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => actionsFor(state, p.square));
+  const all = openLegalActions(state);
+  // Skak diperiksa sekali untuk semua bidak, bukan per bidak.
+  return all.length && inCheck(state, state.turn) ? all.filter((a) => escapes(state, a)) : all;
+};
+
+const openLegalActions = (state: State): Action[] => {
+  if (state.sage?.before) return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => openActions(state, p.square));
   if (state.bonus) {
     const pieces = bonusPieces(state);
-    return [...pieces.flatMap((p) => actionsFor(state, p.square).filter((a) => a.kind === 'move')), ...pieces.slice(0, 1).map((p): Action => ({ kind: 'pass', from: p.square }))];
+    return [...pieces.flatMap((p) => openActions(state, p.square).filter((a) => a.kind === 'move')), ...pieces.slice(0, 1).map((p): Action => ({ kind: 'pass', from: p.square }))];
   }
-  return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => actionsFor(state, p.square));
+  return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => openActions(state, p.square));
 };
 
 // ----- Menjalankan aksi -----
@@ -1692,6 +1721,8 @@ export function apply(state: State, action: Action): State {
       && legal.some((a) => a.kind === 'move' && a.to === (action as { to: string }).to && !a.tier);
     if (!ok) throw new Error('Aksi tidak sah.');
   } else if (!legal.some((a) => sameAction(a, action))) throw new Error('Aksi tidak sah.');
+  // Tangkapan biasa bisa berbeda hasilnya dari jurus, jadi diperiksa sendiri saat diskak.
+  if (tier === -1 && inCheck(state, state.turn) && !escapes(state, action)) throw new Error('Aksi tidak sah.');
   return advance(state, action);
 }
 
@@ -1706,11 +1737,19 @@ export function confusedMove(state: State, action: Action): Action {
 }
 
 const canAct = (state: State) =>
-  state.pieces.some((p) => p.color === state.turn && !p.frozen && actionsFor(state, p.square).length > 0);
+  state.pieces.some((p) => p.color === state.turn && !p.frozen && openActions(state, p.square).length > 0);
 
 /** Seperti apply tanpa pemeriksaan; hanya untuk aksi yang berasal dari legalActions. */
 export function advance(state: State, action: Action): State {
-  const next = perform(state, confusedMove(state, action));
+  const next = resolve(state, confusedMove(state, action));
+  // Skakmat: lawannya menang tanpa harus memakan Raja.
+  if (!next.winner && checkmated(next)) next.winner = other(next.turn);
+  return next;
+}
+
+/** Menjalankan satu aksi sampai giliran berpindah, tanpa memeriksa skakmat. */
+function resolve(state: State, action: Action): State {
+  const next = perform(state, action);
   if (next.rewind) {
     // Papan kembali; energi yang terpakai tidak kembali.
     const back = { ...state, banned: [...(state.banned ?? []), actionKey(action)], energy: { ...state.energy, [state.turn]: next.energy[state.turn] } };

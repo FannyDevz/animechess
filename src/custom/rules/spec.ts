@@ -269,14 +269,14 @@ function power({ hit, effects = [] }: Attack): number {
 
 /**
  * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa dan Serangan 1 (otomatis saat menangkap) selalu gratis,
- * Serangan 2 = 2–4, Serangan 3 = 4–8 (kecuali Peniru Kakashi). `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
+ * Serangan 2 = 5–8, Serangan 3 = 10–15 (kecuali Peniru Kakashi). `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
  */
 export function attackCost(attack: Attack, tier: number, cooled = false): number {
   if (tier === 0) return 0;
   // Peniru Kakashi murah: ia masih membayar energi jurus yang dipinjam.
   if (attack.hit.kind === 'copy') return attack.cost ?? 1;
-  // Batas bawah supaya jurus kuat tidak keluar terlalu cepat: Serangan 2 minimal 2, Serangan 3 minimal 4.
-  const min = tier === 1 ? 2 : 4;
+  // Batas bawah tinggi supaya jurus tidak bisa dipakai bertubi-tubi: Serangan 2 minimal 5, Serangan 3 minimal 10.
+  const [min, max, bonus] = tier === 1 ? [5, 8, 4] : [10, 15, 7];
   const score = Math.round(power(attack)) - (cooled ? 1 : 0);
-  return Math.max(min, attack.cost ?? Math.min(tier === 1 ? 4 : 8, score + 1));
+  return Math.max(min, attack.cost ?? Math.min(max, score + bonus));
 }

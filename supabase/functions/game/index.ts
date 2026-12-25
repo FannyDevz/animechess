@@ -6,7 +6,7 @@ const secretKeys = Deno.env.get('SUPABASE_SECRET_KEYS');
 const secret = secretKeys ? JSON.parse(secretKeys).default : Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!;
 const db = createClient(Deno.env.get('SUPABASE_URL')!, secret, { auth: { persistSession: false } });
 
-const COLUMNS = 'id, mode, moves, white_hash, black_hash, white_hero, black_hero, resigned, version';
+const COLUMNS = 'id, mode, moves, white_hash, black_hash, white_hero, black_hero, white_lineup, black_lineup, resigned, version';
 
 const store: Store = {
   async create(seats) {

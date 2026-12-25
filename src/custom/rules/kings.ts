@@ -33,16 +33,16 @@ export interface KingRule {
 }
 
 export const KING_RULES: Record<string, KingRule> = {
-  lelouch: { ability: 'geass', start: 7, every: 7, passives: [{ p: 'twice' }] },
-  edward: { ability: 'wall', start: 4, every: 4, passives: [{ p: 'exchange' }] },
-  yumeko: { ability: 'dice', start: 5, every: 5, passives: [] },
-  johan: { ability: 'whisper', start: 10, every: 10, passives: [{ p: 'hush' }] },
-  light: { ability: 'deathNote', start: 8, every: 8, passives: [{ p: 'secret' }] },
-  aizen: { ability: 'swap', start: 6, every: 6, passives: [{ p: 'scapegoat', near: true }] },
-  dio: { ability: 'theWorld', start: 10, every: 10, passives: [{ p: 'immune', to: ['freeze'] }, { p: 'sunWeak' }] },
-  ainz: { ability: 'summon', start: 6, every: 8, passives: [{ p: 'pawnAura' }] },
-  rimuru: { ability: 'predator', start: 6, every: 6, passives: [{ p: 'sage' }] },
-  ayanokoji: { ability: 'relocate', start: 4, every: 4, passives: [{ p: 'poker' }] },
+  lelouch: { ability: 'geass', start: 10, every: 10, passives: [{ p: 'twice' }] },
+  edward: { ability: 'wall', start: 10, every: 10, passives: [{ p: 'exchange' }] },
+  yumeko: { ability: 'dice', start: 10, every: 10, passives: [] },
+  johan: { ability: 'whisper', start: 14, every: 14, passives: [{ p: 'hush' }] },
+  light: { ability: 'deathNote', start: 12, every: 12, passives: [{ p: 'secret' }] },
+  aizen: { ability: 'swap', start: 10, every: 10, passives: [{ p: 'scapegoat', near: true }] },
+  dio: { ability: 'theWorld', start: 14, every: 14, passives: [{ p: 'immune', to: ['freeze'] }, { p: 'sunWeak' }] },
+  ainz: { ability: 'summon', start: 10, every: 12, passives: [{ p: 'pawnAura' }] },
+  rimuru: { ability: 'predator', start: 10, every: 10, passives: [{ p: 'sage' }] },
+  ayanokoji: { ability: 'relocate', start: 10, every: 10, passives: [{ p: 'poker' }] },
 };
 
 /** Lama hidup Tembok dan Death Knight, dalam giliran pemiliknya. */

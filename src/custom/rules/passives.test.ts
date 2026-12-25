@@ -10,7 +10,7 @@ function setup(list: string[], extra: Partial<State> = {}): State {
     if (hero) piece.hero = hero;
     return piece;
   });
-  state.energy = { w: 10, b: 10 };
+  state.energy = { w: 50, b: 50 };
   return Object.assign(state, extra);
 }
 const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
@@ -93,13 +93,31 @@ describe('pasif otomatis', () => {
 
 describe('Perisai saat sekutu gugur', () => {
   it('Rem evolusi terlindung satu giliran lawan', () => {
-    let state = setup([...KINGS, 'wp d4 rem', 'wr a5', 'br a8', 'br d8'], { turn: 'b' });
+    let state = setup(['wk b1', 'bk g8', 'wp d4 rem', 'wr a5', 'br a8', 'br d8'], { turn: 'b' });
     state.pieces[2].evolved = true;
     state = apply(state, move('a8', 'a5'));
-    state = apply(state, move('a1', 'b1'));
+    state = apply(state, move('b1', 'c1'));
     expect(can(state, 'd8', 'd4')).toBe(false);
-    state = apply(state, move('h8', 'g8'));
-    state = apply(state, move('b1', 'a1'));
+    state = apply(state, move('g8', 'g7'));
+    state = apply(state, move('c1', 'b1'));
     expect(can(state, 'd8', 'd4')).toBe(true);
+  });
+});
+
+describe('skak', () => {
+  it('saat diskak hanya aksi yang menyelamatkan Raja yang boleh', () => {
+    const state = setup(['wk e1', 'bk h8', 'br e8', 'wr a2', 'wn b1']);
+    expect(can(state, 'a2', 'a3')).toBe(false); // tidak menolong
+    expect(can(state, 'a2', 'e2')).toBe(true); // menghalangi
+    expect(can(state, 'e1', 'e2')).toBe(false); // masih di garis Benteng
+    expect(can(state, 'e1', 'd1')).toBe(true);
+    expect(() => apply(state, move('a2', 'a3'))).toThrow();
+  });
+
+  it('skakmat langsung memenangkan penyerang', () => {
+    const state = setup(['wk a1', 'bk h8', 'wp a2', 'wp b2', 'br h1', 'br e8'], { turn: 'b' });
+    state.pieces = state.pieces.filter((p) => p.square !== 'h1');
+    const next = apply(state, move('e8', 'e1'));
+    expect(next.winner).toBe('b');
   });
 });

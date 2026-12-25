@@ -1333,3 +1333,39 @@ export const lineupOf = (picks: Picks): Lineup => ({
   q: picks.q,
   k: picks.k,
 });
+
+/** Susunan awal: tiap tim dengan pasangan yang saling memengaruhi (Gon–Killua, Deku–Bakugo, Asta–Yuno, Tanjiro–Nezuko). */
+export const DEFAULT_LINEUPS: Record<'w' | 'b', Lineup> = {
+  w: {
+    p: ['naruto', 'hinata', 'sakura', 'gon', 'deku', 'bakugo', 'asta', 'yuno'],
+    n: ['killua', 'levi'], b: ['gojo', 'kakashi'], r: ['saitama', 'allmight'], q: 'sasuke', k: 'lelouch',
+  },
+  b: {
+    p: ['tanjiro', 'nezuko', 'zenitsu', 'inosuke', 'rem', 'denji', 'yuji', 'megumi'],
+    n: ['zoro', 'mikasa'], b: ['frieren', 'itachi'], r: ['goku', 'eren'], q: 'luffy', k: 'edward',
+  },
+};
+
+const SLOT_COUNT: Record<SlotType, number> = { p: 8, n: 2, b: 2, r: 2 };
+
+/** Susunan dari masukan yang tidak tepercaya: pilihan yang tidak dikenal diganti bawaan. */
+export function lineupFrom(saved: unknown, fallback: Lineup): Lineup {
+  const given = (saved ?? {}) as Record<string, unknown>;
+  const one = (type: 'q' | 'k') => (typeof given[type] === 'string' && canPick(type, given[type] as string) ? (given[type] as string) : fallback[type]);
+  const many = (type: SlotType) => {
+    const list = Array.isArray(given[type]) ? (given[type] as unknown[]) : [];
+    return Array.from({ length: SLOT_COUNT[type] }, (_, i) =>
+      typeof list[i] === 'string' && canPick(type, list[i] as string) ? (list[i] as string) : fallback[type][i],
+    );
+  };
+  return { p: many('p'), n: many('n'), b: many('b'), r: many('r'), q: one('q'), k: one('k') };
+}
+
+/** Susunan acak untuk bot: tiap bidak sejenis diisi karakter yang berbeda. */
+export function randomLineup(random: () => number = Math.random): Lineup {
+  const take = (type: PieceType, count: number) => {
+    const pool: string[] = ROSTER[type].map((c) => c.id);
+    return Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]!);
+  };
+  return { p: take('p', 8), n: take('n', 2), b: take('b', 2), r: take('r', 2), q: take('q', 1)[0]!, k: take('k', 1)[0]! };
+}

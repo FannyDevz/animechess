@@ -14,7 +14,7 @@ function setup(list: string[], extra: Partial<State> = {}): State {
     if (hero) piece.hero = hero;
     return piece;
   });
-  state.energy = { w: 10, b: 10 };
+  state.energy = { w: 50, b: 50 };
   state.ply = 40;
   return Object.assign(state, extra);
 }
@@ -22,7 +22,10 @@ const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
 const skill = (from: string, ...targets: string[]): Action => ({ kind: 'skill', from, targets });
 const at = (state: State, square: string) => pieceAt(state, square);
 /** Langkah Raja hitam bolak-balik h8↔h7. */
-const wait = (state: State) => apply(state, move(at(state, 'h8') ? 'h8' : 'h7', at(state, 'h8') ? 'h7' : 'h8'));
+const wait = (state: State) => {
+  const king = state.pieces.find((p) => p.color === 'b' && p.type === 'k')!.square;
+  return apply(state, move(king, king[0]! + (king[1] === '8' ? '7' : '8')));
+};
 
 describe('Skak', () => {
   it('menandai Raja yang terancam, tidak kalau jalurnya terhalang', () => {
@@ -40,7 +43,7 @@ describe('Rokade', () => {
   });
 
   it('tidak bisa kalau sudah pernah bergerak, terhalang, atau jalurnya diserang', () => {
-    let state = apply(setup(home), move('h1', 'h2'));
+    let state = apply(setup(home.map((p) => p.replace('bk h8', 'bk b8'))), move('h1', 'h2'));
     state = apply(wait(state), move('h2', 'h1'));
     state = wait(state);
     expect(actionsFor(state, 'e1')).not.toContainEqual(move('e1', 'g1'));
@@ -59,12 +62,12 @@ describe('Kemampuan Raja roster', () => {
 
   it('baru siap mulai giliran tertentu, lalu menunggu lagi', () => {
     let state = setup(['wk e1 lelouch', 'bk h8', 'bn e4', 'bp d6'], { ply: 0 });
-    expect(kingCooldown(state, at(state, 'e1')!)).toBe(6);
+    expect(kingCooldown(state, at(state, 'e1')!)).toBe(9);
     expect(actionsFor(state, 'e1').some((a) => a.kind === 'skill')).toBe(false);
-    state.ply = 12;
+    state.ply = 18;
     expect(kingCooldown(state, at(state, 'e1')!)).toBe(0);
     state = wait(apply(state, skill('e1', 'e4', 'd6')));
-    expect(kingCooldown(state, at(state, 'e1')!)).toBe(6);
+    expect(kingCooldown(state, at(state, 'e1')!)).toBe(9);
   });
 
   it('Geass: musuh di garis pandang menangkap kawannya sendiri', () => {
@@ -194,7 +197,7 @@ describe('Kemampuan Raja roster', () => {
         state = apply(state, pool[Math.floor(rand() * pool.length)]);
       }
     }
-  });
+  }, 30000);
 
   it('bot memakai Kemampuan Raja tanpa error', () => {
     const level = { id: 0, name: 'tes', depth: 2, quiet: 2, random: 0, maxMs: 40 };

@@ -14,7 +14,7 @@ function setup(list: string[], extra: Partial<State> = {}): State {
     if (hero) piece.hero = hero;
     return piece;
   });
-  state.energy = { w: 10, b: 10 };
+  state.energy = { w: 50, b: 50 };
   return Object.assign(state, extra);
 }
 const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
@@ -34,14 +34,14 @@ describe('aturan Pion roster', () => {
   it('Serangan 1 otomatis gratis; Serangan 2 dan 3 dipilih sendiri dan berbayar', () => {
     let state = setup([...KINGS, 'wp b2 naruto', 'bp c3', 'bp d5', 'bp e6', 'bp e7', 'br d7', 'bb f8', 'wn b1']);
     state = apply(state, move('b2', 'c3'));
-    expect(state.energy.w).toBe(10);
+    expect(state.energy.w).toBe(50);
     expect(at(state, 'c3')?.tier ?? 0).toBe(0); // tidak ada urutan 1→2→3 lagi
     state = wait(state);
     state = apply(state, move('c3', 'c4'));
     state = wait(state);
-    // Kage Bunshin (Serangan 2): panggil klon, 3 energi, Naruto tidak pindah.
+    // Kage Bunshin (Serangan 2): panggil klon, 6 energi, Naruto tidak pindah.
     state = apply(state, { kind: 'attack', from: 'c4', targets: ['c4'], tier: 1 });
-    expect(state.energy.w).toBe(10 - 3);
+    expect(state.energy.w).toBe(50 - 6);
     expect(state.pieces.filter((p) => p.hero === 'naruto')).toHaveLength(2);
     state = wait(state);
     state = apply(state, move('c4', 'd5'));
@@ -56,7 +56,7 @@ describe('aturan Pion roster', () => {
   });
 
   it('energi kurang: tetap menangkap biasa tanpa efek dan tingkat tidak naik', () => {
-    let state = setup([...KINGS, 'wp e4 naruto', 'bp f5', 'bp g6', 'wn b1'], { energy: { w: 0, b: 10 } });
+    let state = setup([...KINGS, 'wp e4 naruto', 'bp f5', 'bp g6', 'wn b1'], { energy: { w: 0, b: 50 } });
     expect(() => apply(state, moveWith(1, 'e4', 'f5'))).toThrow(); // Serangan 2 butuh 2 energi
     state = apply(state, move('e4', 'f5'));
     expect(at(state, 'g6')?.color).toBe('b');
@@ -266,7 +266,7 @@ describe('aturan Pion roster', () => {
     for (let game = 0; game < 60; game++) {
       const lineup = (shift: number) => ({ ...lineupOf({ p: '', n: '', b: '', r: '', q: 'penyihir', k: '' }), p: ids.slice(0, 8).map((_, i) => ids[(game * 8 + i + shift) % ids.length]) });
       let state = newGame({ w: 'penyihir', b: 'bangkit' }, { w: lineup(0), b: lineup(15) });
-      state.energy = { w: 5, b: 5 };
+      state.energy = { w: 25, b: 25 };
       while (!state.winner) {
         const actions = legalActions(state);
         expect(actions.length).toBeGreaterThan(0);
@@ -276,7 +276,7 @@ describe('aturan Pion roster', () => {
         state = apply(state, pool[Math.floor(rand() * pool.length)]);
       }
     }
-  });
+  }, 30000);
 });
 
 describe('teks kartu dari aturan', () => {

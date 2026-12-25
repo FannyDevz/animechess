@@ -16,7 +16,7 @@ import { rarityTag } from './rarity';
 import { bindTips, hideTip, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
-import { ROSTER, characterOf, shownAs, type PieceType } from './characters';
+import { ROSTER, characterOf, shownAs, type PieceType, heroOf, randomLineup } from './characters';
 import { actionsFor, apply, area, inCheck, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
 
@@ -37,6 +37,8 @@ let lastSquares: string[] = [];
 let log: string[] = [];
 
 let round = 0; // naik setiap permainan baru, untuk membuang jawaban bot yang basi
+/** Jeda (ms) sesudah efek selesai sebelum bot melangkah. */
+const BOT_DELAY = 1500;
 let worker: Worker | null = null;
 let botError = '';
 
@@ -318,8 +320,8 @@ function askBot() {
     worker = new Worker(new URL('./bot.worker.ts', import.meta.url), { type: 'module' });
     worker.onmessage = (event: MessageEvent<{ action: Action; round: number }>) => {
       const { action, round: from } = event.data;
-      // jeda supaya langkah bot terlihat
-      afterFx(400, () => from === round && botTurn() && run(action));
+      // jeda supaya langkahmu sempat terlihat sebelum bot membalas
+      afterFx(BOT_DELAY, () => from === round && botTurn() && run(action));
     };
     worker.onerror = () => {
       botError = tr('The bot failed to run. Reload the page.', 'Bot gagal dijalankan. Muat ulang halaman.');
@@ -675,8 +677,13 @@ function restart() {
   // Bot yang masih berpikir dihentikan supaya permainan baru tidak menunggu.
   worker?.terminate();
   worker = null;
-  // Online belum mengirim susunan karakter: kedua tim memakai aturan bawaan dengan karakter pengganti.
-  state = room || isOnline ? newGame({ ...(room?.heroes ?? prefs.heroes) }) : newGame({ ...prefs.heroes }, prefs.lineups);
+  if (room || isOnline) state = newGame({ ...(room?.heroes ?? prefs.heroes) }, room?.lineups);
+  else {
+    // Lawan bot: susunanmu (disimpan sebagai tim 'w') ikut ke warna mana pun, bot selalu acak.
+    const lineups = !vsBot() ? prefs.lineups
+      : prefs.color === 'w' ? { w: prefs.lineups.w, b: randomLineup() } : { w: randomLineup(), b: prefs.lineups.w };
+    state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups);
+  }
   played = [];
   undos = [];
   redos = [];
@@ -765,8 +772,8 @@ function showRoom(next: RoomState) {
   roomError = '';
   const before = played.length;
   if (joined || next.moves.join() !== played.join()) {
-    // Susun ulang dari awal; pilihan Ratu teman baru diketahui setelah bergabung.
-    state = newGame({ ...next.heroes });
+    // Susun ulang dari awal; susunan karakter teman baru diketahui setelah bergabung.
+    state = newGame({ ...next.heroes }, next.lineups);
     played = [];
     log = [];
     lastSquares = [];

@@ -6,7 +6,7 @@ describe('Frieren', () => {
   it('Pertahanan Sihir: kebal tepat 3 giliran lawan, tanpa bergerak', () => {
     const lineup = lineupOf({ p: 'naruto', n: 'levi', b: 'frieren', r: 'saitama', q: 'sasuke', k: 'lelouch' });
     let state: State = newGame(undefined, { w: lineup, b: lineup });
-    state.energy.w = 10;
+    state.energy.w = 50;
     const cast = actionsFor(state, 'c1').find((a) => a.kind === 'attack' && a.tier === 1)!;
     state = apply(state, cast);
     const frieren = () => pieceAt(state, 'c1')!;

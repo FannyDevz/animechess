@@ -100,3 +100,21 @@ describe('ruangan online Custom', () => {
     expect((await send(A, 'resign')).status).toBe(409);
   });
 });
+
+describe('susunan karakter di ruangan Custom', () => {
+  it('tiap pemain membawa susunannya; pilihan tak dikenal diganti bawaan', async () => {
+    const store = memoryStore();
+    const lineup = { p: Array(8).fill('usopp'), n: ['hisoka', 'x'], b: ['rukia', 'rukia'], r: ['guy', 'guy'], q: 'makima', k: 'rimuru' };
+    const created = await handle({ action: 'create', color: 'w', mode: 'custom', token: A, lineup }, store);
+    if (created.status !== 200) throw new Error('gagal');
+    const id = created.body.id;
+    const joined = await handle({ action: 'join', id, token: B, lineup: { ...lineup, q: 'sukuna' } }, store);
+    if (joined.status !== 200) throw new Error('gagal');
+    expect(joined.body.lineups?.w.p[0]).toBe('usopp');
+    expect(joined.body.lineups?.w.n).toEqual(['hisoka', 'levi']);
+    expect(joined.body.lineups?.b.q).toBe('sukuna');
+    // Kemampuan ketuk Usopp berjalan di server.
+    const moved = await handle({ action: 'move', id, token: A, move: { kind: 'move', from: 'e2', to: 'e2' } }, store);
+    expect(moved.status).toBe(200);
+  });
+});

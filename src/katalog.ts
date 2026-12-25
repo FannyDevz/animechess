@@ -14,7 +14,7 @@ import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
 import { chooseDialog } from './confirm';
-import { actionsFor, apply, confusedMove, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
+import { actionsFor, apply, confusedMove, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, MAX_ENERGY, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
 import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
 
 type Kind = PieceType;
@@ -74,7 +74,7 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
     if (hero === 'kakashi' && color === 'b' && type === 'b') piece.hero = 'mustang';
     return piece;
   });
-  next.energy = { w: 10, b: 10 };
+  next.energy = { w: MAX_ENERGY, b: MAX_ENERGY };
   if (kind === 'k' || hero === 'anos') {
     // Kemampuan Raja langsung siap: anggap sudah giliran ke-21. Ada Pion gugur (dadu) dan musuh gugur berpasif (Predator).
     // Ply berbeda tiap demo supaya dadu Yumeko tidak selalu sama.
@@ -198,7 +198,7 @@ function perform(action: Action, label: string) {
         : p;
     }),
   };
-  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
+  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = MAX_ENERGY;
   notice = `${label || `${name} (${what})`}: ${result}`;
   log.unshift(notice);
   selected = state.bonus ? (state.pieces.find((p) => p.id === state.bonus!.ids[0])?.square ?? null) : null;
@@ -227,7 +227,7 @@ function enemyIdle(s: State): State {
 /** Papan baru dengan jurus ke-`tier` siap pakai, beserta semua aksinya. */
 function prepare(tier: number) {
   state = board();
-  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
+  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = MAX_ENERGY;
   const piece = heroPiece()!;
   armed = tier;
   const next = attackOptions(state, piece)[tier] ?? null;
@@ -591,7 +591,7 @@ function tryAlly(id: number, tier: number) {
   stop();
   const ally = state.pieces.find((p) => p.id === id);
   if (!ally) return;
-  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = 10;
+  if (byId<HTMLInputElement>('infinite').checked) state.energy.w = MAX_ENERGY;
   const capture = attackOptions(state, ally)[tier]?.attack.hit.kind === 'capture';
   selected = ally.square;
   armed = tier;

@@ -1,5 +1,5 @@
 // Pilihan pemain dari menu, disimpan di browser dan dibaca halaman permainan.
-import { canPick, heroOf, lineupOf, type Hero, type Lineup, type PieceType, type Picks, type SlotType } from './custom/characters';
+import { canPick, DEFAULT_LINEUPS, heroOf, lineupFrom, lineupOf, type Hero, type Lineup, type PieceType, type Picks } from './custom/characters';
 
 export type Opponent = 'bot' | 'friend' | 'local';
 
@@ -11,32 +11,6 @@ export interface Prefs {
   lineups: { w: Lineup; b: Lineup };
   /** Jurus Ratu untuk engine; selalu diturunkan dari lineups.q. */
   heroes: { w: Hero; b: Hero };
-}
-
-/** Susunan awal: tiap tim dengan pasangan yang saling memengaruhi (Gon–Killua, Deku–Bakugo, Asta–Yuno, Tanjiro–Nezuko). */
-const DEFAULT_LINEUPS: Prefs['lineups'] = {
-  w: {
-    p: ['naruto', 'hinata', 'sakura', 'gon', 'deku', 'bakugo', 'asta', 'yuno'],
-    n: ['killua', 'levi'], b: ['gojo', 'kakashi'], r: ['saitama', 'allmight'], q: 'sasuke', k: 'lelouch',
-  },
-  b: {
-    p: ['tanjiro', 'nezuko', 'zenitsu', 'inosuke', 'rem', 'denji', 'yuji', 'megumi'],
-    n: ['zoro', 'mikasa'], b: ['frieren', 'itachi'], r: ['goku', 'eren'], q: 'luffy', k: 'edward',
-  },
-};
-
-const SLOT_COUNT: Record<SlotType, number> = { p: 8, n: 2, b: 2, r: 2 };
-
-function lineupFrom(saved: unknown, fallback: Lineup): Lineup {
-  const given = (saved ?? {}) as Record<string, unknown>;
-  const one = (type: 'q' | 'k') => (typeof given[type] === 'string' && canPick(type, given[type] as string) ? (given[type] as string) : fallback[type]);
-  const many = (type: SlotType) => {
-    const list = Array.isArray(given[type]) ? (given[type] as unknown[]) : [];
-    return Array.from({ length: SLOT_COUNT[type] }, (_, i) =>
-      typeof list[i] === 'string' && canPick(type, list[i] as string) ? (list[i] as string) : fallback[type][i],
-    );
-  };
-  return { p: many('p'), n: many('n'), b: many('b'), r: many('r'), q: one('q'), k: one('k') };
 }
 
 export function loadPrefs(): Prefs {

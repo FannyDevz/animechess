@@ -9,7 +9,7 @@ function setup(list: string[], extra: Partial<State> = {}, hero: Hero = 'penyihi
     const [code, square] = item.split(' ');
     return { id, color: code[0] as Color, type: code[1] as PieceType, square, home: square, shielded: false, frozen: false, revived: false };
   });
-  state.energy = { w: 10, b: 10 };
+  state.energy = { w: 50, b: 50 };
   return Object.assign(state, extra);
 }
 const skill = (from: string, ...targets: string[]) => ({ kind: 'skill' as const, from, targets });
@@ -23,9 +23,9 @@ describe('aturan dasar', () => {
     expect(legalActions(state).every((a) => a.kind === 'move')).toBe(true);
   });
 
-  it('energi lawan bertambah saat gilirannya, maksimal 10', () => {
+  it('energi lawan bertambah saat gilirannya, maksimal 50', () => {
     expect(apply(newGame(), move('e2', 'e3')).energy).toEqual({ w: 1, b: 1 });
-    expect(apply(setup(KINGS), move('a1', 'a2')).energy.b).toBe(10);
+    expect(apply(setup(KINGS), move('a1', 'a2')).energy.b).toBe(50);
   });
 
   it('gerak standar pion, benteng, ratu, gajah', () => {
@@ -57,7 +57,7 @@ describe('skill', () => {
     const next = apply(setup([...KINGS, 'wp d4', 'bp d5']), skill('d4', 'd5'));
     expect(pieceAt(next, 'd5')).toBeUndefined();
     expect(pieceAt(next, 'd4')?.type).toBe('p');
-    expect(next.energy.w).toBe(7);
+    expect(next.energy.w).toBe(47);
     expect(next.fallenPawns.b).toBe(1);
   });
 
@@ -79,9 +79,9 @@ describe('skill', () => {
   });
 
   it('Perisai melindungi satu giliran lawan saja', () => {
-    let state = apply(setup([...KINGS, 'wr h1', 'wp d4', 'bp d5']), skill('h1', 'd4'));
+    let state = apply(setup(['wk b1', 'bk g8', 'wr h1', 'wp d4', 'bp d5']), skill('h1', 'd4'));
     expect(actionsFor(state, 'd5')).not.toContainEqual(move('d5', 'd4'));
-    state = apply(state, move('h8', 'h7'));
+    state = apply(state, move('g8', 'g7'));
     expect(pieceAt(state, 'd4')?.shielded).toBe(false);
   });
 

@@ -250,7 +250,7 @@ async function botTurn() {
   try {
     const [move] = await Promise.all([
       chooseMove(game, level, search),
-      new Promise((done) => setTimeout(done, 400)), // jeda supaya langkah bot terlihat
+      new Promise((done) => setTimeout(done, 1500)), // jeda supaya langkahmu sempat terlihat sebelum bot membalas
     ]);
     if (thisRound === round) play(move);
   } catch (e) {

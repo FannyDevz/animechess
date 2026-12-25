@@ -13,14 +13,17 @@ function setup(list: string[], extra: Partial<State> = {}): State {
     if (hero) piece.hero = hero;
     return piece;
   });
-  state.energy = { w: 10, b: 10 };
+  state.energy = { w: 50, b: 50 };
   return Object.assign(state, extra);
 }
 const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
 /** Jurus spesial (Serangan 2 atau 3), dipilih langsung. */
 const special = (tier: number, from: string, ...targets: string[]): Action => ({ kind: 'attack', from, targets, tier });
 const KINGS = ['wk a1', 'bk h8'];
-const wait = (state: State) => apply(state, move(pieceAt(state, 'h8') ? 'h8' : 'h7', pieceAt(state, 'h8') ? 'h7' : 'h8'));
+const wait = (state: State) => {
+  const king = state.pieces.find((p) => p.color === 'b' && p.type === 'k')!.square;
+  return apply(state, move(king, king[0]! + (king[1] === '8' ? '7' : '8')));
+};
 const at = (state: State, square: string) => pieceAt(state, square);
 const moves = (state: State, from: string) => actionsFor(state, from).filter((a) => a.kind === 'move').map((a) => (a as { to: string }).to);
 const IDS = { n: ROSTER.n.map((c) => c.id), b: ROSTER.b.map((c) => c.id), r: ROSTER.r.map((c) => c.id), q: ROSTER.q.map((c) => c.id) };
@@ -28,7 +31,7 @@ const IDS = { n: ROSTER.n.map((c) => c.id), b: ROSTER.b.map((c) => c.id), r: ROS
 describe('Venuzdonoa Anos', () => {
   it('bisa menghapus Pasif musuh tanpa membunuhnya', () => {
     const state = setup(['wk a1', 'bk h7', 'wq d1 anos', 'bn d4 levi']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const next = apply(state, { kind: 'attack', from: 'd1', targets: ['d4', 'strip'], tier: 2 });
     expect(at(next, 'd4')?.stripped).toBe(true);
     expect(actionsFor(state, 'd1')).toContainEqual({ kind: 'attack', from: 'd1', targets: ['d4'], tier: 2 });
@@ -36,17 +39,17 @@ describe('Venuzdonoa Anos', () => {
 
   it('tembakannya menembus 2 bidak lagi di belakang target', () => {
     const state = setup(['wk a1', 'bk h7', 'wq d1 anos', 'bp d3', 'bp d4', 'bp d5', 'bp d6']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const next = apply(state, { kind: 'attack', from: 'd1', targets: ['d3'], tier: 2 });
     expect(['d3', 'd4', 'd5', 'd6'].map((s) => !!at(next, s))).toEqual([false, false, false, true]);
-    expect(next.energy.w).toBeLessThanOrEqual(4 + 1);
+    expect(next.energy.w).toBeLessThanOrEqual(40 + 1);
   });
 });
 
 describe('Armor Nakagami Erza', () => {
   it('menembus sampai 3 petak di belakang target, tidak lebih', () => {
     const state = setup(['wk a1', 'bk h7', 'wq d1 erza', 'bp d3', 'bp d4', 'bp d5', 'bp d6', 'bp d7']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const next = apply(state, { kind: 'move', from: 'd1', to: 'd3', tier: 2 });
     expect(['d4', 'd5', 'd6', 'd7'].map((s) => !!at(next, s))).toEqual([false, false, false, true]);
   });
@@ -73,15 +76,15 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('cambuk Subaru menarik musuh ke depannya tanpa membunuh', () => {
     const state = setup([...KINGS, 'wq d2 subaru', 'bn d5']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const pull = apply(state, special(1, 'd2', 'd5'));
     expect(at(pull, 'd3')?.type).toBe('n');
     expect(at(pull, 'd2')?.hero).toBe('subaru');
   });
 
   it('Shamak membuat musuh di sekitarnya Bingung 2 giliran: geraknya nyasar', () => {
-    let state = setup([...KINGS, 'wq d2 subaru', 'bn d4']);
-    state.energy.w = 10;
+    let state = setup(['wk b1', 'bk g8', 'wq d2 subaru', 'bn d4']);
+    state.energy.w = 50;
     state = apply(state, special(2, 'd2', 'd2'));
     expect(at(state, 'd4')?.confused).toBe(2);
     const chosen = move('d4', 'e6');
@@ -94,7 +97,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Susanoo Madara membunuh sasaran tanpa bergerak, musuh di sekitarnya mundur menjauhi sasaran', () => {
     const state = setup([...KINGS, 'wq d2 madara', 'bn d5', 'bp c5', 'bp e4']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const next = apply(state, special(1, 'd2', 'd5'));
     expect(at(next, 'd2')?.hero).toBe('madara');
     expect(at(next, 'd5')).toBeUndefined();
@@ -104,7 +107,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Boulder Smash Eren menangkap sasaran, musuh di sekitarnya terpental menjauh', () => {
     const state = setup([...KINGS, 'wr d2 eren', 'bn d5', 'bp c5', 'bp e4']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     const next = apply(state, { kind: 'move', from: 'd2', to: 'd5', tier: 1 });
     expect(at(next, 'd5')?.hero).toBe('eren');
     expect(at(next, 'b5')?.type).toBe('p');
@@ -113,7 +116,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
 
   it('Night Guy membuat Guy cacat: tetap hidup dan bergerak, tidak bisa menyerang lagi', () => {
     let state = setup([...KINGS, 'wr d1 guy', 'bn d4', 'bp g1']);
-    state.energy.w = 10;
+    state.energy.w = 50;
     state = apply(state, special(2, 'd1', 'd4'));
     expect(at(state, 'd1')?.disarmed).toBe(true);
     state = wait(state);
@@ -136,7 +139,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
   it('Peniru Kakashi meminjam jurus Gajah musuh pilihan untuk 1× pakai', () => {
     let state = setup([...KINGS, 'wb c1 kakashi', 'bb c5 megumin', 'bb f4 mustang']);
     state = apply(state, special(2, 'c1', 'c5'));
-    expect(state.energy.w).toBe(9); // Copy: 1 energi
+    expect(state.energy.w).toBe(49); // Copy: 1 energi
     expect(at(state, 'c1')?.copied?.hero).toBe('megumin');
     expect(at(state, 'c5')?.hero).toBe('megumin');
     state = wait(state);
@@ -177,7 +180,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
   });
 
   it('Goku bisa teleport ke sebelah sekutu, lalu harus menunggu', () => {
-    let state = setup([...KINGS, 'wr a3 goku', 'wp g5']);
+    let state = setup(['wk b1', 'bk g8', 'wr a3 goku', 'wp g5']);
     expect(moves(state, 'a3')).toContain('h6');
     state = wait(apply(state, move('a3', 'h6')));
     expect(moves(state, 'h6')).not.toContain('f4');
@@ -205,7 +208,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
   });
 
   it('Return by Death: langkah pembunuh Subaru dibatalkan dan lawan memilih lagi', () => {
-    let state = setup([...KINGS, 'wq d4 subaru', 'br d8'], { turn: 'b' });
+    let state = setup(['wk b1', 'bk g8', 'wq d4 subaru', 'br d8'], { turn: 'b' });
     state = apply(state, move('d8', 'd4'));
     expect(state.turn).toBe('b');
     expect(at(state, 'd8')?.type).toBe('r');
@@ -247,16 +250,16 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
   });
 
   it('Full Counter Meliodas memantulkan serangan selama 3 giliran lawan', () => {
-    let state = setup([...KINGS, 'wq d4 meliodas', 'br d8', 'bn f5']);
+    let state = setup(['wk b1', 'bk g8', 'wq d4 meliodas', 'br d8', 'bn f5']);
     state = apply(state, special(1, 'd4', 'd4'));
     expect(at(state, 'd4')?.counterLeft).toBe(3);
     state = apply(state, move('d8', 'd4'));
     expect(at(state, 'd4')?.hero).toBe('meliodas');
     expect(state.pieces.some((p) => p.type === 'r')).toBe(false);
-    state = apply(state, move('a1', 'a2'));
+    state = apply(state, move('b1', 'b2'));
     for (let i = 0; i < 2; i++) {
       state = wait(state);
-      state = apply(state, move(i ? 'a1' : 'a2', i ? 'a2' : 'a1'));
+      state = apply(state, move(i ? 'b1' : 'b2', i ? 'b2' : 'b1'));
     }
     expect(at(state, 'd4')?.counterLeft).toBeUndefined();
   });
@@ -268,7 +271,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
   });
 
   it('Kontrak Pemerintah: tangkapan pertama ke Makima membunuh Pion sekutu', () => {
-    let state = setup([...KINGS, 'wq d4 makima', 'wp b2', 'br d8'], { turn: 'b' });
+    let state = setup(['wk b1', 'bk g8', 'wq d4 makima', 'wp b2', 'br d8'], { turn: 'b' });
     state = apply(state, move('d8', 'd4'));
     expect(at(state, 'd4')?.hero).toBe('makima');
     expect(at(state, 'b2')).toBeUndefined();
@@ -297,7 +300,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
         q: IDS.q[(game + shift) % IDS.q.length],
       });
       let state = newGame({ w: 'penyihir', b: 'bangkit' }, { w: lineup(0), b: lineup(5) });
-      state.energy = { w: 5, b: 5 };
+      state.energy = { w: 25, b: 25 };
       while (!state.winner) {
         const actions = legalActions(state);
         expect(actions.length).toBeGreaterThan(0);
@@ -306,7 +309,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
         state = apply(state, pool[Math.floor(rand() * pool.length)]);
       }
     }
-  });
+  }, 30000);
 
   it('Judgment Chain menyegel tangkapan, jurus, dan pasif target', () => {
     let state = setup([...KINGS, 'wb c1 kurapika', 'bb e3 mustang']);

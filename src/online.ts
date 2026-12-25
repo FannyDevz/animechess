@@ -56,7 +56,8 @@ function createOnline(url: string, key: string) {
   return {
     async create(color: 'w' | 'b', mode: Mode = 'normal') {
       const token = crypto.randomUUID();
-      const state = await call({ action: 'create', color, mode, heroes: loadPrefs().heroes, token });
+      const { heroes, lineups } = loadPrefs();
+      const state = await call({ action: 'create', color, mode, heroes, lineup: lineups[color], token });
       // Server lama mengabaikan mode dan membuat ruangan Normal.
       if (mode === 'custom' && state.mode !== 'custom') {
         throw new Error(tr('The server does not support Custom rooms yet.', 'Server belum mendukung ruangan Custom.'));
@@ -64,7 +65,12 @@ function createOnline(url: string, key: string) {
       localStorage.setItem(`room:${state.id}`, token);
       return state;
     },
-    join: (id: string) => call({ action: 'join', id, token: tokenFor(id), heroes: loadPrefs().heroes }),
+    join: (id: string) => {
+      // Tamu dari lobi membawa susunan yang dipilihnya di sana; lewat link langsung memakai susunan sisinya.
+      const { heroes, lineups, color } = loadPrefs();
+      const picked = localStorage.getItem(`lineup:${id}`);
+      return call({ action: 'join', id, token: tokenFor(id), heroes, lineup: picked ? JSON.parse(picked) : lineups[color] });
+    },
     get: (id: string) => call({ action: 'get', id, token: tokenFor(id) }),
     move: (id: string, move: BotMove) => call({ action: 'move', id, token: tokenFor(id), ...move }),
 
