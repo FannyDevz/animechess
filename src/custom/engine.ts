@@ -131,6 +131,8 @@ export interface State {
   free?: boolean;
   /** Tim yang waktunya sedang berhenti (The World); dipakai tampilan untuk membekukan seluruh bidaknya. */
   timeStop?: Color;
+  /** Pasif yang terpicu di aksi terakhir; dipakai tampilan untuk memberi efek. */
+  procs?: { square: string; hero: string; evolved: boolean }[];
   /** Hasil dadu Yumeko terakhir, untuk riwayat. */
   roll?: number[];
 }
@@ -298,9 +300,10 @@ export function isShielded(state: State, piece: Piece): boolean {
 }
 
 /** Pasif `firstImmune`: menolak sekali saja, lalu habis. */
-function firstImmune(target: Piece, status: Status): boolean {
+function firstImmune(state: State, target: Piece, status: Status): boolean {
   if (!has(target, 'firstImmune')?.to.includes(status) || target.used?.[`first:${status}`]) return false;
   use(target, `first:${status}`);
+  proc(state, target);
   return true;
 }
 
@@ -817,6 +820,11 @@ interface Blow {
 const use = (piece: Piece, key: string, value = (piece.used?.[key] ?? 0) + 1) => (piece.used = { ...piece.used, [key]: value });
 const formKey = (piece: Piece, key: string) => (piece.evolved ? `${key}+` : key);
 
+/** Mencatat bahwa pasif bidak ini baru saja bekerja. */
+function proc(state: State, piece: Piece) {
+  if (piece.hero) state.procs = [...(state.procs ?? []), { square: piece.square, hero: piece.hero, evolved: !!piece.evolved }];
+}
+
 function tryEvade(state: State, piece: Piece): boolean {
   const evade = has(piece, 'evade');
   if (!evade) return false;
@@ -830,6 +838,7 @@ function tryEvade(state: State, piece: Piece): boolean {
     if ((piece.used?.[key] ?? 0) >= charges) return false;
     use(piece, key);
   }
+  proc(state, piece);
   if (evade.stepBack) {
     const back = offset(piece.square, rel(piece.color, BACK[0]));
     if (back && !pieceAt(state, back)) piece.square = back;
@@ -873,6 +882,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
   if (!blow.sure) {
     const guardian = target.hero && alliesOf(state, target).find((a) => distance(a.square, target.square) === 1 && has(a, 'takeHit')?.ally === target.hero);
     if (guardian) {
+      proc(state, guardian);
       kill(state, guardian, { ...blow, direct: true }, back);
       return 'saved';
     }
@@ -884,17 +894,23 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
       : undefined;
     if (scapegoat) {
       use(target, 'scapegoat');
+      proc(state, target);
       kill(state, scapegoat, { ...blow, direct: true, sure: true }, back);
       return 'saved';
     }
     if (blow.shot && has(target, 'absorbShot') && !target.used?.absorb) {
       use(target, 'absorb');
+      proc(state, target);
       return 'saved';
     }
     if (blow.by && blow.by.color !== target.color) {
-      if (target.seen?.includes(blow.by.id)) return 'saved';
+      if (target.seen?.includes(blow.by.id)) {
+        proc(state, target);
+        return 'saved';
+      }
       if (has(target, 'rewind')) {
         state.rewind = true;
+        proc(state, target);
         return 'saved';
       }
     }
@@ -919,6 +935,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
   }
   if (!blow.noRevive && revive && !target.used?.[formKey(target, 'revive')] && (!revive.needPawn || state.fallenPawns[other(color)] > 0)) {
     use(target, formKey(target, 'revive'));
+    proc(state, target);
     if (revive.backRank) target.home = target.home[0] + (color === 'w' ? '1' : '8');
     if (revive.after) state.later = [...(state.later ?? []), { piece: { ...target }, ply: state.ply + revive.after * 2 }];
     else back.push(target);
@@ -937,18 +954,31 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
   if (blow.by && state.pieces.includes(blow.by)) {
     const burner = has(target, 'burnAttacker');
     if (burner) {
+      proc(state, target);
       burn(state, blow.by, color);
       if (burner.poison && blow.by.burnLeft) blow.by.venom = true;
     }
-    if (has(target, 'noEvolveKiller') && unevolvedPawn(blow.by)) blow.by.noEvolve = true;
+    if (has(target, 'noEvolveKiller') && unevolvedPawn(blow.by)) {
+      proc(state, target);
+      blow.by.noEvolve = true;
+    }
   }
   for (const ally of state.pieces.filter((p) => p.color === color)) {
-    if (has(ally, 'rage') && distance(ally.square, target.square) === 1) ally.raging = true;
+    if (has(ally, 'rage') && distance(ally.square, target.square) === 1) {
+      ally.raging = true;
+      proc(state, ally);
+    }
     const grief = has(ally, 'grief');
     // +1 karena akhir giliran penyerang ikut mengurangi hitungan.
-    if (grief && (grief.any || distance(ally.square, target.square) === 1)) Object.assign(ally, { shielded: true, shieldLeft: grief.turns + 1 });
+    if (grief && (grief.any || distance(ally.square, target.square) === 1)) {
+      Object.assign(ally, { shielded: true, shieldLeft: grief.turns + 1 });
+      proc(state, ally);
+    }
     // Gugur di giliran lawan yang berurutan.
-    if (has(ally, 'surge') && state.ply - (previousLoss ?? -9) === 2) ally.surge = true;
+    if (has(ally, 'surge') && state.ply - (previousLoss ?? -9) === 2) {
+      ally.surge = true;
+      proc(state, ally);
+    }
     const avenge = has(ally, 'avenge');
     const killer = blow.by;
     const [dx, dy] = [0, 1].map((i) => Math.abs(coords(ally.square)[i] - coords(target.square)[i]));
@@ -956,6 +986,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
       const last = ally.used?.avenge;
       if (!last || state.ply + 1 - last >= avenge.every * 2) {
         use(ally, 'avenge', state.ply + 1);
+        proc(state, ally);
         kill(state, killer, { by: ally, color, direct: true, sure: true }, back);
       }
     }
@@ -972,13 +1003,14 @@ function burn(state: State, target: Piece, source: Color) {
     return;
   }
   if (target.type === 'k') return freeze(state, target, 1, source);
-  if (resists(state, target, 'burn', source)) return;
+  if (resists(state, target, 'burn', source)) return void (target.color !== source && proc(state, target));
   if (!target.burnLeft) target.blackFire = target.venom = undefined; // sisa dari Bakar sebelumnya
   target.burnLeft ||= BURN_TURNS;
 }
 
 function freeze(state: State, target: Piece, turns: number, source: Color, status: Status = 'freeze') {
-  if (resists(state, target, status, source) || (status === 'freeze' && firstImmune(target, 'freeze'))) return;
+  if (resists(state, target, status, source)) return void (target.color !== source && proc(state, target));
+  if (status === 'freeze' && firstImmune(state, target, 'freeze')) return;
   target.frozen = true;
   target.freezeSkin = undefined;
   target.chained = undefined;
@@ -1127,7 +1159,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         }
         break;
       case 'push':
-        for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color) && !firstImmune(p, 'push'))) {
+        for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color) && !firstImmune(state, p, 'push'))) {
           const origin = effect.from ? ctx.target : me.square;
           push(state, v, effect.inward ? toward(v.square, origin) : toward(origin, v.square), effect.dist);
         }
@@ -1346,7 +1378,10 @@ function endTurn(state: State) {
     if (p.color === done) {
       const rukia = p.frozen && !p.illusion && !p.chained && state.pieces.some((a) => a.color !== done && distance(a.square, p.square) === 1 && has(a, 'absoluteZero'));
       p.iced = rukia ? (p.iced ?? 0) + 1 : undefined;
-      if ((p.iced ?? 0) >= 2) kill(state, p, { by: null, color: next, direct: false, sure: true }, back);
+      if ((p.iced ?? 0) >= 2) {
+        proc(state, p);
+        kill(state, p, { by: null, color: next, direct: false, sure: true }, back);
+      }
       if (p.frozen) {
         // sudah menjalani satu giliran beku
         const left = (p.freezeLeft ?? 1) - 1;
@@ -1361,10 +1396,14 @@ function endTurn(state: State) {
         use(p, 'medic');
         const ally = alliesOf(state, p).filter((a) => distance(a.square, p.square) === 1 && !resists(state, a, null, done)).sort(byValue)[0];
         const chosen = medic.self && !p.shielded ? [p, ...(ally ? [ally] : [])].sort(byValue)[0] : ally;
-        if (chosen && p.used!.medic % medic.every === 0) chosen.shielded = true;
+        if (chosen && p.used!.medic % medic.every === 0 && !chosen.shielded) {
+          chosen.shielded = true;
+          proc(state, p);
+        }
       }
       const expires = p.evolved ? has(p, 'expires') : undefined;
       if (expires && Math.ceil((state.ply - (p.evolvedPly ?? state.ply)) / 2) >= expires.turns) {
+        proc(state, p);
         if (expires.then === 'die') kill(state, p, { by: null, color: next, direct: true, sure: true, noRevive: true }, back);
         else Object.assign(p, { evolved: false, promoted: false, tier: 0, noEvolve: true });
       }
@@ -1418,6 +1457,7 @@ function evolve(state: State, piece: Piece, allowBonus: boolean) {
     const free = has(a, 'freeStep');
     return free?.on === 'evolve' && free.ally === piece.hero;
   });
+  if (freed.length && allowBonus && piece.color === state.turn) freed.forEach((p) => proc(state, p));
   if (freed.length && allowBonus && piece.color === state.turn) state.bonus = { ids: [...(state.bonus?.ids ?? []), ...freed.map((p) => p.id)] };
 }
 
@@ -1482,11 +1522,15 @@ function perform(state: State, action: Action): State {
     next.free = true;
   }
   if (me && captured) {
-    if (has(me, 'jamKing')) next.jammed = other(me.color);
+    if (has(me, 'jamKing')) {
+      next.jammed = other(me.color);
+      proc(next, me);
+    }
     const freed = alliesOf(next, me).filter((a) => {
       const free = has(a, 'freeStep');
       return free?.on === 'capture' && free.ally === me.hero;
     });
+    freed.forEach((p) => proc(next, p));
     if (freed.length) next.bonus = { ids: [...(next.bonus?.ids ?? []), ...freed.map((p) => p.id)], ...(next.bonus?.as ? { as: next.bonus.as } : {}) };
   }
   return next;
@@ -1761,10 +1805,11 @@ export function advance(state: State, action: Action): State {
 
 /** Menjalankan satu aksi sampai giliran berpindah, tanpa memeriksa skakmat. */
 function resolve(state: State, action: Action): State {
-  const next = perform(state, action);
+  const next = perform({ ...state, procs: undefined }, action);
   if (next.rewind) {
     // Papan kembali; energi yang terpakai tidak kembali.
     const back = { ...state, banned: [...(state.banned ?? []), actionKey(action)], energy: { ...state.energy, [state.turn]: next.energy[state.turn] } };
+    back.procs = next.procs;
     if (!canAct(back)) endTurn(back);
     return back;
   }

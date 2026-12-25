@@ -271,6 +271,23 @@ function animate(before: State, action: Action, power: number, delay: number) {
     delay,
     art: (piece) => portrait(shownOf(piece).image, piece.color),
   });
+  if (state !== before) showPassives(delay);
+}
+
+/** Efek pasif: cincin di petaknya dan nama pasif yang naik lalu memudar. */
+function showPassives(delay: number) {
+  for (const { square, hero, evolved } of state.procs ?? []) {
+    const cell = boardEl.querySelector(`[data-square="${square}"]`);
+    const piece = pieceAt(state, square);
+    if (!cell || (piece && disguised(piece))) continue;
+    const box = cell.getBoundingClientRect();
+    const mark = Object.assign(document.createElement('div'), { className: 'passive-proc' });
+    mark.setAttribute('role', 'status');
+    mark.append(Object.assign(document.createElement('span'), { textContent: passiveName(hero, evolved) }));
+    Object.assign(mark.style, { left: `${box.left + scrollX}px`, top: `${box.top + scrollY}px`, width: `${box.width}px`, height: `${box.height}px`, animationDelay: `${delay + 350}ms` });
+    mark.addEventListener('animationend', (e) => e.target === mark && mark.remove());
+    document.body.append(mark);
+  }
 }
 
 /** Keterangan energi yang terpakai oleh serangan, untuk riwayat. */

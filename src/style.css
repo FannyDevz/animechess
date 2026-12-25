@@ -630,3 +630,10 @@ main.catalog .catalog-heroes button.choice[aria-pressed='true'] { translate: -2p
 @media (max-width: 900px) {
   .catalog-heroes { max-height: 320px; }
 }
+
+/* Efek pasif terpicu */
+.passive-proc { position: absolute; z-index: 30; pointer-events: none; border: 3px solid var(--accent); border-radius: 50%; opacity: 0; animation: passive-ring 1.4s ease-out both; }
+.passive-proc span { position: absolute; left: 50%; bottom: 62%; translate: -50% 0; padding: 2px 8px; background: var(--ink); color: var(--surface); border: 2px solid var(--accent); font-weight: 800; font-size: 0.75rem; white-space: nowrap; }
+@keyframes passive-ring { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.08); } 75% { opacity: 1; transform: scale(1) translateY(-4px); } 100% { opacity: 0; transform: scale(1.15) translateY(-12px); } }
+@media (prefers-reduced-motion: reduce) { .passive-proc { animation-name: passive-fade; } }
+@keyframes passive-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }

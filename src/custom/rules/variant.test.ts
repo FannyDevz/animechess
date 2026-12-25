@@ -24,3 +24,16 @@ describe('varian Custom', () => {
     expect(variantFrom('x')).toBe('free');
   });
 });
+
+describe('catatan pasif terpicu', () => {
+  it('Mengelak Killua tercatat di petaknya, lalu bersih di aksi berikutnya', () => {
+    let state = newGame(heroes, DEFAULT_LINEUPS);
+    state.pieces = ([['wk', 'a1'], ['bk', 'h8'], ['wr', 'c1'], ['bn', 'c5', 'killua']] as const).map(([code, square, hero], id) => ({
+      id, color: code[0] as 'w', type: code[1] as 'r', square, home: square, hero, shielded: false, frozen: false, revived: false,
+    }));
+    state = apply(state, { kind: 'move', from: 'c1', to: 'c5' });
+    expect(state.procs).toEqual([{ square: 'c5', hero: 'killua', evolved: false }]);
+    state = apply(state, { kind: 'move', from: 'h8', to: 'h7' });
+    expect(state.procs).toBeUndefined();
+  });
+});
