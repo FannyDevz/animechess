@@ -117,4 +117,14 @@ describe('susunan karakter di ruangan Custom', () => {
     const moved = await handle({ action: 'move', id, token: A, move: { kind: 'move', from: 'e2', to: 'e2' } }, store);
     expect(moved.status).toBe(200);
   });
+  it('varian catur biasa dipakai server: jurus ditolak', async () => {
+    const store = memoryStore();
+    const created = await handle({ action: 'create', color: 'w', mode: 'custom', variant: 'basic', token: A, lineup: { p: Array(8).fill('usopp') } }, store);
+    if (created.status !== 200) throw new Error('gagal');
+    const id = created.body.id;
+    await handle({ action: 'join', id, token: B }, store);
+    expect(created.body.variant).toBe('basic');
+    const tapped = await handle({ action: 'move', id, token: A, move: { kind: 'move', from: 'e2', to: 'e2' } }, store);
+    expect(tapped.status).toBe(400);
+  });
 });

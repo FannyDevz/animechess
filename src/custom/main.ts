@@ -369,6 +369,19 @@ function status(): string {
   return vsBot() || isOnline ? tr('Your turn.', 'Giliran Anda.') : tr(`${COLOR_NAME[state.turn]}'s turn.`, `Giliran ${COLOR_NAME[state.turn]}.`);
 }
 
+/** Teks gerak catur biasa, untuk varian tanpa jurus. */
+function standardMove(piece: Piece) {
+  const role = piece.type === 'p' && piece.evolved ? 'q' : piece.type;
+  return {
+    p: tr('like a Pawn (forward 1, or 2 from its start square; captures diagonally). Evolves at the far end and then moves like a Queen.', 'seperti Pion (maju 1, atau 2 dari petak awal; menangkap diagonal). Berevolusi di ujung papan lalu bergerak seperti Ratu.'),
+    n: tr('like a Knight (L-shaped jump).', 'seperti Kuda (lompat L).'),
+    b: tr('like a Bishop (diagonally).', 'seperti Gajah (diagonal).'),
+    r: tr('like a Rook (straight lines).', 'seperti Benteng (garis lurus).'),
+    q: tr('like a Queen (any direction, any distance).', 'seperti Ratu (segala arah, sejauh apa pun).'),
+    k: tr('1 square in any direction; may castle.', '1 petak segala arah; bisa rokade.'),
+  }[role];
+}
+
 function card(piece: Piece) {
   const c = characterOf(piece.type, state.heroes[piece.color]);
   const shown = shownOf(piece);
@@ -386,7 +399,11 @@ function card(piece: Piece) {
     byId('card-passive').textContent = '';
     return;
   }
-  if (sheet && next) {
+  if (piece.basic) {
+    byId('card-move').textContent = `${tr('Moves', 'Gerak')}: ${standardMove(piece)}`;
+    byId('card-skill').textContent = tr('Normal chess: no skills or passives.', 'Catur biasa: tanpa jurus dan pasif.');
+    byId('card-passive').textContent = '';
+  } else if (sheet && next) {
     byId('card-move').textContent = `${tr('Moves', 'Gerak')}: ${own ? `${own.move}.` : c.movement}`;
     // Teks dibuat dari aturan di rules/describe.ts, bukan masukan pengguna.
     const ownTurn = piece.color === state.turn && !state.winner && !waiting() && !state.bonus;
@@ -626,6 +643,8 @@ function render() {
   if (isOnline) byId('summary').textContent = `${tr('Playing a friend (online)', 'Lawan teman (online)')} · ${tr('You are', 'Anda')} ${COLOR_NAME[myColor()]}`;
   for (const color of ['w', 'b'] as const) {
     byId<HTMLMeterElement>(`energy-${color}`).value = state.energy[color];
+    // Catur biasa tidak memakai energi.
+    byId(`energy-${color}`).parentElement!.style.visibility = state.pieces.some((p) => p.basic) ? 'hidden' : '';
     byId(`energy-${color}-text`).textContent = `${state.energy[color]}/${MAX_ENERGY}`;
     // Lawan di atas papan, kita di bawah.
     const bar = byId(`bar-${color}`);
@@ -677,12 +696,12 @@ function restart() {
   // Bot yang masih berpikir dihentikan supaya permainan baru tidak menunggu.
   worker?.terminate();
   worker = null;
-  if (room || isOnline) state = newGame({ ...(room?.heroes ?? prefs.heroes) }, room?.lineups);
+  if (room || isOnline) state = newGame({ ...(room?.heroes ?? prefs.heroes) }, room?.lineups, room?.variant);
   else {
     // Lawan bot: susunanmu (disimpan sebagai tim 'w') ikut ke warna mana pun, bot selalu acak.
     const lineups = !vsBot() ? prefs.lineups
       : prefs.color === 'w' ? { w: prefs.lineups.w, b: randomLineup() } : { w: randomLineup(), b: prefs.lineups.w };
-    state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups);
+    state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups, prefs.variant);
   }
   played = [];
   undos = [];
@@ -773,7 +792,7 @@ function showRoom(next: RoomState) {
   const before = played.length;
   if (joined || next.moves.join() !== played.join()) {
     // Susun ulang dari awal; susunan karakter teman baru diketahui setelah bergabung.
-    state = newGame({ ...next.heroes }, next.lineups);
+    state = newGame({ ...next.heroes }, next.lineups, next.variant);
     played = [];
     log = [];
     lastSquares = [];

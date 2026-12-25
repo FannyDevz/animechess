@@ -56,11 +56,14 @@ function createOnline(url: string, key: string) {
   return {
     async create(color: 'w' | 'b', mode: Mode = 'normal') {
       const token = crypto.randomUUID();
-      const { heroes, lineups } = loadPrefs();
-      const state = await call({ action: 'create', color, mode, heroes, lineup: lineups[color], token });
+      const { heroes, lineups, variant } = loadPrefs();
+      const state = await call({ action: 'create', color, mode, variant, heroes, lineup: lineups[color], token });
       // Server lama mengabaikan mode dan membuat ruangan Normal.
       if (mode === 'custom' && state.mode !== 'custom') {
         throw new Error(tr('The server does not support Custom rooms yet.', 'Server belum mendukung ruangan Custom.'));
+      }
+      if (mode === 'custom' && (state.variant ?? 'free') !== variant) {
+        throw new Error(tr('The server does not support this Custom variant yet.', 'Server belum mendukung varian Custom ini.'));
       }
       localStorage.setItem(`room:${state.id}`, token);
       return state;

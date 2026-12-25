@@ -1,7 +1,7 @@
 // Aturan mode Custom. Murni (state masuk, state baru keluar) supaya bisa dipakai bot dan server.
 // Bidak bawaan memakai jurus lama (characterOf). Pion roster memakai aturan dari rules/pawns.ts:
 // gerak sendiri, tiga serangan bergiliran (biaya energi sesuai kekuatannya, lihat attackCost), pasif, dan wujud evolusi.
-import { characterOf, heroAt, type Hero, type Lineup, type PieceType } from './characters.ts';
+import { characterOf, heroAt, type Hero, type Lineup, type PieceType, uniformLineup, type Variant } from './characters.ts';
 import { PAWN_RULES } from './rules/pawns.ts';
 import { PIECE_RULES } from './rules/pieces.ts';
 import { DEATH_NOTE_TURNS, KING_RULES, SUMMON_TURNS, WALL_TURNS, type KingRule } from './rules/kings.ts';
@@ -93,6 +93,7 @@ export interface Piece {
   seen?: number[];
   /** Karakter musuh gugur yang disalin Predator Rimuru: serangan dan pasifnya ikut dipakai bidak ini. */
   copied?: { type: PieceType; hero: string; evolved: boolean; once?: true }; // once: salinan jurus Kakashi, habis sesudah dipakai
+  basic?: true; // varian catur biasa: hanya gerak catur dan Serangan 1 polos, tanpa jurus dan pasif
 }
 
 export interface State {
@@ -181,13 +182,15 @@ export function offset(square: string, [dx, dy]: Step): string | null {
 
 export const pieceAt = (state: State, square: string) => state.pieces.find((p) => p.square === square);
 
-export function newGame(heroes: Record<Color, Hero> = { w: 'penyihir', b: 'penyihir' }, lineups?: Record<Color, Lineup>): State {
+export function newGame(heroes: Record<Color, Hero> = { w: 'penyihir', b: 'penyihir' }, lineups?: Record<Color, Lineup>, variant: Variant = 'free'): State {
   const back: PieceType[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
   const pieces: Piece[] = [];
   const add = (type: PieceType, color: Color, square: string) => {
     const piece: Piece = { id: pieces.length, type, color, square, home: square, shielded: false, frozen: false, revived: false };
-    const hero = lineups ? heroAt(lineups[color], type, square) : '';
+    const lineup = lineups && (variant === 'role' ? uniformLineup(lineups[color]) : lineups[color]);
+    const hero = lineup ? heroAt(lineup, type, square) : '';
     if (hero) piece.hero = hero;
+    if (variant === 'basic') piece.basic = true;
     pieces.push(piece);
   };
   [...FILES].forEach((f, i) => {
@@ -206,6 +209,14 @@ export function newGame(heroes: Record<Color, Hero> = { w: 'penyihir', b: 'penyi
 
 /** Aturan milik bidak itu sendiri (gerak dan evolusinya), atau undefined untuk bidak bawaan. */
 export function ownForm(piece: Piece): Form | undefined {
+  const form = heroForm(piece);
+  return form && piece.basic ? BASIC_FORM : form;
+}
+
+const PLAIN: Attack = { hit: { kind: 'capture' } };
+const BASIC_FORM: Form = { move: [], attacks: [PLAIN, PLAIN, PLAIN], passives: [] };
+
+function heroForm(piece: Piece): Form | undefined {
   if (!piece.hero) return undefined;
   if (piece.type === 'p') {
     const rule = PAWN_RULES[piece.hero];
@@ -227,7 +238,7 @@ export function formOf(piece: Piece): Form | undefined {
 export const attackerOf = (piece: Piece) => piece.copied ?? { hero: piece.hero ?? '', evolved: !!piece.evolved };
 
 /** Aturan Raja roster, atau undefined. */
-export const kingRuleOf = (piece: Piece): KingRule | undefined => (piece.type === 'k' && piece.hero ? KING_RULES[piece.hero] : undefined);
+export const kingRuleOf = (piece: Piece): KingRule | undefined => (piece.type === 'k' && piece.hero && !piece.basic ? KING_RULES[piece.hero] : undefined);
 
 const passivesOf = (piece: Piece): Passive[] =>
   piece.stripped ? [] : [...(formOf(piece)?.passives ?? kingRuleOf(piece)?.passives ?? [])];
@@ -246,7 +257,7 @@ export interface AttackInfo { tier: number; attack: Attack; cost: number; ready:
 
 /** Ketiga serangan sebuah bidak roster beserta biaya dan kesiapannya (energi cukup, tidak dibungkam). */
 export const attackOptions = (state: State, piece: Piece): AttackInfo[] =>
-  (formOf(piece)?.attacks ?? []).map((_, tier) => attackInfo(state, piece, tier)!);
+  (piece.basic ? [] : formOf(piece)?.attacks ?? []).map((_, tier) => attackInfo(state, piece, tier)!);
 
 /** Salinan state dengan serangan yang dipilih untuk bidak di `from`. */
 export function withTier(state: State, from: string, tier: number): State {
@@ -729,6 +740,7 @@ function allActions(state: State, from: string): Action[] {
   // Raja yang memang bisa melompat 2 petak (Dio) tidak dapat langkah ganda ke petak yang sama.
   const steps = moveTargets(state, piece);
   const moves = [...steps, ...castles(state, piece).map((c) => c.to).filter((to) => !steps.includes(to)), ...passiveTargets(state, piece)];
+  if (piece.basic) return moves.map((to): Action => ({ kind: 'move', from, to }));
   if (king) {
     return [
       ...moves.map((to): Action => ({ kind: 'move', from, to })),
@@ -1418,7 +1430,7 @@ function settle(state: State, allowBonus: boolean) {
     const ready =
       piece.evolveNow ||
       piece.square[1] === lastRank(piece.color) ||
-      rule.evolveWhen?.some((w) =>
+      !piece.basic && rule.evolveWhen?.some((w) =>
         'captures' in w ? (piece.captures ?? 0) >= w.captures
         : 'revived' in w ? piece.revived
         : 'alliesLost' in w ? state.lost[piece.color] >= w.alliesLost

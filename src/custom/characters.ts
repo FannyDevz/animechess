@@ -1369,3 +1369,13 @@ export function randomLineup(random: () => number = Math.random): Lineup {
   };
   return { p: take('p', 8), n: take('n', 2), b: take('b', 2), r: take('r', 2), q: take('q', 1)[0]!, k: take('k', 1)[0]! };
 }
+
+/** Varian mode Custom: catur biasa (jurus 2, 3, dan pasif mati), satu karakter per jenis, atau bebas per bidak. */
+export const VARIANTS = ['basic', 'role', 'free'] as const;
+export type Variant = (typeof VARIANTS)[number];
+export const variantFrom = (value: unknown): Variant => (VARIANTS as readonly unknown[]).includes(value) ? (value as Variant) : 'free';
+
+/** Semua bidak sejenis memakai karakter bidak pertama jenisnya. */
+export const uniformLineup = (l: Lineup): Lineup => ({
+  p: l.p.map(() => l.p[0]!), n: l.n.map(() => l.n[0]!), b: l.b.map(() => l.b[0]!), r: l.r.map(() => l.r[0]!), q: l.q, k: l.k,
+});

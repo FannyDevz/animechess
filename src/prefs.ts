@@ -1,11 +1,13 @@
 // Pilihan pemain dari menu, disimpan di browser dan dibaca halaman permainan.
-import { canPick, DEFAULT_LINEUPS, heroOf, lineupFrom, lineupOf, type Hero, type Lineup, type PieceType, type Picks } from './custom/characters';
+import { canPick, DEFAULT_LINEUPS, heroOf, lineupFrom, lineupOf, type Hero, type Lineup, type PieceType, type Picks, variantFrom, type Variant } from './custom/characters';
 
 export type Opponent = 'bot' | 'friend' | 'local';
 
 export interface Prefs {
   opponent: Opponent;
   level: number;
+  /** Varian mode Custom. */
+  variant: Variant;
   color: 'w' | 'b';
   /** Karakter tiap bidak per tim. */
   lineups: { w: Lineup; b: Lineup };
@@ -30,6 +32,7 @@ export function loadPrefs(): Prefs {
     opponent: saved.opponent === 'friend' || saved.opponent === 'local' ? saved.opponent : 'bot',
     level: [1, 2, 3, 4, 5].includes(saved.level!) ? saved.level! : 3,
     color: saved.color === 'b' ? 'b' : 'w',
+    variant: variantFrom(saved.variant),
     lineups,
     heroes: { w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) },
   };

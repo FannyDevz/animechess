@@ -1,6 +1,6 @@
 // Aturan ruangan online. Tidak bergantung pada Supabase supaya bisa dites.
 import { Chess } from 'chess.js';
-import { DEFAULT_LINEUPS, heroOf, lineupFrom, type Hero, type Lineup } from '../../../src/custom/characters.ts';
+import { DEFAULT_LINEUPS, heroOf, lineupFrom, variantFrom, type Hero, type Lineup, type Variant } from '../../../src/custom/characters.ts';
 import { advance, apply, newGame, type Action, type State } from '../../../src/custom/engine.ts';
 
 export type Seat = 'w' | 'b';
@@ -13,6 +13,7 @@ export interface Row {
   black_hero: Hero | null;
   white_lineup?: Lineup | null;
   black_lineup?: Lineup | null;
+  variant?: Variant | null;
   /** Pemain yang menyerah; permainan selesai dan lawannya menang. */
   resigned: Seat | null;
   moves: string[];
@@ -22,7 +23,7 @@ export interface Row {
 }
 
 export interface Store {
-  create(room: Pick<Row, 'mode' | 'white_hash' | 'black_hash' | 'white_hero' | 'black_hero' | 'white_lineup' | 'black_lineup'>): Promise<Row>;
+  create(room: Pick<Row, 'mode' | 'white_hash' | 'black_hash' | 'white_hero' | 'black_hero' | 'white_lineup' | 'black_lineup' | 'variant'>): Promise<Row>;
   get(id: string): Promise<Row | null>;
   /** Hanya menyimpan kalau version masih sama; null berarti keduluan permintaan lain. */
   update(id: string, version: number, patch: Partial<Row>): Promise<Row | null>;
@@ -35,6 +36,7 @@ export interface RoomState {
   heroes: Record<Seat, Hero>;
   /** Custom: karakter tiap bidak; tidak ada di ruangan lama. */
   lineups?: Record<Seat, Lineup>;
+  variant?: Variant;
   /** Normal: notasi SAN. Custom: aksi dalam bentuk JSON. */
   moves: string[];
   opponentJoined: boolean;
@@ -60,6 +62,7 @@ const ok = (row: Row, color: Seat, changed: boolean): Result => ({
     mode: row.mode,
     heroes: heroesOf(row),
     lineups: lineupsOf(row),
+    variant: variantFrom(row.variant),
     moves: row.moves,
     opponentJoined: Boolean(row.white_hash && row.black_hash),
     resigned: row.resigned ?? null,
@@ -92,7 +95,7 @@ function seatSetup(body: Record<string, unknown>, mode: Mode, seat: Seat) {
   return { lineup, hero: lineup ? heroOf(lineup.q) : heroFor(body.heroes, seat) };
 }
 
-const start = (row: Row): State => newGame(heroesOf(row), lineupsOf(row));
+const start = (row: Row): State => newGame(heroesOf(row), lineupsOf(row), variantFrom(row.variant));
 
 /** Menyusun ulang aksi dari masukan, dengan urutan kunci yang dipakai mesin aturan. */
 function toAction(input: unknown): Action | null {
@@ -159,6 +162,7 @@ export async function handle(input: unknown, store: Store): Promise<Result> {
     const mine = seatSetup(body, mode, color);
     const row = await store.create({
       mode,
+      variant: mode === 'custom' ? variantFrom(body.variant) : 'free',
       white_hero: color === 'w' ? mine.hero : null,
       black_hero: color === 'b' ? mine.hero : null,
       white_lineup: color === 'w' ? mine.lineup : null,

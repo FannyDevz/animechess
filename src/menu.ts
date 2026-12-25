@@ -5,7 +5,7 @@ import { home, stage } from './home';
 import { rarityTag } from './custom/rarity';
 import { bindTips, hideTip, tipFor } from './custom/tip';
 import { mountTopbar } from './topbar';
-import { characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType } from './custom/characters';
+import { characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType, uniformLineup, type Variant } from './custom/characters';
 import { kingSheetOf, passiveName, sheetOf, type Sheet } from './custom/rules/describe';
 import { LEVELS } from './levels';
 import { online, type LobbyHandle } from './online';
@@ -177,7 +177,9 @@ function plannedMoves(type: PieceType, id: string) {
 let piece: PieceType = 'q';
 
 /** Pemilih karakter: satu tab per jenis bidak, grid karakter, dan detail pilihan di sampingnya. */
-function picker(lineup: Lineup, hero: Hero) {
+function picker(saved: Lineup, hero: Hero, variant: Variant) {
+  if (variant === 'role') slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
+  const lineup = variant === 'role' ? uniformLineup(saved) : saved;
   const tabs = PIECES.map(([type, label]) => {
     const shown = shownAs(type, hero, currentId(type, lineup));
     return `<button type="button" data-piece="${type}" aria-pressed="${type === piece}">${portrait(shown.image, team)}<span>${label}</span></button>`;
@@ -193,14 +195,30 @@ function picker(lineup: Lineup, hero: Hero) {
   return `
     <div class="picker">
       <div class="picker-tabs" role="group" aria-label="${tr('Piece type', 'Jenis bidak')}">${tabs}</div>
-      ${isSlotType(piece) ? slotStrip(piece, lineup, hero) : ''}
+      ${isSlotType(piece) && variant !== 'role' ? slotStrip(piece, lineup, hero) : ''}
       ${choices(piece, lineup)}
       <article class="picker-detail" aria-live="polite">
         <h3>${shown.name} ${rarityTag(id)}</h3>
         <p class="anime">${shown.anime}</p>
-        ${rules || original + plannedMoves(piece, id)}
+        ${variant === 'basic'
+          ? `<p>${tr('Normal chess: this hero is only a look. It moves like a normal chess piece; Attacks 2 and 3, King Abilities and Passives are off.', 'Catur biasa: karakter hanya tampilan. Bidaknya bergerak seperti catur biasa; jurus 2 dan 3, Kemampuan Raja, dan Pasif tidak aktif.')}</p>`
+          : rules || original + plannedMoves(piece, id)}
       </article>
     </div>`;
+}
+
+/** Pilihan varian Custom beserta penjelasannya. */
+function variantPicker(variant: Variant) {
+  const options: [Variant, string, string][] = [
+    ['basic', tr('Normal chess', 'Catur biasa'), tr('Anime heroes on a normal game of chess: no Attacks 2 and 3, no King Abilities, no Passives.', 'Karakter anime di catur biasa: tanpa jurus 2 dan 3, tanpa Kemampuan Raja, tanpa Pasif.')],
+    ['role', tr('One per piece type', 'Satu per jenis'), tr('One hero for each piece type: all your Pawns are the same hero, so are both Knights, and so on.', 'Satu karakter per jenis bidak: semua Pion sama, kedua Kuda sama, dan seterusnya.')],
+    ['free', tr('Every piece', 'Bebas per bidak'), tr('Every single piece can be a different hero.', 'Tiap bidak boleh memakai karakter berbeda.')],
+  ];
+  return `
+    <div class="segmented" role="group" aria-label="${tr('Custom variant', 'Varian Custom')}">${options
+      .map(([id, label]) => `<button type="button" data-variant="${id}" aria-pressed="${id === variant}">${label}</button>`)
+      .join('')}</div>
+    <p class="subtitle">${options.find(([id]) => id === variant)![2]}</p>`;
 }
 
 function characters(local = false) {
@@ -214,12 +232,9 @@ function characters(local = false) {
     ${back('vs/custom')}
     <h2>${local ? tr('Set up both teams', 'Atur kedua tim') : tr('Set up heroes', 'Atur karakter')}</h2>
     <p class="subtitle">${local ? tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.') : tr("This is your team, whichever color you play. The bot picks its heroes at random every game.", 'Ini tim Anda, apa pun warnanya. Bot memilih karakternya secara acak tiap permainan.')}</p>
-    <p class="subtitle">${tr(
-      'Pick a hero for every piece; each Pawn, Knight, Bishop and Rook can be different. Every piece plays with its own attacks and passives (Pawns also evolve), and every King has its own King Ability.',
-      'Pilih karakter untuk tiap bidak; tiap Pion, Kuda, Gajah, dan Benteng boleh berbeda. Semua bidak bermain dengan serangan dan pasifnya sendiri (Pion juga berevolusi), dan tiap Raja punya Kemampuan Raja sendiri.',
-    )}</p>
+    ${variantPicker(prefs.variant)}
     ${local ? `<div class="segmented">${tabs}</div>` : ''}
-    ${picker(prefs.lineups[team], prefs.heroes[team])}
+    ${picker(prefs.lineups[team], prefs.heroes[team], prefs.variant)}
     ${local
       ? `<button type="button" class="button primary" data-opponent="local" data-mode="custom">${tr('Start playing', 'Mulai main')} →</button>`
       : `<a class="button primary" href="#level/custom">${tr('Choose level', 'Lanjut pilih level')} →</a>`}`;
@@ -313,7 +328,10 @@ function lobbyView() {
   const heroes =
     l.mode === 'custom'
       ? `<p class="subtitle">${tr('Your heroes, from Queen to Pawn', 'Karakter Anda, dari Ratu sampai Pion')}</p>
-         ${picker(prefs.lineups[team], prefs.heroes[team])}`
+         ${l.role === 'host'
+           ? variantPicker(prefs.variant)
+           : `<p class="subtitle">${tr('The host picks the variant. In "One per piece type", the hero of your first piece of each type is used.', 'Tuan rumah yang memilih varian. Di "Satu per jenis", yang dipakai karakter bidak pertama tiap jenis.')}</p>`}
+         ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : 'free')}`
       : '';
   const colors = (['w', 'b'] as const)
     .map((c) => `<button type="button" data-color="${c}" aria-pressed="${c === prefs.color}">${c === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam')}</button>`)
@@ -414,6 +432,7 @@ app.addEventListener('click', (event) => {
     savePrefs({ opponent: data.opponent as Opponent });
     return play(data.mode!);
   }
+  if (data.variant) savePrefs({ variant: data.variant as Variant });
   if (data.team) {
     team = data.team as Color;
     slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
