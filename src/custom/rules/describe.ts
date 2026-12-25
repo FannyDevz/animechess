@@ -240,7 +240,55 @@ function passiveText(p: Passive): string {
     case 'pawnProof':
       return p.diagonal ? tr('Pawns cannot attack it diagonally', 'Tidak bisa diserang Pion dari serong') : tr('Pawns cannot attack it', 'Tidak bisa diserang Pion');
     case 'revive':
-      return tr('When killed, comes back near its home square (once)', 'Saat mati, bangkit di dekat petak awalnya (1×)');
+      return (p.backRank ? tr('When killed, comes back on your back rank (once)', 'Saat mati, bangkit di baris belakang (1×)')
+        : tr('When killed, comes back near its home square (once)', 'Saat mati, bangkit di dekat petak awalnya (1×)')) +
+        (p.needPawn ? tr(', only if an enemy Pawn has fallen', ', hanya kalau sudah ada Pion lawan yang gugur') : '') +
+        (p.after ? tr(`, after ${p.after} turns`, `, sesudah ${p.after} giliran`) : '');
+    case 'shout':
+      return tr('Tap it again (once): enemy Pawns cannot move for 1 turn', 'Ketuk lagi (1×): Pion musuh tidak bisa bergerak 1 giliran');
+    case 'veil':
+      return tr(`Tap it again (once): cannot be targeted for ${p.turns} turns`, `Ketuk lagi (1×): tidak bisa diincar ${p.turns} giliran`);
+    case 'swap':
+      return p.with === 'king' ? tr('Once: swap places with the adjacent allied King', '1×: tukar posisi dengan Raja sekutu di sebelahnya')
+        : tr('Once: swap places with any ally', '1×: tukar posisi dengan sekutu mana pun');
+    case 'exchange':
+      return tr('Once: sacrifice an allied Pawn to revive a fallen non-Pawn', '1×: korbankan Pion sekutu untuk menghidupkan sekutu non-Pion');
+    case 'twice':
+      return tr('Tap it again (once): the next ally to move may move once more', 'Ketuk lagi (1×): sekutu yang bergerak berikutnya boleh gerak sekali lagi');
+    case 'sage':
+      return tr('Tap it again (once): your next move can be undone', 'Ketuk lagi (1×): langkah berikutnya bisa dibatalkan');
+    case 'momentum':
+      return tr('Each capture adds +1 square to its forward move (max 3)', 'Tiap tangkapan menambah +1 petak gerak maju (maks 3)');
+    case 'surge':
+      return tr('After 2 allies fall in a row, may move 2 squares forward once', 'Sesudah 2 sekutu gugur beruntun, boleh maju 2 petak 1×');
+    case 'teacher':
+      return tr(`Allied ${nameOf(p.ally)} within ${p.range} squares gets +1 forward square`, `${nameOf(p.ally)} sekutu dalam ${p.range} petak mendapat +1 petak maju`);
+    case 'marks':
+      return tr(`May teleport to the last ${p.max} squares it left`, `Bisa teleport ke ${p.max} petak terakhir yang ditinggalkannya`);
+    case 'firstImmune':
+      return tr(`Immune to the first ${p.to.map((s) => STATUS[s]()).join(' and ')}`, `Kebal ${p.to.map((s) => STATUS[s]()).join(' dan ')} pertama`);
+    case 'absorbShot':
+      return tr('Absorbs 1 shot per match', 'Menyerap 1 Tembakan per pertandingan');
+    case 'sharingan':
+      return tr('An attacker that failed to kill it can never hit it again', 'Penyerang yang gagal membunuhnya tidak bisa mengenainya lagi');
+    case 'rewind':
+      return tr('An action that would kill it is taken back; the enemy must choose another', 'Aksi yang membunuhnya dibatalkan; lawan harus memilih aksi lain');
+    case 'absoluteZero':
+      return tr('An adjacent enemy Frozen for 2 turns dies', 'Musuh di sebelahnya yang Beku 2 giliran mati');
+    case 'rain':
+      return tr('Its Burn fails half the time against water users', 'Bakar-nya gagal separuh waktu melawan pengguna air');
+    case 'sunWeak':
+      return tr('If Burned, cannot move for 2 turns', 'Kalau Terbakar, tidak bisa bergerak 2 giliran');
+    case 'eyepatch':
+      return tr('Attack 2 is locked until it survives an attack', 'Serangan 2 terkunci sampai selamat dari serangan');
+    case 'disguise':
+      return tr('The enemy sees an ordinary Pawn until its first capture', 'Lawan melihatnya sebagai Pion biasa sampai tangkapan pertama');
+    case 'secret':
+      return tr('The enemy is not shown which piece was written', 'Lawan tidak diperlihatkan bidak mana yang ditulis');
+    case 'poker':
+      return tr('The enemy cannot see the ability cooldown', 'Lawan tidak melihat hitung mundur kemampuannya');
+    case 'sense':
+      return tr(`Sees what the enemy hides within ${p.range} squares`, `Melihat yang disembunyikan lawan dalam ${p.range} petak`);
     case 'burnAttacker':
       if (p.poison) return tr('Whoever kills it is Poisoned', 'Yang membunuhnya terkena Racun');
       return tr('Whoever kills it is Burned', 'Yang membunuhnya terkena Bakar');
@@ -249,7 +297,7 @@ function passiveText(p: Passive): string {
     case 'sleepFighter':
       return tr('Can only capture if it did not act on its previous turn', 'Hanya bisa menangkap kalau tidak bertindak di giliran sebelumnya');
     case 'rage':
-      return tr('If an adjacent ally falls, its next attack is Attack 3', 'Kalau sekutu di sebelahnya gugur, serangan berikutnya langsung Serangan 3');
+      return tr('If an adjacent ally falls, its next Attack 3 is free', 'Kalau sekutu di sebelahnya gugur, Serangan 3 berikutnya tanpa energi');
     case 'guard':
       return tr(`Allied ${nameOf(p.ally)} next to it cannot be attacked by Pawns`, `${nameOf(p.ally)} sekutu di sebelahnya tidak bisa diserang Pion`);
     case 'takeHit':
@@ -263,7 +311,7 @@ function passiveText(p: Passive): string {
     case 'aura':
       return tr(`Adjacent allies are immune to ${STATUS[p.to]()}`, `Sekutu di sebelahnya kebal ${STATUS[p.to]()}`);
     case 'medic':
-      return tr(`Every ${p.every} turns, shields 1 adjacent ally`, `Tiap ${p.every} giliran, beri Perisai ke 1 sekutu di sebelahnya`);
+      return tr(`Every ${p.every} turns, shields 1 adjacent ally${p.self ? ' or itself' : ''}`, `Tiap ${p.every} giliran, beri Perisai ke 1 sekutu di sebelahnya${p.self ? ' atau dirinya' : ''}`);
     case 'loner':
       return tr('Cannot receive effects from allies', 'Tidak bisa menerima efek dari sekutu');
     case 'hidden':
@@ -287,7 +335,8 @@ function passiveText(p: Passive): string {
     case 'avenge':
       return tr(`If an ally a Knight's jump away is killed, it kills the attacker at once (once every ${p.every} turns)`, `Kalau sekutu sejauh lompatan Kuda dibunuh, langsung membunuh penyerangnya (1× tiap ${p.every} giliran)`);
     case 'grief':
-      return tr('If an adjacent ally falls, it gets a Shield for 1 turn', 'Kalau sekutu di sebelahnya gugur, dapat Perisai 1 giliran');
+      return p.any ? tr(`Whenever an ally falls, it gets a Shield for ${p.turns} turn(s)`, `Tiap sekutu gugur, dapat Perisai ${p.turns} giliran`)
+        : tr(`If an adjacent ally falls, it gets a Shield for ${p.turns} turn(s)`, `Kalau sekutu di sebelahnya gugur, dapat Perisai ${p.turns} giliran`);
     case 'cooldown':
       return tr(`Its attacks can only be used once every ${p.turns} turns`, `Serangannya hanya bisa dipakai 1× tiap ${p.turns} giliran`);
     case 'expires':
@@ -331,7 +380,7 @@ function moveText(hero: string, evolved: boolean, form: { move: Pattern[] }): st
 /** Kartu aturan Pion roster, atau null kalau karakter ini belum punya aturan. */
 export function sheetOf(hero: string, evolved: boolean): Sheet | null {
   // Bidak panggilan Ainz: bukan karakter roster, hanya punya tangkapan biasa.
-  if (hero === 'deathknight') return { move: tr('1 square in any direction', '1 petak segala arah'), attacks: [{ name: tr('Sword Slash', 'Tebasan Pedang'), cost: 0, text: tr('Capture by moving.', 'Tangkap dengan bergerak.') }], passives: [] };
+  if (hero === 'deathknight') return { move: tr('1 square in any direction', '1 petak segala arah'), attacks: [{ name: tr('Sword', 'Pedang'), cost: 0, text: tr('Capture by moving.', 'Tangkap dengan bergerak.') }], passives: [] };
   const piece = PIECE_RULES[hero];
   const other = (Object.values(ROSTER).flat() as (RosterHero | RosterKing)[]).find((c): c is RosterHero => c.id === hero && 'attacks' in c);
   if (piece) {

@@ -10,6 +10,13 @@ const TAU = Math.PI * 2;
 export type Draw = (g: CanvasRenderingContext2D, p: number, ms: number) => void;
 interface Act { from: number; dur: number; draw: Draw; tail?: boolean }
 
+/** Untuk partikel: waktunya (ms) dari awal efek, dan memudar halus sebelum efeknya habis supaya tidak lenyap mendadak. */
+export const fading = (draw: (g: CanvasRenderingContext2D, ms: number) => void): Draw => (g, p, ms) => {
+  const out = Math.min(1, Math.max(0, (p - 0.55) / 0.45));
+  g.globalAlpha = 1 - out * out * (3 - 2 * out);
+  draw(g, ms);
+};
+
 export class Stage {
   readonly canvas = document.createElement('canvas');
   private readonly g: CanvasRenderingContext2D;
@@ -21,6 +28,8 @@ export class Stage {
   private pace = 1;
   private running = false;
   private end = 0;
+  /** Jurusnya sudah menulis namanya sendiri; kalau belum, playFx yang menuliskannya. */
+  named = false;
 
   /** `lead`: jeda awal (ms) yang berjalan normal, mis. menunggu cut-in; perlambatan baru berlaku sesudahnya. */
   constructor(private readonly layer: HTMLElement, readonly w: number, readonly h: number, private readonly lead = 0) {

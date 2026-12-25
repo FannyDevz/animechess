@@ -36,7 +36,7 @@ describe('memilih jurus saat menangkap', () => {
   it('Kage Bunshin memanggil klon; serangan pertama ke Naruto mengenai klon', () => {
     const s = setup([...KINGS, 'wp e3 naruto', 'br e8']);
     const next = apply(s, { kind: 'attack', from: 'e3', targets: ['e3'], tier: 1 });
-    expect(next.energy.w).toBe(8);
+    expect(next.energy.w).toBe(7);
     const clone = next.pieces.find((p) => p.clone)!;
     expect(clone.hero).toBe('naruto');
     expect(actionsFor({ ...next, turn: 'w' }, 'e3').some((a) => a.kind === 'attack' && a.tier === 1)).toBe(false); // satu klon saja
@@ -76,12 +76,12 @@ describe('memilih jurus saat menangkap', () => {
     expect(actionsFor(s, 'd4').filter((a) => a.kind === 'attack').map((a) => (a as { tier?: number }).tier)).toEqual([1, 2]); // Amaterasu dan Kirin siap, Serangan 1 adalah tangkapan
     const next = apply(s, { kind: 'attack', from: 'd4', targets: ['d7'], tier: 2 }); // Kirin
     expect(at(next, 'd7')).toBeUndefined();
-    expect(next.energy.w).toBe(5); // Kirin: tembus seluruh garis = 5 energi
+    expect(next.energy.w).toBe(6); // Kirin: tembus seluruh garis = 4 energi
   });
 
   it('attackOptions memberi biaya dan kesiapan tiap serangan', () => {
     const s = setup([...KINGS, 'wp e3 naruto'], 2);
     const info = attackOptions(s, at(s, 'e3')!);
-    expect(info.map((o) => [o.cost, o.ready])).toEqual([[0, true], [2, true], [4, false]]);
+    expect(info.map((o) => [o.cost, o.ready])).toEqual([[0, true], [3, false], [4, false]]);
   });
 });

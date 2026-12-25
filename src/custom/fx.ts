@@ -2,11 +2,12 @@
 // Karakter yang punya animasi khas (fx/heroes.ts) memakai miliknya; yang belum memakai animasi umum.
 import { freezeSkinOf, SKIN_COLOR } from './status';
 import type { Action, Piece, State } from './engine';
-import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage } from './fx/canvas';
+import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, Stage, fading, } from './fx/canvas';
 import { HERO_FX } from './fx/heroes';
-import { defeatOf } from './fx/defeat';
-import { detail } from './fx/detail';
+import { defeatOf, themeOf } from './fx/defeat';
+import { ascend, detail, fine } from './fx/detail';
 import { oldSlot } from './rules/order';
+import { sheetOf } from './rules/describe';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
 import { playMove } from './move-sound';
 
@@ -84,10 +85,23 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       impact = landed;
       custom = true;
       detail(ctx, caster.hero!, power, impact);
+      const theme = themeOf(caster.hero!);
+      if (theme) fine(ctx, theme, power, impact);
       stage?.linger(impact);
     }
   } else if (hero?.move && power < 0 && action.kind === 'move') {
     custom = hero.move(ctx);
+  }
+
+  // Setiap jurus menuliskan namanya; yang tidak punya teriakan sendiri dapat tulisan ini.
+  const label = caster.hero && power >= 0 ? sheetOf(caster.hero, caster.evolved)?.attacks[power]?.name.toUpperCase() : undefined;
+  const origin = spot(action.from);
+  if (label && origin && !stage?.named) {
+    const st = ctx.stage(), S = origin.size;
+    st.act(start + 60, 1100, (g, p) => {
+      const size = Math.min(S * 0.34, st.w / (label.length * 0.7)), half = label.length * size * 0.34;
+      bang(g, label, Math.min(st.w - half, Math.max(half, origin.x)), Math.max(size, origin.y - S * 0.8), p, { size, color: '#ffffff' });
+    });
   }
 
   // 0. Yang baru dihasilkan jurus (tembok, panggilan) disembunyikan sampai efeknya selesai.
@@ -140,6 +154,36 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const slide = custom ? hero?.slide?.(slot, caster.evolved) : undefined;
     const knocked = custom && !mover && !!hero?.knockback?.(slot, caster.evolved);
     const arrive = knocked ? impact : after !== undefined ? start + after * SLOW : mover ? Math.max(start, impact - 240) : impact;
+    const leap = custom && mover ? hero?.leap?.(slot, caster.evolved) : undefined;
+    if (leap?.dash) {
+      // Lari ke depan sasaran, diam selama `bind`, naik, lalu jatuh tepat di petak tujuan.
+      const total = leap.dash + (leap.bind ?? 0) + leap.up + leap.down;
+      const d = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+      const hold = `translate(${((from.x - to.x) / d) * to.size * 0.45}px, ${((from.y - to.y) / d) * to.size * 0.45}px)`;
+      portrait.animate(
+        [
+          { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px)`, easing: 'cubic-bezier(.4,0,.8,.6)' },
+          { transform: hold, offset: leap.dash / total },
+          { transform: hold, offset: (leap.dash + (leap.bind ?? 0)) / total, easing: 'cubic-bezier(.2,.8,.4,1)' },
+          { transform: `${hold} translateY(${-leap.lift * to.size}px) scale(1.25)`, offset: (total - leap.down) / total, easing: 'cubic-bezier(.6,0,1,.6)' },
+          { transform: 'translate(0, 0)' },
+        ],
+        { duration: total, delay: start + leap.at * SLOW, fill: 'backwards' },
+      ).finished.then(() => (target.style.zIndex = ''), () => {});
+      continue;
+    }
+    if (leap) {
+      const lift = Math.max(from.size * 0.5, (from.y + to.y) / 2 - leap.lift * from.size) - to.y;
+      portrait.animate(
+        [
+          { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(1)`, easing: 'cubic-bezier(.5,1,.89,1)' },
+          { transform: `translate(${(from.x - to.x) / 2}px, ${lift}px) scale(1.4)`, offset: leap.up / (leap.up + leap.down), easing: 'cubic-bezier(.11,0,.5,0)' },
+          { transform: 'translate(0, 0) scale(1)' },
+        ],
+        { duration: leap.up + leap.down, delay: start + leap.at * SLOW, fill: 'backwards' },
+      ).finished.then(() => (target.style.zIndex = ''), () => {});
+      continue;
+    }
     portrait.animate(
       [
         { transform: `translate(${from.x - to.x}px, ${from.y - to.y}px) scale(${mover && power >= 0 ? 1.15 : 1})` },
@@ -176,7 +220,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const delay = impact + deaths * 60;
     const at = spot(old.square);
     // Korban yang potretnya sudah dianimasikan jurus penyerang tidak diberi animasi kalah lagi.
-    const taken = custom && old.square === ctx.target && !!hero?.takes?.(slot);
+    const taken = custom && old.square === ctx.target && !!hero?.takes?.(slot, caster.evolved);
     const own = old.hero ? HERO_FX[old.hero]?.defeated ?? defeatOf(old.hero) : undefined;
     if (own && at && !taken) own(ctx, old, at, delay);
     else {
@@ -194,7 +238,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
           const st = ctx.stage();
           const size = at.size * (power >= 2 ? 1.1 : 0.8);
           st.act(delay, 520, (g, p) => fireball(g, at.x, at.y, p, size * 0.7, color));
-          st.act(delay, 700, (g, ms) => burst(g, at.x, at.y, ms, { colors: [color, '#ffffff'], count: 18, speed: size * 1.3, life: 650 }));
+          st.act(delay, 700, fading((g, ms) => burst(g, at.x, at.y, ms, { colors: [color, '#ffffff'], count: 18, speed: size * 1.3, life: 650 })));
         }
       }
     }
@@ -224,7 +268,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
       const fade = 1 - ease.in(p);
       beamLine(g, at.x, at.y, back.x, back.y, ease.out(Math.min(1, p * 3)), ms, { layers: ['#14c46c', '#3dffa0', '#ffffff'], width: at.size * 0.4 * fade + 1, fade });
     });
-    st.act(impact + 260, 600, (g, ms) => burst(g, back.x, back.y, ms, { colors: ['#3dffa0', '#ffffff'], count: 24, speed: at.size * 1.3, life: 550, seed: 79 }));
+    st.act(impact + 260, 600, fading((g, ms) => burst(g, back.x, back.y, ms, { colors: ['#3dffa0', '#ffffff'], count: 24, speed: at.size * 1.3, life: 550, seed: 79 })));
     st.act(impact + 100, 900, (g, p) => bang(g, 'COUNTER!', at.x, at.y - at.size * 0.8, p, { size: at.size * 0.34, color: '#3dffa0' }));
   }
 
@@ -257,6 +301,8 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
         face.innerHTML = art(old);
         setTimeout(() => (face.innerHTML = evolvedArt), swap * SLOW);
       }
+      const theme = piece.hero ? themeOf(piece.hero) : undefined;
+      if (at && theme) ascend(ctx, theme, at, impact + 350);
       if (at && own) own(ctx, piece, at, impact + 350);
       else if (at) {
         aura(ctx, at, { colors: ['#ffe066', '#fff3b0', '#ffb703'], delay: impact + 350 });
@@ -294,7 +340,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const st = ctx.stage();
     st.act(delay, 420, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.3, color, 5));
     st.act(delay, 500, (g, p) => glow(g, at.x, at.y, at.size * 0.9, color, ease.out(1 - p)));
-    st.act(delay + 80, 750, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', color], count: 22, speed: at.size * 1.1, life: 650, seed: 71 }));
+    st.act(delay + 80, 750, fading((g, ms) => burst(g, at.x, at.y, ms, { colors: ['#ffffff', color], count: 22, speed: at.size * 1.1, life: 650, seed: 71 })));
   }
 
   /** Genjutsu: pandangan menggelap, pusaran merah menyempit ke korban. */
@@ -304,7 +350,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const st = ctx.stage();
     st.act(delay, 700, (g, p) => glow(g, at.x, at.y, at.size * (1.6 - p), '#e0142c', 0.8 * (1 - p)));
     st.act(delay, 600, (g, p) => shockRing(g, at.x, at.y, 1 - p, at.size * 1.5, '#e0142c', 4));
-    st.act(delay + 150, 800, (g, ms) => burst(g, at.x, at.y, ms, { colors: ['#14020a', '#e0142c'], count: 20, speed: at.size * 0.9, life: 700, seed: 41 }));
+    st.act(delay + 150, 800, fading((g, ms) => burst(g, at.x, at.y, ms, { colors: ['#14020a', '#e0142c'], count: 20, speed: at.size * 0.9, life: 700, seed: 41 })));
   }
 
   /** Api menyambar petak; hitam untuk Amaterasu. */
@@ -328,7 +374,7 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
         glow(g, at.x, at.y, at.size, '#b0145a', 0.5 * (1 - p));
       } else flames(g, at.x, at.y + at.size * 0.3, ms, { colors, width: at.size * 0.8, rise: at.size * 1.3, size: at.size * 0.16, count: 30, alpha: 1 - p });
     });
-    st.act(delay, 700, (g, ms) => burst(g, at.x, at.y, ms, { colors: black ? ['#d0246e', '#7b2cff'] : colors, count: 18, speed: at.size, life: 600, seed: 73 }));
+    st.act(delay, 700, fading((g, ms) => burst(g, at.x, at.y, ms, { colors: black ? ['#d0246e', '#7b2cff'] : colors, count: 18, speed: at.size, life: 600, seed: 73 })));
   }
 
   function icon(square: string, kind: keyof typeof STATUS_ICON, delay: number) {

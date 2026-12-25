@@ -204,14 +204,15 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(actionsFor(state, 'd4').some((a) => a.kind === 'skill')).toBe(false);
   });
 
-  it('Return by Death Subaru selalu membatalkan langkah pembunuhnya', () => {
+  it('Return by Death: langkah pembunuh Subaru dibatalkan dan lawan memilih lagi', () => {
     let state = setup([...KINGS, 'wq d4 subaru', 'br d8'], { turn: 'b' });
-    for (let i = 0; i < 6; i++) {
-      state = apply(state, move('d8', 'd4'));
-      expect(at(state, 'd4')?.hero).toBe('subaru');
-      expect(at(state, 'd8')?.type).toBe('r');
-      state = apply(state, move(i % 2 ? 'a2' : 'a1', i % 2 ? 'a1' : 'a2'));
-    }
+    state = apply(state, move('d8', 'd4'));
+    expect(state.turn).toBe('b');
+    expect(at(state, 'd8')?.type).toBe('r');
+    expect(() => apply(state, move('d8', 'd4'))).toThrow();
+    state = apply(state, move('d8', 'd7'));
+    expect(state.turn).toBe('w');
+    expect(state.banned).toBeUndefined();
   });
 
   it('Iris Kebangkitan Anos menghidupkan sekutu gugur yang dipilih', () => {

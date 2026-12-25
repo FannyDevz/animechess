@@ -395,6 +395,90 @@ function hoofTrail(st: Stage, at: number, dur: number, a: Point, b: Point, t: Th
   });
 }
 
+/** Kilau empat ujung yang berkelip bergantian di sekitar `c`. */
+function twinkles(st: Stage, at: number, c: Point, color: string, count: number, seed: number) {
+  const S = c.size;
+  st.act(at, 900, (g, p) => {
+    const rand = rng(seed);
+    g.globalCompositeOperation = 'source-over';
+    for (let i = 0; i < count; i++) {
+      const a = rand() * TAU, d = S * (0.45 + rand() * 0.95);
+      const k = clamp(p * 1.6 - rand() * 0.6), r = S * (0.09 + rand() * 0.09) * Math.sin(Math.PI * k);
+      if (r <= 0.5) continue;
+      const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d * 0.8;
+      g.fillStyle = i % 2 ? '#ffffff' : color;
+      g.beginPath();
+      for (let n = 0; n < 8; n++) {
+        const t = (n / 8) * TAU, rr = n % 2 ? r * 0.22 : r;
+        g.lineTo(x + Math.cos(t) * rr, y + Math.sin(t) * rr);
+      }
+      g.closePath();
+      g.fill();
+    }
+  });
+}
+
+/** Cincin lantai tipis bergaris-garis yang berputar: dua lingkar, tanda jarum, dan tiga permata. */
+function runeFloor(st: Stage, at: number, dur: number, c: Point, color: string, big: number) {
+  const S = c.size;
+  st.act(at, dur, (g, p, ms) => {
+    const r = S * (0.72 + 0.16 * big) * ease.out(clamp(p * 3));
+    if (r <= 1) return;
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 0.85 * ease.pulse(p, 0.12, 0.65);
+    g.translate(c.x, c.y + S * 0.38);
+    g.scale(1, 0.4);
+    g.strokeStyle = color;
+    for (const [k, w] of [[1, 0.035], [0.8, 0.018]] as const) {
+      g.lineWidth = S * w;
+      g.beginPath();
+      g.arc(0, 0, r * k, 0, TAU);
+      g.stroke();
+    }
+    g.lineWidth = S * 0.03;
+    g.beginPath();
+    for (let i = 0; i < 24; i++) {
+      const a = (i / 24) * TAU + ms / 700, len = i % 4 ? 1.08 : 1.18;
+      g.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      g.lineTo(Math.cos(a) * r * len, Math.sin(a) * r * len);
+    }
+    g.stroke();
+    g.fillStyle = '#ffffff';
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * TAU - ms / 420;
+      g.beginPath();
+      g.arc(Math.cos(a) * r * 0.9, Math.sin(a) * r * 0.9, S * 0.06, 0, TAU);
+      g.fill();
+    }
+  });
+}
+
+/**
+ * Lapisan halus untuk jurus semua karakter: cincin lantai saat ancang-ancang dan di sasaran, kilau, dan sisa butiran.
+ * Sengaja tipis dan di sekeliling, supaya bentuk utama jurusnya tidak tertutup.
+ */
+export function fine(ctx: FxContext, t: Theme, tier: number, impact: number) {
+  const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
+  const to = ctx.spot(ctx.target) ?? from;
+  if (!from || !to) return;
+  const st = ctx.stage();
+  const big = clamp(tier, 0, 2);
+  runeFloor(st, ctx.start, clamp(impact - ctx.start + 150, 400, 1200), from, t.colors[0], big);
+  runeFloor(st, impact, 800, to, t.colors[0], big);
+  twinkles(st, impact + 60, to, t.colors[0], 7 + big * 4, 307);
+  linger(st, impact + 320, to, t, 5 + big * 3);
+}
+
+/** Tambahan untuk animasi evolusi: butiran bermotif berpilin naik, letusan, kilau, dan sisa melayang. */
+export function ascend(ctx: FxContext, t: Theme, at: Point, delay: number) {
+  const st = ctx.stage();
+  runeFloor(st, delay, 2000, at, t.colors[0], 3);
+  helix(st, delay, 1900, at, t, 3);
+  shed(st, delay + 560, at, t, 26, 311);
+  for (let i = 0; i < 3; i++) twinkles(st, delay + 600 + i * 320, at, t.colors[0], 12, 313 + i);
+  linger(st, delay + 1100, at, t, 18);
+}
+
 /**
  * Menambah detail khas karakter `hero` pada jurus tingkat `tier` (0–2) yang mendarat pada `impact`.
  * Karakter tanpa tema dibiarkan apa adanya.
@@ -402,7 +486,8 @@ function hoofTrail(st: Stage, at: number, dur: number, a: Point, b: Point, t: Th
 export function detail(ctx: FxContext, hero: string, tier: number, impact: number) {
   const t = THEMES[hero];
   // Cambuk Subaru memindahkan sasaran: asap di petak asalnya akan tertinggal tanpa bidak.
-  if (!t || (hero === 'subaru' && tier > 0)) return;
+  // Tanjiro & Ichigo tanpa lapisan ini: pusaran, segel, dan serpihannya tertinggal setelah tebasan selesai.
+  if (!t || hero === 'tanjiro' || hero === 'ichigo' || hero === 'gohan' || hero === 'deku' || hero === 'gon' || hero === 'yuji' || hero === 'asta' || hero === 'zenitsu' || hero === 'denji' || hero === 'kirito' || hero === 'todoroki' || hero === 'mob' || hero === 'kaneki' || hero === 'anya' || hero === 'natsu' || hero === 'armin' || hero === 'lee' || hero === 'nezuko' || hero === 'sakura' || hero === 'usopp' || hero === 'inosuke' || hero === 'bakugo' || hero === 'chopper' || hero === 'yuno' || hero === 'mash' || hero === 'rem' || hero === 'yor' || hero === 'hinata' || hero === 'megumi' || (hero === 'subaru' && tier > 0)) return;
   const from = ctx.spot(ctx.me.square) ?? ctx.spot(ctx.target);
   const to = ctx.spot(ctx.target) ?? from;
   if (!from || !to) return;

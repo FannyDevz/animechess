@@ -140,7 +140,7 @@ export type Passive =
   /** Tidak bisa diserang Pion yang belum berevolusi. `diagonal` = hanya dari serong. */
   | { p: 'pawnProof'; diagonal?: true }
   /** Saat mati, hidup lagi di dekat petak awal (sekali). */
-  | { p: 'revive' }
+  | { p: 'revive'; needPawn?: true; after?: number; backRank?: true } // needPawn: hanya kalau sudah ada Pion lawan yang gugur
   /** Tangkapan pertama ke bidak ini membunuh 1 Pion sekutu (atau, dengan `near`, sekutu mana pun di sebelahnya) sebagai gantinya. */
   | { p: 'scapegoat'; near?: true }
   /** Musuh di sebelah bidak ini tidak bisa memakai Serangan 3. */
@@ -165,7 +165,34 @@ export type Passive =
   /** Sekutu di sebelahnya kebal status ini. */
   | { p: 'aura'; to: Status }
   /** Tiap `every` giliran, beri Perisai ke 1 sekutu di sebelahnya. */
-  | { p: 'medic'; every: number }
+  | { p: 'medic'; every: number; self?: true }
+  /** Kemampuan yang dipakai dengan mengklik bidaknya sendiri (atau sekutu sasaran); sekali per pertandingan. */
+  | { p: 'shout' } | { p: 'veil'; turns: number } | { p: 'swap'; with: 'king' | 'any' } | { p: 'exchange' } | { p: 'twice' } | { p: 'sage' }
+  /** Maju (tanpa menangkap) lebih jauh: +1 per tangkapan (`momentum`), atau 2 petak setelah 2 sekutu gugur beruntun (`surge`). */
+  | { p: 'momentum' } | { p: 'surge' }
+  /** Sekutu `ally` dalam `range` petak mendapat +1 jarak maju. */
+  | { p: 'teacher'; ally: string; range: number }
+  /** Petak yang baru ditinggalkan ditandai (maks `max`); boleh teleport ke sana. */
+  | { p: 'marks'; max: number }
+  /** Kebal pertama kali saja, per jenis status. */
+  | { p: 'firstImmune'; to: Status[] }
+  | { p: 'absorbShot' }
+  /** Penyerang yang pernah gagal mengalahkannya tidak bisa mengenainya lagi. */
+  | { p: 'sharingan' }
+  /** Return by Death: aksi yang membunuhnya dibatalkan dan lawan memilih aksi lain. */
+  | { p: 'rewind' }
+  /** Musuh Beku di sebelahnya mati setelah 2 giliran beku. */
+  | { p: 'absoluteZero' }
+  /** Bakar-nya bisa gagal (lempar koin) melawan pengguna air. */
+  | { p: 'rain' }
+  /** Terbakar = tidak bisa bergerak 2 giliran. */
+  | { p: 'sunWeak' }
+  /** Serangan 2 terkunci sampai ia pernah selamat dari serangan. */
+  | { p: 'eyepatch' }
+  /** Informasi tersembunyi dari lawan di layar: wujud, nama di Death Note, hitung mundur kemampuan. */
+  | { p: 'disguise' } | { p: 'secret' } | { p: 'poker' }
+  /** Melihat yang disembunyikan lawan dalam `range` petak. */
+  | { p: 'sense'; range: number }
   /** Tidak bisa menerima efek dari sekutu (mis. Perisai). */
   | { p: 'loner' }
   /** Tidak bisa ditembak dari lebih jauh dari `range` petak. */
@@ -181,7 +208,7 @@ export type Passive =
   /** Kalau sekutu sejauh lompatan Kuda dibunuh, langsung membunuh penyerangnya (sekali tiap `every` giliran). */
   | { p: 'avenge'; every: number }
   /** Kalau sekutu di sebelahnya gugur, dapat Perisai 1 giliran. */
-  | { p: 'grief' }
+  | { p: 'grief'; turns: number; any?: true } // any: sekutu mana pun, tidak harus di sebelahnya
   /** Serangan hanya bisa dipakai sekali tiap `turns` giliran. */
   | { p: 'cooldown'; turns: number; only?: number } // only: hanya Serangan itu yang menunggu
   /** Setelah berevolusi `turns` giliran, mati atau kembali jadi Pion. */
@@ -213,6 +240,8 @@ function power({ hit, effects = [] }: Attack): number {
   if (hit.kind === 'shoot') score += (hit.kill === false ? 0 : 1) + (hit.range >= 5 ? 1 : 0) + (hit.pierce ? Math.min(2, hit.pierce) : 0);
   if (hit.kind === 'pull') score += hit.kill === false ? 0.5 : 2;
   if (hit.kind === 'zone') score += 2;
+  // Menangkap di tempat: aman, dan tiap korban tambahan menambah nilai.
+  if (hit.kind === 'near' && hit.kill !== false) score += hit.count - 0.5;
   for (const effect of effects) {
     const reach = 'who' in effect && effect.who !== 'self' && effect.who !== 'ally' ? Math.min(('n' in effect && effect.n) || 99, REACH[effect.who]) : 1;
     switch (effect.e) {
@@ -240,7 +269,7 @@ function power({ hit, effects = [] }: Attack): number {
 
 /**
  * Biaya energi sebuah serangan sesuai kekuatannya. Tangkapan biasa dan Serangan 1 (otomatis saat menangkap) selalu gratis,
- * Serangan 2 = 2–3, Serangan 3 = 4–6 (kecuali Peniru Kakashi). `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
+ * Serangan 2 = 2–4, Serangan 3 = 4–8 (kecuali Peniru Kakashi). `cooled` = karakternya sudah dibatasi cooldown, jadi 1 lebih murah.
  */
 export function attackCost(attack: Attack, tier: number, cooled = false): number {
   if (tier === 0) return 0;
@@ -249,5 +278,5 @@ export function attackCost(attack: Attack, tier: number, cooled = false): number
   // Batas bawah supaya jurus kuat tidak keluar terlalu cepat: Serangan 2 minimal 2, Serangan 3 minimal 4.
   const min = tier === 1 ? 2 : 4;
   const score = Math.round(power(attack)) - (cooled ? 1 : 0);
-  return Math.max(min, attack.cost ?? Math.min(tier === 1 ? 3 : 6, tier === 1 ? score : score + 1));
+  return Math.max(min, attack.cost ?? Math.min(tier === 1 ? 4 : 8, score + 1));
 }

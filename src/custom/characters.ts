@@ -115,7 +115,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'tanjiro', piece: 'p', name: 'Tanjiro Kamado', anime: 'Demon Slayer', role: 'attacker',
     movement: tr('May also capture sideways (left/right).', 'Boleh menangkap ke samping kiri/kanan (selain serong depan).'),
     attacks: [
-      tr('Water Surface Slash — capture the target.', 'Tebasan Permukaan Air — tangkap target.'),
+      tr('Water Surface — capture the target.', 'Water Surface — tangkap target.'),
       tr('Water Wheel — roll through: capture the target and land 1 square beyond it, if empty.', 'Roda Air — berguling menembus: tangkap target lalu mendarat 1 petak di belakangnya, kalau kosong.'),
       tr('Dance of the Fire God — capture the target + the next enemy on the same line (max 1).', 'Tarian Dewa Api — tangkap target + musuh berikutnya di garis yang sama (maks 1).'),
     ],
@@ -136,18 +136,18 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'deku', piece: 'p', name: 'Izuku Midoriya', anime: 'My Hero Academia', role: 'attacker',
     movement: tr('Full Cowl: may advance 2 squares when not capturing.', 'Full Cowl: boleh maju 2 petak jika tidak menangkap.'),
     attacks: [
-      tr('Delaware Smash — Shoot the target 2 squares straight ahead.', 'Delaware Smash — Tembak target 2 petak lurus di depan tanpa pindah.'),
-      tr('Manchester Smash — capture the target + Push 1 adjacent enemy.', 'Manchester Smash — tangkap target + Dorong 1 musuh di sebelahnya.'),
+      tr('Full Cowl — capture the target.', 'Full Cowl — tangkap target.'),
+      tr('Delaware Smash — Shoot straight 3 squares + Push up to 2 enemies next to the target 1 square.', 'Delaware Smash — Tembak lurus 3 petak + Dorong maks 2 musuh di sebelah target 1 petak.'),
       tr('Detroit Smash — capture the target + the enemy behind it dies; Deku is Frozen 1 turn (injured).', 'Detroit Smash — tangkap target + musuh di belakangnya ikut mati; Deku Beku 1 giliran (tubuh cedera).'),
     ],
-    passive: tr("Hero's Heart: once per match, may swap places with the adjacent allied King.", 'Jiwa Pahlawan: 1× per pertandingan, boleh bertukar tempat dengan Raja sekutu yang berada di sebelahnya.'),
+    passive: tr('Hero\'s Heart: once per match, swaps places with the adjacent allied King (tap Deku, then the King).', 'Hati Pahlawan: 1× per pertandingan, tukar posisi dengan Raja sekutu di sebelahnya (ketuk Deku, lalu Rajanya).'),
     evolution: {
       id: 'deku_evo', name: 'Deku One For All 100%',
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares; may jump over 1 piece (Blackwhip).', 'Seperti Ratu, maks 3 petak; boleh melompati 1 bidak (Blackwhip).'),
       attacks: [
+        tr('Full Cowl 100% — capture the target.', 'Full Cowl 100% — tangkap target.'),
         tr('Blackwhip — Pull 1 enemy within 3 squares next to Deku.', 'Blackwhip — Tarik 1 musuh dalam 3 petak ke sebelah Deku.'),
-        tr('St. Louis Smash — Shoot a target 2 squares away.', 'St. Louis Smash — Tembak target berjarak 2.'),
         tr('United States of Smash — capture the target + up to 2 enemies in 3×3; Deku is Frozen 1 turn.', 'United States of Smash — tangkap target + maks 2 musuh di 3×3; Deku Beku 1 giliran.'),
       ],
       passive: tr('Danger Sense: Evade once per match.', 'Danger Sense: Mengelak 1× per pertandingan.'),
@@ -158,7 +158,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Little Kick — capture the target.', 'Tendangan Kecil — tangkap target.'),
-      tr('Heh! — capture the target; the opponent must announce which piece they will move next turn.', 'Heh! — tangkap target; lawan wajib menyebut bidak yang akan ia gerakkan di giliran berikutnya.'),
+      tr('Heh! — capture the target; every enemy next to it is Frozen 1 turn.', 'Heh! — tangkap target; semua musuh di sebelahnya Beku 1 giliran.'),
       tr('Waku Waku! — capture the target; 1 ally next to Anya gets a free step at once.', 'Waku Waku! — tangkap target; 1 sekutu di sebelah Anya langsung dapat 1 langkah gratis.'),
     ],
     passive: tr('Telepathy: immune to Illusion; adjacent enemies cannot use surprise effects (Death Note, Kyōka Suigetsu) on her.', 'Telepati: kebal Ilusi; musuh di sebelah Anya tidak bisa memakai efek kejutan (Death Note, Kyōka Suigetsu) padanya.'),
@@ -167,9 +167,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('1 square in any direction, or jump 2 squares straight.', '1 petak segala arah, atau lompat 2 petak lurus.'),
       attacks: [
-        tr('Bond Pounce — capture a target 2 squares straight.', 'Bond Menerjang — tangkap target 2 petak lurus.'),
-        tr('Prophecy — mark 1 empty square; an enemy that enters it next turn dies.', 'Ramalan — tandai 1 petak kosong; musuh yang masuk ke sana giliran berikutnya mati.'),
+        tr('Bond Woof — capture the target.', 'Borf Bond — tangkap target.'),
         tr('Stella Star — capture the target + give 1 ally a Shield.', 'Stella Star — tangkap target + beri Perisai ke 1 sekutu.'),
+        tr('Bond Prophecy — capture the target; every enemy in 3×3 around it is Frozen 2 turns.', 'Ramalan Bond — tangkap target; semua musuh di 3×3 sekitarnya Beku 2 giliran.'),
       ],
       passive: tr('Precognition: Evade twice per match.', 'Prekognisi: Mengelak 2× per pertandingan.'),
     },
@@ -178,9 +178,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'gon', piece: 'p', name: 'Gon Freecss', anime: 'Hunter x Hunter', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Jajanken: Rock — capture the target.', 'Jajanken: Batu (Gu) — tangkap target.'),
-      tr('Jajanken: Scissors — Shoot the target 2 squares straight ahead.', 'Jajanken: Gunting (Chi) — Tembak target 2 petak lurus di depan.'),
-      tr('Jajanken: Paper — capture the target + Push every adjacent enemy 1 square.', 'Jajanken: Kertas (Pa) — tangkap target + Dorong semua musuh di sebelahnya 1 petak.'),
+      tr('Fishing Rod — capture the target.', 'Fishing Rod — tangkap target.'),
+      tr('Jajanken: Scissors — dash up to 3 squares straight ahead and capture the target + the enemy right behind it.', 'Jajanken: Gunting (Chi) — melesat sampai 3 petak lurus ke depan, tangkap target + musuh tepat di belakangnya.'),
+      tr('Jajanken: Rock — capture the target + Push every adjacent enemy 1 square.', 'Jajanken: Batu (Gu) — tangkap target + Dorong semua musuh di sebelahnya 1 petak.'),
     ],
     passive: tr('Wild Instinct: enemy Pawns cannot capture him diagonally (only from the front).', 'Insting Liar: tidak bisa ditangkap Pion musuh dari serong (hanya dari depan).'),
     evolution: {
@@ -188,9 +188,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank. OR allied Killua dies.', 'Mencapai baris terakhir. ATAU Killua sekutu mati.'),
       movement: tr('Like a Rook with no range limit + 1 square diagonally.', 'Seperti Benteng tanpa batas jarak + 1 petak diagonal.'),
       attacks: [
+        tr('Nen Strike — capture the target.', 'Nen Strike — tangkap target.'),
+        tr('Jajanken: Paper — Shoot straight 5 squares + Push every enemy next to the target 2 squares.', 'Jajanken: Kertas (Pa) — Tembak lurus 5 petak + Dorong semua musuh di sebelah target 2 petak.'),
         tr('Giant Rock — capture the target; every enemy (not the King) in 3×3 dies.', 'Gu Raksasa — tangkap target + semua musuh (bukan Raja) di 3×3 mati.'),
-        tr('Same as 1.', 'Sama seperti 1.'),
-        tr('Same as 1.', 'Sama seperti 1.'),
       ],
       passive: tr('Price of the Vow: 3 turns after evolving, Adult Gon dies (cannot be prevented).', 'Harga Sumpah: setelah 3 giliran sejak evolusi, Gon Dewasa mati (tidak bisa dicegah).'),
     },
@@ -201,7 +201,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     attacks: [
       tr('Divergent Fist — capture the target.', 'Divergent Fist — tangkap target.'),
       tr('Black Flash — capture the target; next turn Yuji may move twice.', 'Black Flash — tangkap target; giliran berikutnya Yuji boleh gerak 2 kali.'),
-      tr('Manji Kick — capture the target + Push 1 adjacent enemy 2 squares.', 'Manji Kick — tangkap target + Dorong 1 musuh di sebelahnya 2 petak.'),
+      tr('Manji Kick — capture the target + Push up to 2 adjacent enemies 2 squares.', 'Manji Kick — tangkap target + Dorong maks 2 musuh di sebelahnya 2 petak.'),
     ],
     passive: tr("Sukuna's Vessel: immune to poison/Burn.", 'Wadah Sukuna: kebal racun/Bakar.'),
     evolution: {
@@ -209,9 +209,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Chained Black Flash — capture, then capture 1 more adjacent enemy.', 'Black Flash Beruntun — tangkap lalu boleh tangkap lagi 1 musuh di sebelahnya.'),
-        tr('Shrine — Shoot diagonally 3 squares.', 'Shrine — Tembak diagonal 3 petak.'),
-        tr("Yuji's Domain — every enemy in 3×3 around Yuji is Frozen 2 turns.", 'Domain Yuji — semua musuh di 3×3 sekitar Yuji Beku 2 giliran.'),
+        tr('Cursed Fist — capture the target.', 'Cursed Fist — tangkap target.'),
+        tr('Shrine — Shoot up to 4 squares in any direction + 1 enemy next to the target dies.', 'Shrine — Tembak maks 4 petak ke segala arah + 1 musuh di sebelah target ikut mati.'),
+        tr('Domain Expansion — every enemy in 5×5 around Yuji is Frozen 2 turns.', 'Domain Expansion — semua musuh di 5×5 sekitar Yuji Beku 2 giliran.'),
       ],
       passive: tr('Tough Soul: survives 1 capture and steps back 1 square (once).', 'Jiwa Tahan Banting: jika ditangkap, bertahan 1× dan mundur 1 petak (sekali).'),
     },
@@ -220,19 +220,19 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'ichigo', piece: 'p', name: 'Ichigo Kurosaki', anime: 'Bleach', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Zangetsu Slash — capture the target.', 'Tebasan Zangetsu — tangkap target.'),
-      tr('Getsuga Tenshō — Shoot straight ahead 3 squares.', 'Getsuga Tenshō — Tembak lurus ke depan 3 petak.'),
-      tr('Bankai Tensa Zangetsu — capture the target, then move 2 more squares straight.', 'Bankai Tensa Zangetsu — tangkap target lalu gerak lagi 2 petak lurus.'),
+      tr('Zangetsu — capture the target.', 'Zangetsu — tangkap target.'),
+      tr('Getsuga Tenshō — Fire straight ahead 3 squares, piercing up to 2 enemies.', 'Getsuga Tenshō — Tembak lurus ke depan 3 petak, menembus sampai 2 musuh.'),
+      tr('Bankai Tensa Zangetsu — flash up to 4 squares to a target, cutting every enemy on the way.', 'Bankai Tensa Zangetsu — melesat sampai 4 petak ke target, menebas semua musuh di jalurnya.'),
     ],
-    passive: tr('Inner Hollow: if 2 allies die in a row, his next move may be 2 squares.', 'Hollow Dalam: jika 2 sekutu mati berurutan, langkah berikutnya Ichigo boleh 2 petak.'),
+    passive: tr('Inner Hollow: if 2 allies die in a row, his next forward move may be 2 squares (no capture).', 'Hollow Batin: kalau 2 sekutu gugur beruntun, gerak maju berikutnya boleh 2 petak (tanpa menangkap).'),
     evolution: {
       id: 'ichigo_evo', name: tr('Ichigo Hollow Form (Vasto Lorde)', 'Ichigo Mode Hollow (Vasto Lorde)'),
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 4 squares.', 'Seperti Ratu, maks 4 petak.'),
       attacks: [
-        tr('Cero — Shoot straight 5 squares.', 'Cero — Tembak lurus 5 petak.'),
-        tr('Sonído — capture, then teleport to an empty square within 2.', 'Sonído — tangkap lalu teleport ke petak kosong dalam 2 petak.'),
-        tr('Black Getsuga — capture every enemy (not the King) on a straight line of 3 squares.', 'Getsuga Hitam — tangkap semua musuh (bukan Raja) dalam garis lurus 3 petak.'),
+        tr('Hollow Zangetsu — capture the target.', 'Hollow Zangetsu — tangkap target.'),
+        tr('Cero — Fire straight 5 squares, piercing up to 3 enemies.', 'Cero — Tembak lurus 5 petak, menembus sampai 3 musuh.'),
+        tr('Black Getsuga — fire straight 4 squares; the blast also kills every enemy (not the King) around the target.', 'Getsuga Hitam — tembak lurus 4 petak; ledakannya juga membunuh semua musuh (bukan Raja) di sekitar target.'),
       ],
       passive: tr('Wild Hollow: cannot receive Shields or ally effects.', 'Hollow Liar: tidak bisa diberi Perisai/efek sekutu.'),
     },
@@ -241,9 +241,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'asta', piece: 'p', name: 'Asta', anime: 'Black Clover', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Demon-Slayer Sword — capture the target.', 'Pedang Penebas Iblis — tangkap target.'),
+      tr('Demon-Slayer Sword — capture the target.', 'Demon-Slayer Sword — tangkap target.'),
       tr('Anti-Magic — capture the target + remove every effect (Shield/Freeze) in 3×3.', 'Anti-Sihir — tangkap target + hapus semua efek (Perisai/Beku) di 3×3.'),
-      tr('Black Divider — capture the target + Shoot 1 square behind it.', 'Black Divider — tangkap target + Tembak 1 petak di belakangnya.'),
+      tr('Black Divider — Shoot straight 4 squares, piercing 2 pieces.', 'Black Divider — Tembak lurus 4 petak, tembus 2 bidak.'),
     ],
     passive: tr('No Magic: immune to Freeze and Mind Control.', 'Tanpa Sihir: kebal Beku dan Kontrol Pikiran.'),
     evolution: {
@@ -251,9 +251,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Knight, or 2 squares in any direction.', 'Seperti Kuda atau 2 petak ke segala arah.'),
       attacks: [
-        tr('Black Meteorite — capture the target from above (jumping).', 'Black Meteorite — tangkap target dari atas (melompat).'),
-        tr("Magic Nullifier — remove 1 enemy's Passive forever.", 'Pembatal Sihir — hapus Pasif 1 musuh selamanya.'),
-        tr('Devil Union Slash — capture the target + 1 adjacent enemy.', 'Devil Union Slash — tangkap target + 1 musuh di sebelahnya.'),
+        tr('Devil Union — capture the target.', 'Devil Union — tangkap target.'),
+        tr('Black Meteorite — leap up to 3 squares onto the target + 1 adjacent enemy dies.', 'Black Meteorite — lompat maks 3 petak ke target + 1 musuh di sebelahnya ikut mati.'),
+        tr('Black Divider: Origin — Shoot straight in any direction with no limit, piercing 2 pieces.', 'Black Divider: Origin — Tembak lurus segala arah tanpa batas, tembus 2 bidak.'),
       ],
       passive: tr('Total Anti-Magic: immune to every enemy effect (only dies by capture).', 'Anti-Sihir Total: kebal semua efek musuh (hanya bisa mati lewat tangkapan).'),
     },
@@ -263,8 +263,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Rev Rev — capture the target.', 'Rev Rev — tangkap target.'),
-      tr('Chain Saw — capture the target, then Pull 1 enemy within 2 squares.', 'Gergaji Rantai — tangkap target, lalu Tarik 1 musuh dalam 2 petak.'),
-      tr('Feral Mode — capture the target + may capture 1 more adjacent enemy at once.', 'Mode Liar — tangkap target + boleh langsung tangkap 1 lagi di sebelahnya.'),
+      tr('Chain Reel — Pull an enemy within 3 squares, then capture it.', 'Gulungan Rantai — Tarik musuh dalam 3 petak lalu tangkap.'),
+      tr('Feral Mode — capture the target + up to 2 enemies next to it.', 'Mode Liar — tangkap target + maks 2 musuh di sebelahnya.'),
     ],
     passive: tr('Back to Life: once per match, if captured while an enemy Pawn has fallen, Denji returns on his home square.', 'Hidup Kembali: 1× per pertandingan, jika ditangkap dan ada Pion musuh mati, Denji bangkit di petak awalnya.'),
     evolution: {
@@ -272,8 +272,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank. OR Denji has already revived.', 'Mencapai baris terakhir. ATAU Denji pernah bangkit.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Hell Chain — Pull an enemy within 4 squares, then capture it.', 'Rantai Neraka — Tarik musuh dalam 4 petak lalu tangkap.'),
-        tr("Devil Eater — the victim is erased from the opponent's roster (cannot be revived).", 'Pemakan Iblis — korban dihapus dari daftar karakter lawan (tidak bisa dihidupkan).'),
+        tr('Chainsaw Man — capture the target.', 'Chainsaw Man — tangkap target.'),
+        tr('Hell Chain — Pull an enemy within 4 squares, then capture it; it cannot be revived.', 'Rantai Neraka — Tarik musuh dalam 4 petak lalu tangkap; tidak bisa dihidupkan.'),
         tr('Rampage — capture the target + every enemy (not the King) next to it.', 'Amukan — tangkap target + semua musuh (bukan Raja) yang bersebelahan dengannya.'),
       ],
       passive: tr('Hero of Hell: if captured, returns on your back rank (once).', 'Hero of Hell: jika ditangkap, bangkit di baris belakang sekutu (1×).'),
@@ -283,8 +283,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'natsu', piece: 'p', name: 'Natsu Dragneel', anime: 'Fairy Tail', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr("Fire Dragon's Fist — capture the target.", 'Tinju Naga Api — tangkap target.'),
-      tr("Fire Dragon's Roar — Shoot straight 2 squares + Burn the target.", 'Raungan Naga Api — Tembak lurus 2 petak + target Bakar.'),
+      tr('Fire Dragon\'s Fist — capture the target.', 'Tinju Naga Api — tangkap target.'),
+      tr('Fire Dragon\'s Roar — Shoot straight 3 squares, Burn the target.', 'Raungan Naga Api — Tembak lurus 3 petak, target Bakar.'),
       tr('Crimson Lotus: Exploding Flame Blade — capture the target + every adjacent enemy is Burned.', 'Teknik Rahasia: Pedang Api Teratai — tangkap target + semua musuh di sebelahnya Bakar.'),
     ],
     passive: tr('Fire Eater: immune to Burn.', 'Pemakan Api: kebal Bakar.'),
@@ -293,8 +293,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Crimson Lotus — capture the target + 1 adjacent enemy dies.', 'Crimson Lotus — tangkap target + 1 musuh di sebelahnya mati.'),
-        tr("Dragon's Roar — Shoot straight 5 squares.", 'Raungan Naga — Tembak lurus 5 petak.'),
+        tr('Dragon Force Fist — capture the target.', 'Tinju Dragon Force — tangkap target.'),
+        tr('Dragon\'s Roar — Shoot straight 5 squares + Burn up to 2 enemies next to the target.', 'Raungan Naga — Tembak lurus 5 petak + Bakar maks 2 musuh di sebelah target.'),
         tr('Dragon Slayer — capture the target; every enemy in 3×3 is Burned.', 'Dragon Slayer — tangkap target; semua musuh di 3×3 Bakar.'),
       ],
       passive: tr('Dragon Fire: any enemy that captures Natsu is Burned too.', 'Api Naga: setiap musuh yang menangkap Natsu ikut Bakar.'),
@@ -304,9 +304,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'armin', piece: 'p', name: 'Armin Arlert', anime: 'Attack on Titan', role: 'controller',
     movement: tr('May step back 1 square (without capturing).', 'Boleh mundur 1 petak (bukan menangkap).'),
     attacks: [
-      tr('ODM Slash — capture the target.', 'Tebasan ODM — tangkap target.'),
-      tr('Bait — capture the target; the nearest enemy must move toward Armin next turn if it can.', 'Umpan — tangkap target; 1 musuh terdekat wajib bergerak ke arah Armin di giliran berikutnya jika bisa.'),
-      tr("Crazy Plan — capture the target, then swap 2 allies' positions.", 'Rencana Gila — tangkap target lalu tukar posisi 2 sekutu.'),
+      tr('ODM Gear — capture the target.', 'ODM Gear — tangkap target.'),
+      tr('Signal Flare — capture the target; 1 enemy is Pulled toward Armin (within 3 squares).', 'Suar Umpan — tangkap target; 1 musuh terTarik ke arah Armin (dalam 3 petak).'),
+      tr('Crazy Plan — capture the target; up to 2 enemies next to it are Frozen 1 turn.', 'Rencana Gila — tangkap target; maks 2 musuh di sebelahnya Beku 1 giliran.'),
     ],
     passive: tr('Strategist: the opponent cannot use a King Ability on the turn after Armin captures.', 'Ahli Strategi: lawan tidak bisa memakai Kemampuan Raja di giliran setelah Armin menangkap.'),
     evolution: {
@@ -314,9 +314,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('1 square in any direction (slow).', '1 petak segala arah (lambat).'),
       attacks: [
+        tr('Colossal Stomp — capture the target.', 'Injakan Kolosal — tangkap target.'),
         tr('Scalding Steam — every enemy in 3×3 is Frozen 1 turn.', 'Uap Panas — semua musuh di 3×3 Beku 1 giliran.'),
-        tr('Stomp — capture the target.', 'Injak — tangkap target.'),
-        tr('Transformation Blast — Armin dies and every piece (enemy & ally, not Kings) in 5×5 dies too.', 'Ledakan Transformasi — Armin mati, semua bidak (musuh & sekutu, bukan Raja) di 5×5 ikut mati.'),
+        tr('Transformation Blast — Armin dies, and every piece (enemy & ally, not Kings) in 5×5 dies with him.', 'Ledakan Transformasi — Armin mati, semua bidak (musuh & sekutu, bukan Raja) di 5×5 ikut mati.'),
       ],
       passive: tr('Giant: cannot be captured by Pawns.', 'Raksasa: tidak bisa ditangkap Pion.'),
     },
@@ -325,9 +325,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'zenitsu', piece: 'p', name: 'Zenitsu Agatsuma', anime: 'Demon Slayer', role: 'assassin',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
+      tr('Nichirin Blade — capture the target.', 'Pedang Nichirin — tangkap target.'),
       tr('Thunderclap and Flash — capture a target up to 3 squares straight ahead (dash).', 'Kilat Petir (Hekireki Issen) — tangkap target 3 petak lurus di depan (melesat).'),
-      tr('Sixfold — capture the target, then return to the starting square.', 'Six-Fold — tangkap target lalu kembali ke petak asal.'),
-      tr('Godspeed — capture 2 enemies in a row on a straight line.', 'Godspeed — tangkap 2 musuh berurutan dalam garis lurus.'),
+      tr('Sixfold — dash up to 4 squares straight ahead; every enemy on the path is captured.', 'Six-Fold — melesat 4 petak lurus ke depan; semua musuh di jalurnya tertangkap.'),
     ],
     passive: tr('Sleep Fighting: may only capture if he did not move the previous turn.', 'Tidur Tempur: hanya bisa menangkap jika tidak bergerak di giliran sebelumnya.'),
     evolution: {
@@ -335,9 +335,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Bishop with no limit + 1 square straight.', 'Seperti Gajah tanpa batas + 1 petak lurus.'),
       attacks: [
-        tr('Honoikazuchi no Kami — capture a target at any distance on a diagonal, passing over pieces.', 'Honoikazuchi no Kami — tangkap target sejauh apa pun di diagonal, melewati bidak.'),
-        tr('Same as 1.', 'Sama seperti 1.'),
-        tr('Same as 1.', 'Sama seperti 1.'),
+        tr('Honoikazuchi — capture the target.', 'Honoikazuchi — tangkap target.'),
+        tr('Godspeed — capture the target, then act once more.', 'Godspeed — tangkap target, lalu boleh bertindak sekali lagi.'),
+        tr('Flaming Thunder God — dash in any direction, no range limit; every enemy on the path is captured.', 'Dewa Api Petir — melesat ke segala arah tanpa batas; semua musuh di jalurnya tertangkap.'),
       ],
       passive: tr('Godlike Speed: Evade once per match.', 'Kecepatan Dewa: Mengelak 1× per pertandingan.'),
     },
@@ -346,7 +346,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'lee', piece: 'p', name: 'Rock Lee', anime: 'Naruto', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Leaf Whirlwind — capture the target.', 'Konoha Senpū — tangkap target.'),
+      tr('Konoha Senpu — capture the target.', 'Konoha Senpū — tangkap target.'),
       tr('Primary Lotus — capture the target + Push the enemy behind it 2 squares.', 'Lotus Utama — tangkap target + Dorong musuh di belakangnya 2 petak.'),
       tr('Reverse Lotus — capture 2 enemies in a row; Lee is Frozen 1 turn.', 'Lotus Belakang — tangkap 2 musuh berturut-turut; Lee Beku 1 giliran.'),
     ],
@@ -356,9 +356,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 4 squares.', 'Seperti Ratu, maks 4 petak.'),
       attacks: [
-        tr('Morning Peacock — capture the target + 1 adjacent enemy.', 'Morning Peacock — tangkap target + 1 musuh di sebelahnya.'),
-        tr('Gate Fist — capture, then move again.', 'Tinju Gerbang — tangkap lalu gerak lagi.'),
-        tr('Daytime Tiger — capture every enemy (not the King) on a straight line of 3 squares; Lee is Frozen 2 turns.', 'Hirudora — tangkap semua musuh (bukan Raja) dalam garis lurus 3 petak; Lee Beku 2 giliran.'),
+        tr('Gate Punch — capture the target.', 'Tinju Gerbang — tangkap target.'),
+        tr('Morning Peacock — capture the target + 1 adjacent enemy, then move again.', 'Morning Peacock — tangkap target + 1 musuh di sebelahnya, lalu gerak lagi.'),
+        tr('Hirudora — capture every enemy (not the King) on a straight line of 3 squares; Lee is Frozen 2 turns.', 'Hirudora — tangkap semua musuh (bukan Raja) dalam garis lurus 3 petak; Lee Beku 2 giliran.'),
       ],
       passive: tr('Body Limit: 5 turns after evolving, he turns back into a Pawn.', 'Batas Tubuh: setelah 5 giliran sejak evolusi, kembali ke wujud Pion.'),
     },
@@ -367,19 +367,19 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'gohan', piece: 'p', name: 'Son Gohan', anime: 'Dragon Ball', role: 'shooter',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Ki Punch — capture the target.', 'Pukulan Ki — tangkap target.'),
-      tr('Masenko — Shoot straight 3 squares.', 'Masenko — Tembak lurus 3 petak.'),
-      tr('Father-Son Kamehameha — Shoot straight 5 squares; if allied Goku is alive, it pierces 2 enemies.', 'Kamehameha Ayah-Anak — Tembak lurus 5 petak; jika Goku sekutu masih hidup, tembus 2 musuh.'),
+      tr('Ki Punch — capture the target.', 'Ki Punch — tangkap target.'),
+      tr('Masenko — Shoot straight 3 squares + Push 1 enemy behind the target.', 'Masenko — Tembak lurus 3 petak + Dorong 1 musuh di belakang target.'),
+      tr('Father-Son Kamehameha — Shoot straight 5 squares, piercing 2 pieces.', 'Kamehameha Ayah-Anak — Tembak lurus 5 petak, tembus 2 bidak.'),
     ],
-    passive: tr("Hidden Rage: if an adjacent ally is captured, Gohan's next attack is Attack 3 at once.", 'Amarah Tersembunyi: jika sekutu di sebelahnya ditangkap, langkah berikutnya Gohan langsung pakai Serangan 3.'),
+    passive: tr('Hidden Rage: if an adjacent ally is captured, Gohan\'s next Attack 3 costs no energy.', 'Amarah Terpendam: kalau sekutu di sebelahnya ditangkap, Serangan 3 Gohan berikutnya tanpa energi.'),
     evolution: {
       id: 'gohan_evo', name: 'Gohan Beast',
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 4 squares.', 'Seperti Ratu, maks 4 petak.'),
       attacks: [
-        tr('Special Beam Cannon — Shoot straight with no limit, piercing 1 piece.', 'Special Beam Cannon — Tembak lurus tanpa batas, tembus 1 bidak.'),
-        tr('Beast Masenko — Shoot a 3×3 area at the end of a 3-square line.', 'Masenko Beast — Tembak 3×3 di ujung garis 3 petak.'),
-        tr('Rage Burst — capture the target + every enemy (not the King) next to Gohan.', 'Ledakan Amarah — tangkap target + semua musuh (bukan Raja) di sebelah Gohan.'),
+        tr('Beast Strike — capture the target.', 'Beast Strike — tangkap target.'),
+        tr('Makankosappo — Shoot straight with no limit, piercing 2 pieces.', 'Makankosappo — Tembak lurus tanpa batas, tembus 2 bidak.'),
+        tr('Beast Cannon — Shoot straight 5 squares; the blast captures every enemy (not the King) in 3×3 around the target.', 'Beast Cannon — Tembak lurus 5 petak; ledakannya menangkap semua musuh (bukan Raja) di 3×3 sekitar target.'),
       ],
       passive: tr('Unlimited Potential: immune to Freeze.', 'Potensi Tak Terbatas: kebal Beku.'),
     },
@@ -389,8 +389,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Vorpal Strike — capture the target.', 'Vorpal Strike — tangkap target.'),
-      tr('Switch — capture the target, then swap places with 1 adjacent ally.', 'Switch — tangkap target lalu tukar posisi dengan 1 sekutu di sebelahnya.'),
-      tr('Starburst Stream — capture the target, then may capture 1 more adjacent enemy.', 'Starburst Stream — tangkap target, lalu boleh tangkap 1 musuh lagi yang bersebelahan.'),
+      tr('Horizontal Square — capture the target, then Kirito may move once more.', 'Horizontal Square — tangkap target, lalu Kirito boleh bergerak sekali lagi.'),
+      tr('Starburst Stream — capture the target + up to 2 enemies next to it.', 'Starburst Stream — tangkap target + maks 2 musuh di sebelahnya.'),
     ],
     passive: tr('Beater: an enemy Pawn that captures Kirito can never evolve.', 'Beater: Pion musuh yang menangkap Kirito tidak bisa berevolusi.'),
     evolution: {
@@ -398,9 +398,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Knight, or like a Bishop up to 2 squares.', 'Seperti Kuda atau Gajah maks 2 petak.'),
       attacks: [
-        tr('Starburst Stream — capture 2 adjacent enemies at once.', 'Starburst Stream — tangkap 2 musuh bersebelahan sekaligus.'),
-        tr('The Eclipse — capture the target + Push every surrounding enemy.', 'The Eclipse — tangkap target + Dorong semua musuh di sekitar.'),
-        tr('System Authority — remove 1 Passive from an adjacent enemy.', 'Kekuatan Sistem — hapus 1 Pasif musuh di sebelahnya.'),
+        tr('Double Circular — capture the target.', 'Double Circular — tangkap target.'),
+        tr('Starburst Stream — capture the target + up to 2 enemies next to it.', 'Starburst Stream — tangkap target + maks 2 musuh di sebelahnya.'),
+        tr('The Eclipse — capture the target + every enemy around it; Kirito is Frozen 1 turn.', 'The Eclipse — tangkap target + semua musuh di sekitarnya; Kirito Beku 1 giliran.'),
       ],
       passive: tr('Player Respawn: once per match, returns to the home square after 3 turns.', 'Respawn Pemain: 1× per pertandingan, bangkit di petak awal setelah 3 giliran.'),
     },
@@ -410,8 +410,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Small-Big: may move 1 square in any direction (without capturing).', 'Kecil-Besar: boleh bergerak 1 petak segala arah (tanpa menangkap).'),
     attacks: [
       tr('Demon Kick — capture the target.', 'Tendangan Iblis — tangkap target.'),
-      tr('Blood Demon Art — capture the target; the Burn spreads to 1 adjacent enemy.', 'Blood Demon Art — tangkap target; target Bakar menyebar ke 1 musuh di sebelahnya.'),
-      tr('Exploding Blood — capture the target; every ally next to Nezuko is immune to Burn and gets a Shield for 1 turn.', 'Darah Peledak — tangkap target; semua sekutu di sebelah Nezuko kebal Bakar & dapat Perisai 1 giliran.'),
+      tr('Blood Demon Art — capture the target; the fire spreads and Burns 1 enemy next to it.', 'Blood Demon Art — tangkap target; apinya menjalar, Bakar 1 musuh di sebelahnya.'),
+      tr('Exploding Blood — capture the target; allies next to Nezuko get a Shield for 1 turn.', 'Darah Peledak — tangkap target; sekutu di sebelah Nezuko dapat Perisai 1 giliran.'),
     ],
     passive: tr("Brother's Guard: while next to allied Tanjiro, Tanjiro cannot be captured by Pawns.", 'Penjaga Kakak: jika Tanjiro sekutu ada di sebelahnya, Tanjiro kebal tangkapan Pion.'),
     evolution: {
@@ -419,9 +419,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a King + jump 2 squares.', 'Seperti Raja + lompat 2 petak.'),
       attacks: [
-        tr('Crimson Blood Flame — every enemy in 3×3 is Burned.', 'Darah Api Merah — semua musuh di 3×3 Bakar.'),
         tr('Demon Claw — capture the target.', 'Cakar Iblis — tangkap target.'),
-        tr('Conquering the Sun — immune to every effect for 3 turns.', 'Penaklukan Matahari — kebal semua efek 3 giliran.'),
+        tr('Crimson Blood Fire — every enemy in 3×3 is Burned.', 'Darah Api Merah — semua musuh di 3×3 Bakar.'),
+        tr('Sun Conquest — immune to every effect for 3 turns.', 'Penaklukan Matahari — kebal semua efek 3 giliran.'),
       ],
       passive: tr('Demon Regeneration: survives 1 capture and steps back 1 square.', 'Regenerasi Iblis: bertahan dari 1 tangkapan, pindah 1 petak mundur.'),
     },
@@ -431,8 +431,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Shannaro! — capture the target.', 'Shannaro! — tangkap target.'),
-      tr('Earth-Splitting Fist — capture the target + every adjacent enemy is Frozen 1 turn.', 'Tinju Pemecah Tanah — tangkap target + semua musuh di sebelahnya Beku 1 giliran.'),
-      tr('Medical Ninjutsu — capture the target, then revive 1 fallen allied Pawn next to Sakura.', 'Ninjutsu Medis — tangkap target, lalu hidupkan 1 Pion sekutu yang mati di sebelah Sakura.'),
+      tr('Ground Smash — capture the target + every enemy next to it is Frozen 1 turn.', 'Tinju Pemecah Tanah — tangkap target + semua musuh di sebelahnya Beku 1 giliran.'),
+      tr('Medical Ninjutsu — capture the target, then revive 1 dead allied Pawn next to Sakura.', 'Ninjutsu Medis — tangkap target, lalu hidupkan 1 Pion sekutu yang mati di sebelah Sakura.'),
     ],
     passive: tr('Medic: allies next to Sakura are immune to Burn.', 'Medis: sekutu di sebelah Sakura kebal Bakar.'),
     evolution: {
@@ -440,9 +440,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 2 squares.', 'Seperti Ratu, maks 2 petak.'),
       attacks: [
-        tr('Byakugō Punch — capture the target + 1 adjacent enemy.', 'Pukulan Byakugō — tangkap target + 1 musuh di sebelahnya.'),
-        tr('Creation Rebirth — revive 1 allied piece (not the Queen) on its home square.', 'Regenerasi Ciptaan — hidupkan 1 bidak sekutu (bukan Ratu) di petak awal.'),
-        tr('Hundred Healings Strike — every enemy in 3×3 is Pushed 2 squares.', 'Hantaman Seratus Tanda — semua musuh di 3×3 terDorong 2 petak.'),
+        tr('Byakugo Punch — capture the target.', 'Pukulan Byakugō — tangkap target.'),
+        tr('Creation Rebirth — revive 1 allied piece (not the Queen) on its start square.', 'Regenerasi Ciptaan — hidupkan 1 bidak sekutu (bukan Ratu) di petak awal.'),
+        tr('Hundred Strike — capture the target + 1 enemy next to it.', 'Hantaman Seratus Tanda — tangkap target + 1 musuh di sebelahnya.'),
       ],
       passive: tr('Byakugō: survives 1 capture.', 'Byakugō: bertahan dari 1 tangkapan.'),
     },
@@ -452,8 +452,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Morning Star — capture the target.', 'Morning Star — tangkap target.'),
-      tr('El Huma — Shoot 2 squares + Freeze the target.', 'El Huma — Tembak 2 petak + target Beku.'),
-      tr('Oni Swing — capture the target + Push every adjacent enemy.', 'Ayunan Oni — tangkap target + Dorong semua musuh di sebelahnya.'),
+      tr('El Huma — Shoot 2 squares + the target is Frozen.', 'El Huma — Tembak 2 petak + target Beku.'),
+      tr('Oni Swing — capture the target + Push every enemy next to it.', 'Ayunan Oni — tangkap target + Dorong semua musuh di sebelahnya.'),
     ],
     passive: tr('For Subaru: if allied Subaru next to her is about to be captured, Rem may take his place (Rem dies).', 'Untuk Subaru: jika Subaru sekutu di sebelahnya akan ditangkap, Rem boleh menggantikan (Rem yang mati).'),
     evolution: {
@@ -461,11 +461,11 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Oni Rampage — capture the target + 1 adjacent enemy.', 'Amukan Oni — tangkap target + 1 musuh di sebelahnya.'),
+        tr('Oni Rampage — capture the target.', 'Amukan Oni — tangkap target.'),
         tr('Al Huma — every enemy on a straight line of 3 squares is Frozen 2 turns.', 'Al Huma — semua musuh di garis lurus 3 petak Beku 2 giliran.'),
-        tr('Flail Chain — Pull an enemy within 4 squares, then capture it.', 'Rantai Gada — Tarik musuh dalam 4 petak lalu tangkap.'),
+        tr('Chain Mace — Pull an enemy within 4 squares, capture it + 1 enemy next to it.', 'Rantai Gada — Tarik musuh dalam 4 petak, tangkap + 1 musuh di sebelahnya.'),
       ],
-      passive: tr('Oni Awakening: each time an ally dies, Rem gets +1 move range (max 5).', 'Kebangkitan Oni: tiap kali sekutu mati, Rem +1 jarak gerak (maks 5).'),
+      passive: tr('Oni Awakening: whenever an ally falls, Rem gets a Shield for 1 turn.', 'Kebangkitan Oni: tiap sekutu gugur, Rem dapat Perisai 1 giliran.'),
     },
   },
   {
@@ -474,7 +474,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     attacks: [
       tr('Stiletto Stab — capture the target.', 'Tusukan Stiletto — tangkap target.'),
       tr('Thorn Kick — capture the target + Push 1 enemy.', 'Tendangan Duri — tangkap target + Dorong 1 musuh.'),
-      tr('Silent Kill — capture the target without moving (stays on her square).', 'Pembunuhan Senyap — tangkap target tanpa berpindah (tetap di petak).'),
+      tr('Silent Assassination — capture the target without moving (stay on your square).', 'Pembunuhan Senyap — tangkap target tanpa berpindah (tetap di petak).'),
     ],
     passive: tr('Disguise: cannot be targeted by Shoot effects from more than 2 squares away.', 'Penyamaran: tidak bisa ditarget efek jarak jauh (Tembak) dari lebih dari 2 petak.'),
     evolution: {
@@ -482,9 +482,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Knight, or 1 square in any direction.', 'Seperti Kuda atau 1 petak segala arah.'),
       attacks: [
-        tr('Night Thorn — capture a target from Knight distance.', 'Duri Malam — tangkap target dari jarak Kuda.'),
-        tr('Dagger Dance — capture 2 adjacent enemies.', 'Tarian Belati — tangkap 2 musuh di sebelahnya.'),
-        tr('Perfect Kill — the victim can never be revived.', 'Pembunuhan Sempurna — korban tidak bisa dihidupkan.'),
+        tr('Night Thorn — capture the target.', 'Duri Malam — tangkap target.'),
+        tr('Dagger Dance — capture 2 adjacent enemies; they cannot be revived.', 'Tarian Belati — tangkap 2 musuh di sebelahnya; korban tidak bisa dihidupkan.'),
+        tr('Perfect Assassination — capture a target a Knight move away, then move once more.', 'Pembunuhan Sempurna — tangkap target dari jarak Kuda, lalu boleh bergerak sekali lagi.'),
       ],
       passive: tr('Shadow: Evade once per match.', 'Bayangan: Mengelak 1× per pertandingan.'),
     },
@@ -493,18 +493,18 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'hinata', piece: 'p', name: 'Hinata Hyūga', anime: 'Naruto', role: 'controller',
     movement: tr('Byakugan: may capture up to 2 squares straight ahead (sees through).', 'Byakugan: boleh menangkap ke depan sejauh 2 petak (melihat tembus).'),
     attacks: [
-      tr('Gentle Fist — capture the target.', 'Jūken — tangkap target.'),
-      tr('Eight Trigrams 64 Palms — capture the target; adjacent enemies are Frozen 1 turn.', 'Delapan Trigram 64 Telapak — tangkap target; musuh di sebelahnya Beku 1 giliran.'),
-      tr('Twin Lion Fists — capture 2 enemies at front-left and front-right at once.', 'Tinju Singa Kembar — tangkap 2 musuh di depan kiri & kanan sekaligus.'),
+      tr('Juken — capture the target.', 'Jūken — tangkap target.'),
+      tr('Eight Trigrams Sixty-Four Palms — capture the target; adjacent enemies are Frozen 1 turn.', 'Delapan Trigram 64 Telapak — tangkap target; musuh di sebelahnya Beku 1 giliran.'),
+      tr('Twin Lion Fists — capture 2 enemies front-left & front-right at once.', 'Tinju Singa Kembar — tangkap 2 musuh di depan kiri & kanan sekaligus.'),
     ],
-    passive: tr('Byakugan: immune to Illusion; sees enemy marks and traps.', 'Byakugan: kebal Ilusi; melihat petak tanda/jebakan musuh.'),
+    passive: tr('Byakugan: immune to Illusion; sees everything the enemy hides.', 'Byakugan: kebal Ilusi; melihat semua yang disembunyikan lawan.'),
     evolution: {
       id: 'hinata_evo', name: tr('Hinata Twin Lions (Full Byakugan)', 'Hinata Singa Kembar (Mode Byakugan Penuh)'),
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 2 squares.', 'Seperti Ratu, maks 2 petak.'),
       attacks: [
-        tr('Rotation — every enemy next to Hinata is Pushed 2 squares.', 'Rotasi Kaiten — semua musuh di sebelah Hinata terDorong 2 petak.'),
-        tr('Air Palm — Shoot 3 squares.', 'Telapak Udara — Tembak 3 petak.'),
+        tr('Gentle Step — capture the target.', 'Langkah Lembut — tangkap target.'),
+        tr('Air Palm — Shoot 3 squares; Hinata gets a Shield for 1 turn.', 'Telapak Udara — Tembak 3 petak; Hinata dapat Perisai 1 giliran.'),
         tr('Full Twin Lions — capture 2 adjacent enemies.', 'Singa Kembar Penuh — tangkap 2 musuh di sebelahnya.'),
       ],
       passive: tr("Naruto's Guardian: gets a Shield while allied Naruto is within 2 squares.", 'Pelindung Naruto: jika Naruto sekutu ada dalam 2 petak, Hinata dapat Perisai.'),
@@ -516,7 +516,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     attacks: [
       tr('Divine Dogs — capture the target.', 'Divine Dogs — tangkap target.'),
       tr('Nue — Shoot diagonally 2 squares.', 'Nue — Tembak diagonal 2 petak.'),
-      tr('Max Elephant — capture the target + Push every adjacent enemy.', 'Max Elephant — tangkap target + Dorong semua musuh di sebelahnya.'),
+      tr('Max Elephant — capture the target + Push every enemy next to it.', 'Max Elephant — tangkap target + Dorong semua musuh di sebelahnya.'),
     ],
     passive: tr("Shadows: once per match, hides in an ally's shadow (moves next to any ally).", 'Bayangan: 1× per pertandingan, sembunyi di bayangan sekutu (pindah ke sebelah sekutu mana pun).'),
     evolution: {
@@ -524,8 +524,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr("Like a Queen, up to 2 squares; every 3 turns may teleport next to an ally's shadow.", 'Seperti Ratu maks 2 petak; boleh teleport ke sebelah bayangan (sekutu) 1× per 3 giliran.'),
       attacks: [
-        tr('Domain — enemies in the 3×3 around Megumi cannot leave it for 2 turns.', 'Domain — area 3×3 sekitar Megumi: musuh tidak bisa bergerak keluar 2 giliran.'),
-        tr('Shadow Stab — capture any enemy inside the domain.', 'Tusukan Bayangan — tangkap musuh di domain mana pun.'),
+        tr('Shadow Fang — capture the target.', 'Taring Bayangan — tangkap target.'),
+        tr('Shadow Spikes — Shoot 2 squares; 1 enemy next to the target is Frozen 1 turn.', 'Duri Bayangan — Tembak 2 petak; 1 musuh di sebelah target Beku 1 giliran.'),
         tr('Summon Mahoraga — every piece in 3×3 (allies too, not Kings) dies; Megumi dies too.', 'Panggil Mahoraga — semua bidak di 3×3 (termasuk sekutu, bukan Raja) mati; Megumi juga mati.'),
       ],
       passive: tr('Shikigami Master: immune to Pull.', 'Ahli Shikigami: kebal Tarik.'),
@@ -535,19 +535,19 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'usopp', piece: 'p', name: 'Usopp', anime: 'One Piece', role: 'shooter',
     movement: tr('May step back 1 square (run away).', 'Boleh mundur 1 petak (kabur).'),
     attacks: [
-      tr('Usopp Pound — capture the target.', 'Usopp Pound — tangkap target.'),
-      tr('Special Attack: Green Star — Shoot diagonally 3 squares.', 'Hissatsu Midori Boshi — Tembak diagonal 3 petak.'),
-      tr('Firebird Star — Shoot straight 5 squares + Burn the target.', 'Firebird Star — Tembak lurus 5 petak + target Bakar.'),
+      tr('Usopp Hammer — capture the target.', 'Usopp Hammer — tangkap target.'),
+      tr('Green Star — Shoot diagonally 3 squares.', 'Midori Boshi — Tembak diagonal 3 petak.'),
+      tr('Firebird Star — Shoot straight 5 squares + Burn 1 enemy next to the target.', 'Firebird Star — Tembak lurus 5 petak + Bakar 1 musuh di sebelah target.'),
     ],
-    passive: tr('Liar: once per match, announces “I have 8,000 followers!” — enemy Pawns cannot advance for 1 turn.', "Pembual: 1× per pertandingan, bisa umumkan 'Aku punya 8000 pengikut!' — semua Pion musuh tidak bisa maju 1 giliran."),
+    passive: tr('Liar: once per match, tap Usopp again to announce “I have 8,000 followers!” — enemy Pawns cannot move for 1 turn.', 'Pembohong: 1× per pertandingan, ketuk Usopp lagi untuk berteriak “Aku punya 8.000 pengikut!” — Pion musuh tidak bisa bergerak 1 giliran.'),
     evolution: {
       id: 'usopp_evo', name: 'God Usopp (Sogeking)',
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a King; cannot capture by moving.', 'Seperti Raja; tidak bisa menangkap lewat gerak.'),
       attacks: [
-        tr('Observation Haki — Shoot any enemy within 6 squares straight or diagonal.', 'Kenbunshoku — Tembak musuh mana pun dalam 6 petak lurus/diagonal.'),
-        tr('Pop Green — the target square becomes a bush (obstacle) for 3 turns.', 'Pop Green — petak target jadi semak (penghalang) 3 giliran.'),
-        tr('Sogeking Snipe — Shoot 2 enemies at once on one line.', 'Sogeking Snipe — Tembak 2 musuh sekaligus dalam satu garis.'),
+        tr('Sogeking Hammer — capture the target.', 'Palu Sogeking — tangkap target.'),
+        tr('Pop Green — Shoot 6 squares; the target is not captured but Frozen 3 turns.', 'Pop Green — Tembak 6 petak; target tidak mati tapi Beku 3 giliran.'),
+        tr('Sogeking Snipe — Shoot 6 squares, piercing 2 enemies in one line + Burn every enemy next to the target.', 'Sogeking Snipe — Tembak 6 petak, menembus 2 musuh dalam satu garis + Bakar semua musuh di sebelah target.'),
       ],
       passive: tr('Eagle Eye: Shots may pass over 1 piece.', 'Mata Elang: Tembak bisa melewati 1 bidak.'),
     },
@@ -560,15 +560,15 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       tr('Crazy Bite — capture the target, then move 1 more square.', 'Gigitan Gila — tangkap target lalu gerak lagi 1 petak.'),
       tr('Giant Thrust — capture the target + the enemy behind it.', 'Tusukan Raksasa — tangkap target + musuh di belakangnya.'),
     ],
-    passive: tr('Touch Sense: knows where enemy traps and marks are within 2 squares.', 'Indra Sentuhan: tahu letak jebakan/tanda musuh dalam 2 petak.'),
+    passive: tr('Touch Sense: sees what the enemy hides within 2 squares.', 'Indra Peraba: melihat yang disembunyikan lawan dalam 2 petak.'),
     evolution: {
       id: 'inosuke_evo', name: tr('Inosuke Feral Peak (Unmasked)', 'Inosuke Puncak Liar (Tanpa Topeng)'),
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Knight, or 2 squares in any direction.', 'Seperti Kuda atau 2 petak ke segala arah.'),
       attacks: [
+        tr('Fang Slash — capture the target.', 'Tebasan Taring — tangkap target.'),
+        tr('Wild Leap — capture from Knight distance + Push every enemy around it.', 'Lompatan Liar — tangkap dari jarak Kuda + Dorong semua musuh di sekitarnya.'),
         tr('Double Fang — capture 2 adjacent enemies.', 'Gigi Ganda — tangkap 2 musuh di sebelahnya.'),
-        tr('Wild Leap — capture from Knight distance.', 'Lompatan Liar — tangkap dari jarak Kuda.'),
-        tr('Boar Storm — capture the target + Push every enemy in 3×3.', 'Badai Babi — tangkap target + Dorong semua musuh 3×3.'),
       ],
       passive: tr('Flexible Body: immune to Push and Pull.', 'Tubuh Lentur: kebal Dorong dan Tarik.'),
     },
@@ -577,9 +577,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'bakugo', piece: 'p', name: 'Katsuki Bakugo', anime: 'My Hero Academia', role: 'attacker',
     movement: tr('May blast forward 2 squares (cannot capture while doing so).', 'Boleh maju 2 petak dengan ledakan (tidak bisa menangkap saat itu).'),
     attacks: [
+      tr('Explosion — capture the target.', 'Ledakan — tangkap target.'),
       tr('AP Shot — Shoot 2 squares straight.', 'AP Shot — Tembak 2 petak lurus.'),
-      tr('Explosion — capture the target + adjacent enemies are Pushed 1 square.', 'Ledakan — tangkap target + musuh di sebelahnya terDorong 1 petak.'),
-      tr('Howitzer Impact — capture the target + 1 enemy in 3×3 dies; Bakugo steps back 1 square.', 'Howitzer Impact — tangkap target + 1 musuh di 3×3 mati; Bakugo mundur 1 petak.'),
+      tr('Howitzer Impact — capture the target + 1 enemy in 3×3 dies, then move 1 square forward or back.', 'Howitzer Impact — tangkap target + 1 musuh di 3×3 mati, lalu boleh maju atau mundur 1 petak.'),
     ],
     passive: tr('Rival: when allied Deku captures, Bakugo gets a free step.', 'Rival: jika Deku sekutu menangkap, Bakugo dapat 1 langkah gratis.'),
     evolution: {
@@ -587,8 +587,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares; may fly over pieces.', 'Seperti Ratu, maks 3 petak; boleh melayang melewati bidak.'),
       attacks: [
-        tr('Cluster — Shoot 2 straight lines at once (2 squares).', 'Cluster — Tembak 2 garis lurus sekaligus (2 petak).'),
-        tr('Howitzer Impact — capture the target + up to 2 enemies in 3×3.', 'Howitzer Impact — tangkap target + maks 2 musuh di 3×3.'),
+        tr('Blast Rush — capture the target.', 'Terjangan Ledak — tangkap target.'),
+        tr('Cluster — Shoot straight 2 squares, piercing, + up to 2 enemies around the target.', 'Cluster — Tembak lurus 2 petak menembus + maks 2 musuh di sekitar target.'),
         tr('Star and Stripe Explosion — every enemy in 3×3 dies; Bakugo is Frozen 2 turns.', 'Star and Stripe Explosion — semua musuh di 3×3 mati, Bakugo Beku 2 giliran.'),
       ],
       passive: tr('Nitro Sweat: immune to ice Freeze.', 'Keringat Nitro: kebal Beku es.'),
@@ -598,9 +598,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'todoroki', piece: 'p', name: 'Shoto Todoroki', anime: 'My Hero Academia', role: 'controller',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
-      tr('Ice Wall — capture the target + the square in front of it Freezes (obstacle for 1 turn).', 'Dinding Es — tangkap target + petak di depannya Beku (penghalang 1 giliran).'),
-      tr('Left-Side Flame — capture the target + Burn the adjacent target.', 'Api Kiri — tangkap target + target sebelah Bakar.'),
-      tr('Flashfreeze Heatwave — Shoot straight 3 squares; enemies on the path are Frozen 1 turn.', 'Flashfreeze Heatwave — Tembak lurus 3 petak; musuh di jalur Beku 1 giliran.'),
+      tr('Frost Step — capture the target.', 'Langkah Beku — tangkap target.'),
+      tr('Ice Wall — enemies up to 3 squares straight ahead are Frozen 2 turns (no capture).', 'Dinding Es — musuh sampai 3 petak lurus di depan Beku 2 giliran (tanpa menangkap).'),
+      tr('Flame Burst — Shoot straight 3 squares; enemies next to the target are Burned.', 'Semburan Api — Tembak lurus 3 petak; musuh di sebelah target Bakar.'),
     ],
     passive: tr('Two Sides: immune to Freeze and Burn.', 'Dua Sisi: kebal Beku dan Bakar.'),
     evolution: {
@@ -608,9 +608,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Glacier — every enemy on a straight line of 4 squares is Frozen 2 turns.', 'Glacier Es — semua musuh dalam garis lurus 4 petak Beku 2 giliran.'),
-        tr('Phosphor — Shoot 4 squares straight.', 'Phosphor — Tembak 4 petak lurus.'),
-        tr('Great Glacial Heatwave — capture the target + every enemy in 3×3 is Burned.', 'Great Glacial Heatwave — tangkap target + semua musuh di 3×3 Bakar.'),
+        tr('Phosphor — capture the target.', 'Phosphor — tangkap target.'),
+        tr('Glacier — enemies on a straight line of 5 squares are Frozen 2 turns (no capture).', 'Glacier Es — musuh dalam garis lurus 5 petak Beku 2 giliran (tanpa menangkap).'),
+        tr('Great Glacial Heatwave — Shoot straight 5 squares; every enemy in the 3×3 around the target is Burned.', 'Great Glacial Heatwave — Tembak lurus 5 petak; semua musuh di 3×3 sekitar target Bakar.'),
       ],
       passive: tr('Balance: cannot be targeted by Mind Control.', 'Keseimbangan: tidak bisa ditarget Kontrol Pikiran.'),
     },
@@ -629,9 +629,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a King + jump 2 squares straight.', 'Seperti Raja + lompat 2 petak lurus.'),
       attacks: [
-        tr('Giant Fist — capture the target + Push every adjacent enemy.', 'Tinju Raksasa — tangkap target + Dorong semua musuh di sebelahnya.'),
-        tr('Stomp — capture 2 adjacent enemies.', 'Injakan — tangkap 2 musuh di sebelahnya.'),
-        tr('Rampage — capture the target, then Chopper is Frozen 1 turn.', 'Amukan — tangkap target, lalu Chopper Beku 1 giliran.'),
+        tr('Giant Fist — capture the target.', 'Tinju Raksasa — tangkap target.'),
+        tr('Stomp — capture 2 adjacent enemies; enemies next to them are Pushed.', 'Injakan — tangkap 2 musuh di sebelahnya; musuh di dekatnya terDorong.'),
+        tr('Rampage — capture the target + Push every enemy next to it, then Chopper is Frozen 1 turn.', 'Amukan — tangkap target + Dorong semua musuh di sebelahnya, lalu Chopper Beku 1 giliran.'),
       ],
       passive: tr('Giant Body: cannot be captured by Pawns.', 'Tubuh Raksasa: tidak bisa ditangkap Pion.'),
     },
@@ -640,9 +640,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     id: 'mob', piece: 'p', name: 'Shigeo Kageyama (Mob)', anime: 'Mob Psycho 100', role: 'controller',
     movement: tr('May move 1 square in any direction without capturing.', 'Boleh bergerak 1 petak segala arah tanpa menangkap.'),
     attacks: [
-      tr('Psychic Push — Push the target 2 squares (not captured).', 'Dorongan Psikis — Dorong target 2 petak (tidak ditangkap).'),
-      tr('Psychic Pull — Pull the target 2 squares, then capture it.', 'Tarikan Psikis — Tarik target 2 petak lalu tangkap.'),
-      tr('Emotional Burst — capture the target + 1 adjacent enemy.', 'Ledakan Emosi — tangkap target + 1 musuh di sebelahnya.'),
+      tr('Psychic Touch — capture the target.', 'Sentuhan Psikis — tangkap target.'),
+      tr('Psychic Pull — Pull an enemy within 3 squares, then capture it.', 'Tarikan Psikis — Tarik musuh dalam 3 petak lalu tangkap.'),
+      tr('Emotional Burst — capture the target + Push every enemy next to it 2 squares.', 'Ledakan Emosi — tangkap target + Dorong semua musuh di sebelahnya 2 petak.'),
     ],
     passive: tr('Emotion Meter: +1 Emotion each time an ally dies; at 3 Emotion he evolves at once (besides the normal condition).', 'Meter Emosi: tiap kali sekutu mati, +1 Emosi; saat Emosi 3, langsung berevolusi (selain syarat biasa).'),
     evolution: {
@@ -650,9 +650,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank. OR Emotion reaches 3.', 'Mencapai baris terakhir. ATAU Emosi mencapai 3.'),
       movement: tr('Like a Queen, up to 3 squares; may float over pieces.', 'Seperti Ratu, maks 3 petak; boleh melayang melewati bidak.'),
       attacks: [
-        tr('Psychic Wave — every enemy in 3×3 is Pushed 2 squares.', 'Gelombang Psikis — semua musuh di 3×3 terDorong 2 petak.'),
-        tr('Crush — capture the target + up to 2 enemies in 3×3.', 'Hancurkan — tangkap target + maks 2 musuh di 3×3.'),
-        tr('???% — every enemy in 5×5 is Frozen 2 turns.', '???% — semua musuh di 5×5 Beku 2 giliran.'),
+        tr('??? Percent — capture the target.', '??? Persen — tangkap target.'),
+        tr('Psychic Crush — capture the target + up to 2 enemies in 3×3.', 'Remukan Psikis — tangkap target + maks 2 musuh di 3×3.'),
+        tr('Overwhelming Pressure — every enemy in 5×5 is Frozen 2 turns.', 'Tekanan Dahsyat — semua musuh di 5×5 Beku 2 giliran.'),
       ],
       passive: tr('Uncontrollable: immune to every enemy effect, but ally effects do not work on Mob either.', 'Tak Terkendali: kebal semua efek musuh, tetapi Mob tidak bisa dipengaruhi efek sekutu juga.'),
     },
@@ -671,9 +671,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Bishop with no limit, or a Rook up to 3 squares.', 'Seperti Gajah tanpa batas atau Benteng maks 3 petak.'),
       attacks: [
-        tr('Spirit Dive — Shoot straight with no limit.', 'Spirit Dive — Tembak lurus tanpa batas.'),
-        tr('Star Magic — capture the target + 1 adjacent enemy.', 'Star Magic — tangkap target + 1 musuh di sebelahnya.'),
-        tr('Zephyr — every enemy on a diagonal line is Frozen 1 turn.', 'Zephyr — semua musuh di garis diagonal Beku 1 giliran.'),
+        tr('Wind Sword — capture the target.', 'Pedang Angin — tangkap target.'),
+        tr('Star Magic — Shoot straight with no limit + 1 enemy next to the target.', 'Sihir Bintang — Tembak lurus tanpa batas + 1 musuh di sebelah target.'),
+        tr('Zephyr — Shoot diagonally: capture the target; every other enemy on that line is Frozen 1 turn.', 'Zephyr — Tembak diagonal: target mati; musuh lain di garis itu Beku 1 giliran.'),
       ],
       passive: tr('Wind Spirit: immune to Pull.', 'Roh Angin: kebal Tarik.'),
     },
@@ -692,9 +692,9 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Straight Punch — capture every enemy (not the King) on a straight line of 2 squares.', 'Pukulan Lurus — tangkap semua musuh (bukan Raja) di garis lurus 2 petak.'),
-        tr('Hand Chop — Shoot 3 squares.', 'Tebasan Tangan — Tembak 3 petak.'),
-        tr('Cream Puff — 1 adjacent ally gets a Shield for 2 turns.', 'Kue Sus — 1 sekutu di sebelahnya dapat Perisai 2 giliran.'),
+        tr('Straight Punch — capture the target.', 'Pukulan Lurus — tangkap target.'),
+        tr('Hand Chop — Shoot 3 squares + Push the enemy behind.', 'Hand Chop — Tembak 3 petak + Dorong musuh di belakangnya.'),
+        tr('Cream Puff — Mash and 1 adjacent ally get a Shield for 2 turns.', 'Kue Sus — Mash dan 1 sekutu di sebelahnya dapat Perisai 2 giliran.'),
       ],
       passive: tr('Absolute Muscle: immune to Freeze.', 'Otot Absolut: kebal Beku.'),
     },
@@ -704,8 +704,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Kagune — capture the target.', 'Kagune — tangkap target.'),
-      tr('Tentacle — Pull 1 enemy within 2 squares, then capture it.', 'Tentakel — Tarik 1 musuh dalam 2 petak lalu tangkap.'),
-      tr('Kakuja — capture the target; Kaneki gets a Shield for 1 turn.', 'Kakuja — tangkap target; Kaneki mendapat Perisai 1 giliran.'),
+      tr('Tentacle — Pull an enemy within 3 squares, then capture it.', 'Tentakel — Tarik musuh dalam 3 petak lalu tangkap.'),
+      tr('Kakuja — capture the target + 1 enemy next to it; Kaneki gets a Shield for 1 turn.', 'Kakuja — tangkap target + 1 musuh di sebelahnya; Kaneki mendapat Perisai 1 giliran.'),
     ],
     passive: tr('Ghoul: after every 2 captures, survives 1 enemy capture.', 'Ghoul: tiap 2 tangkapan, bertahan dari 1 tangkapan musuh.'),
     evolution: {
@@ -713,8 +713,8 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       condition: tr('Reach the last rank.', 'Mencapai baris terakhir.'),
       movement: tr('Like a Queen, up to 3 squares.', 'Seperti Ratu, maks 3 petak.'),
       attacks: [
-        tr('Dragon Tentacles — Pull up to 2 enemies within 3 squares.', 'Tentakel Naga — Tarik maks 2 musuh dalam 3 petak.'),
-        tr('Centipede — capture the target + 1 adjacent enemy.', 'Lipan — tangkap target + 1 musuh di sebelahnya.'),
+        tr('Centipede Fang — capture the target.', 'Taring Lipan — tangkap target.'),
+        tr('Dragon Tentacles — capture the target + up to 2 enemies next to it.', 'Tentakel Naga — tangkap target + maks 2 musuh di sebelahnya.'),
         tr('Uncontrolled Dragon — every piece (allies too, not Kings) in 3×3 dies.', 'Naga Tak Terkendali — semua bidak (termasuk sekutu, bukan Raja) di 3×3 mati.'),
       ],
       passive: tr('Ghoul Regeneration: survives a capture once every 4 turns.', 'Regenerasi Ghoul: bertahan 1× tiap 4 giliran.'),
@@ -727,7 +727,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     id: 'levi', piece: 'n', name: 'Levi Ackerman', anime: 'Attack on Titan', role: 'assassin',
     movement: tr('After capturing, may leap one more L without capturing.', 'Setelah menangkap, boleh lompat L sekali lagi tanpa menangkap.'),
     attacks: [
-      tr('Lightning Slash — capture the target.', 'Tebasan Kilat — tangkap target.'),
+      tr('Reverse Grip — capture the target.', 'Reverse Grip — tangkap target.'),
       tr('ODM Spin — capture the target; 1 enemy next to it also dies.', 'Putaran ODM — tangkap target; 1 musuh di sebelahnya ikut mati.'),
       tr('Precision Strike — capture the target; 1 enemy next to it also dies, then Levi may move once more like a Knight.', 'Serangan Presisi — tangkap target; 1 musuh di sebelahnya ikut mati, lalu Levi boleh bergerak sekali lagi seperti Kuda.'),
     ],
@@ -757,7 +757,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     id: 'mikasa', piece: 'n', name: 'Mikasa Ackerman', anime: 'Attack on Titan', role: 'defender',
     movement: tr('May leap in an L, then 1 extra square straight.', 'Boleh lompat L lalu 1 petak lurus tambahan.'),
     attacks: [
-      tr('Quick Slash — capture the target.', 'Tebasan Cepat — tangkap target.'),
+      tr('Ackerman Rush — capture the target.', 'Ackerman Rush — tangkap target.'),
       tr('Cross Cut — capture the target, then return to the starting square.', 'Cross Cut — tangkap target lalu kembali ke petak asal.'),
       tr('Thunder Spear — Shoot an enemy a Knight\'s jump away, then Mikasa may move like a Knight.', 'Thunder Spear — Tembak musuh sejarak lompatan Kuda, lalu Mikasa boleh bergerak seperti Kuda.'),
     ],
@@ -771,7 +771,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
       tr('Marked Kunai — capture the target, then return to the starting square.', 'Kunai Bertanda — tangkap target lalu kembali ke petak asal.'),
       tr('Flying Raijin Level 2 — dash up to 4 squares in any direction over pieces and capture an enemy.', 'Flying Raijin Tingkat 2 — melesat sampai 4 petak ke segala arah melewati bidak lalu menangkap musuh.'),
     ],
-    passive: tr('Marked Kunai: at most 2 marked squares on the board; teleporting there counts as a move.', 'Kunai Bertanda: maks 2 petak bertanda di papan; teleport ke sana menghitung sebagai gerak.'),
+    passive: tr('Marked Kunai: the last 2 squares Minato left are marked; he may teleport back to them.', 'Kunai Bertanda: 2 petak terakhir yang ditinggalkan Minato ditandai; ia bisa teleport kembali ke sana.'),
   },
   {
     id: 'sanji', piece: 'n', name: 'Vinsmoke Sanji', anime: 'One Piece', role: 'attacker',
@@ -791,7 +791,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
       tr('Raijin Senkō — capture the target; adjacent enemies are Frozen.', 'Raijin Senkō — tangkap target, lalu musuh di sebelahnya Beku.'),
       tr('Raijūjin — capture the target; 1 enemy in the 3×3 around it also dies and the other enemies there are Stunned (Frozen) 1 turn.', 'Raijūjin — tangkap target; 1 musuh di 3×3 sekitarnya ikut mati dan musuh lain di sana Stun (Beku) 1 giliran.'),
     ],
-    passive: tr('Cat Form: once per match, cannot be targeted for 2 turns.', 'Wujud Kucing: 1× per pertandingan, tidak bisa ditarget selama 2 giliran.'),
+    passive: tr('Cat Form: once per match, tap Yoruichi again: cannot be targeted for 2 turns.', 'Wujud Kucing: 1× per pertandingan, ketuk Yoruichi lagi: tidak bisa diincar 2 giliran.'),
   },
   {
     id: 'toji', piece: 'n', name: 'Toji Fushiguro', anime: 'Jujutsu Kaisen', role: 'assassin',
@@ -811,7 +811,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
       tr('Bungee Gum — Freeze an enemy a Knight\'s jump away for 2 turns.', 'Bungee Gum — Beku musuh sejarak lompatan Kuda 2 giliran.'),
       tr('Texture Surprise — capture the target.', 'Texture Surprise — tangkap target.'),
     ],
-    passive: tr('Magician: once per match, swap places with any ally.', 'Pesulap: 1× per pertandingan, tukar posisi dengan sekutu mana pun.'),
+    passive: tr('Magician: once per match, swaps places with any ally (tap Hisoka, then the ally).', 'Pesulap: 1× per pertandingan, tukar posisi dengan sekutu mana pun (ketuk Hisoka, lalu sekutunya).'),
   },
   {
     id: 'shinobu', piece: 'n', name: 'Shinobu Kochō', anime: 'Demon Slayer', role: 'assassin',
@@ -854,7 +854,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
       tr('Tsukishiro — seal the first enemy diagonally up to 3 squares in ice: Frozen 2 turns, without moving.', 'Tsukishiro — segel musuh pertama diagonal sampai 3 petak dalam es: Beku 2 giliran, tanpa bergerak.'),
       tr('Hakka no Togame — cut down the target; every enemy in 3×3 around it is Frozen 2 turns.', 'Hakka no Togame — tebas target; semua musuh di 3×3 sekitarnya Beku 2 giliran.'),
     ],
-    passive: tr('Absolute Zero: a Frozen enemy next to Rukia dies if it stays Frozen for 2 turns.', 'Suhu Absolut: musuh yang Beku di sebelah Rukia mati jika tetap Beku 2 giliran.'),
+    passive: tr('Absolute Zero: an enemy next to Rukia that stays Frozen for 2 turns dies. Rukia is immune to Freeze.', 'Nol Mutlak: musuh di sebelah Rukia yang Beku selama 2 giliran mati. Rukia kebal Beku.'),
   },
   {
     id: 'megumin', piece: 'b', name: 'Megumin', anime: 'KonoSuba', role: 'shooter',
@@ -884,7 +884,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
       tr('Kamui — remove 1 enemy on a diagonal (sent to another dimension; it returns to its home square after 3 turns).', 'Kamui — hapus 1 musuh di diagonal (dikirim ke dimensi lain, kembali setelah 3 giliran di petak awalnya).'),
       tr('Copy — pick any enemy Bishop and borrow its skills for one use.', 'Peniru — pilih Gajah musuh mana pun, pinjam jurusnya untuk 1× pakai.'),
     ],
-    passive: tr('Sharingan: an attack that has hit Kakashi once can never hit him again.', 'Sharingan: setiap jurus yang pernah mengenai Kakashi tidak bisa mengenainya lagi.'),
+    passive: tr('Sharingan: survives the first attack, and that attacker can never hit him again.', 'Sharingan: selamat dari serangan pertama, dan penyerang itu tidak bisa mengenainya lagi.'),
   },
   {
     id: 'mustang', piece: 'b', name: 'Roy Mustang', anime: 'Fullmetal Alchemist', role: 'shooter',
@@ -894,7 +894,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
       tr('Wall of Fire — capture the target; 2 enemies next to it are Burned.', 'Dinding Api — tangkap target; 2 musuh di sebelahnya Bakar.'),
       tr('Purging Flame — every enemy in 3×3 around the target is Burned; the target is captured.', 'Api Penyucian — semua musuh di 3×3 sekitar target Bakar, target ditangkap.'),
     ],
-    passive: tr('Rain: his flames fail against enemy water effects (flip a coin).', 'Hujan: jika Ratu/area air musuh aktif, apinya gagal (lempar koin).'),
+    passive: tr('Rain: immune to Burn, but his flames fail half the time against water users (Tanjiro).', 'Hujan: kebal Bakar, tapi apinya gagal separuh waktu melawan pengguna air (Tanjiro).'),
   },
   {
     id: 'tatsumaki', piece: 'b', name: 'Tatsumaki', anime: 'One-Punch Man', role: 'controller',
@@ -924,7 +924,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
       tr('Mil Fleur — Freeze any 2 enemies within 4 squares.', 'Mil Fleur — Beku 2 musuh mana pun dalam 4 petak.'),
       tr('Gigantesco Mano — capture the target + Push every enemy in 3×3.', 'Gigantesco Mano — tangkap target + Dorong semua musuh di 3×3.'),
     ],
-    passive: tr('Archaeologist: can read enemy Passives (the opponent must explain the Passive of the piece she points at).', 'Arkeolog: bisa membaca Pasif musuh (lawan harus menjelaskan Pasif bidak yang ditunjuk).'),
+    passive: tr('Archaeologist: sees everything the enemy hides; immune to Mind Control and Illusion.', 'Arkeolog: melihat semua yang disembunyikan lawan; kebal Kendali Pikiran dan Ilusi.'),
   },
 ];
 
@@ -937,7 +937,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
       tr('Consecutive Normal Punches — capture the target + Push every adjacent enemy 2 squares.', 'Consecutive Normal Punches — tangkap target + Dorong semua musuh di sebelahnya 2 petak.'),
       tr('Serious Punch — Shoot straight with no limit; every enemy (not the King) on that line dies; 8-turn cooldown.', 'Serious Punch — Tembak lurus tanpa batas; semua musuh (bukan Raja) di garis itu mati; cooldown 8 giliran.'),
     ],
-    passive: tr('Bored: never captures Pawns (too weak, he ignores them).', 'Bosan: tidak bisa menangkap Pion (terlalu lemah, ia mengabaikannya).'),
+    passive: tr('Bored: never captures Pawns (too weak, he ignores them); immune to Push and Pull.', 'Bosan: tidak pernah menangkap Pion (terlalu lemah, diabaikan); kebal Dorong dan Tarik.'),
   },
   {
     id: 'goku', piece: 'r', name: 'Son Goku', anime: 'Dragon Ball', role: 'attacker',
@@ -947,13 +947,13 @@ export const ROSTER_ROOKS: RosterHero[] = [
       tr('Kamehameha — Shoot straight 5 squares, piercing 1 piece.', 'Kamehameha — Tembak lurus 5 petak, tembus 1 bidak.'),
       tr('Spirit Bomb — needs 2 turns of charging; then every enemy in a 3×3 anywhere within 6 squares dies.', 'Spirit Bomb — butuh 2 giliran persiapan; lalu semua musuh di 3×3 mana pun dalam 6 petak mati.'),
     ],
-    passive: tr('Saiyan: each time he survives an attack, his move range grows by 1 permanently (max 6).', 'Saiyan: setiap bertahan dari serangan, jarak gerak +1 permanen (maks 6).'),
+    passive: tr('Saiyan: survives 1 attack.', 'Saiya: selamat dari 1 serangan.'),
   },
   {
     id: 'eren', piece: 'r', name: 'Eren Yeager', anime: 'Attack on Titan', role: 'defender',
     movement: tr('Straight up to 4 squares.', 'Lurus maks 4 petak.'),
     attacks: [
-      tr('Titan Punch — capture the target.', 'Pukulan Titan — tangkap target.'),
+      tr('Survey Corps — capture the target.', 'Survey Corps — tangkap target.'),
       tr('Boulder Smash — capture the target; enemies around it are pushed back 1 square; adjacent allies get a Shield.', 'Hantaman Batu — tangkap target; musuh di sekitarnya terpental 1 petak; sekutu di sebelahnya dapat Perisai.'),
       tr('Rumbling — every enemy on a straight line of 4 squares is trampled (dies, not the King); Eren is Frozen 2 turns.', 'Rumbling — semua musuh dalam garis lurus 4 petak terinjak (mati, bukan Raja); Eren Beku 2 giliran.'),
     ],
@@ -993,17 +993,17 @@ export const ROSTER_ROOKS: RosterHero[] = [
     id: 'kenpachi', piece: 'r', name: 'Kenpachi Zaraki', anime: 'Bleach', role: 'attacker',
     movement: tr('Straight up to 4 squares; can never move backward.', 'Lurus maks 4 petak; tidak bisa mundur.'),
     attacks: [
-      tr('Wild Slash — capture the target.', 'Tebasan Liar — tangkap target.'),
+      tr('Wild Swing — capture the target.', 'Wild Swing — tangkap target.'),
       tr('Full Kendo — capture the target + 1 adjacent enemy.', 'Kendo Penuh — tangkap target + 1 musuh di sebelahnya.'),
       tr('Nozarashi — Shoot straight 5 squares, piercing every piece (not the King).', 'Nozarashi — Tembak lurus 5 petak, tembus semua bidak (bukan Raja).'),
     ],
-    passive: tr('Eyepatch: starts the match with Attack 1 locked; it unlocks the first time he is captured or targeted (he survives once).', 'Penutup Mata: mulai pertandingan dengan Serangan 1 terkunci; terbuka setelah ditangkap/ditarget pertama kali (bertahan 1×).'),
+    passive: tr('Eyepatch: Attack 2 is locked until he survives an attack (he survives once).', 'Penutup Mata: Serangan 2 terkunci sampai ia selamat dari serangan (selamat 1×).'),
   },
   {
     id: 'escanor', piece: 'r', name: 'Escanor', anime: 'The Seven Deadly Sins', role: 'attacker',
     movement: tr('Day/Night: up to 4 squares on odd turns; 1 square on even turns.', 'Siang/Malam: giliran ganjil maks 4 petak; giliran genap 1 petak.'),
     attacks: [
-      tr('Sun Punch — capture the target.', 'Pukulan Matahari — tangkap target.'),
+      tr('Sunshine — capture the target.', 'Sunshine — tangkap target.'),
       tr('Cruel Sun — Shoot straight 4 squares + Burn.', 'Cruel Sun — Tembak lurus 4 petak + Bakar.'),
       tr('The One — odd turns only: capture every enemy (not the King) on a straight line of 3 squares.', 'The One — giliran ganjil saja: tangkap semua musuh (bukan Raja) di garis lurus 3 petak.'),
     ],
@@ -1013,7 +1013,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     id: 'reiner', piece: 'r', name: 'Reiner Braun', anime: 'Attack on Titan', role: 'defender',
     movement: tr('Straight up to 3 squares; may ram (Push) pieces in his path.', 'Lurus maks 3 petak; boleh menabrak (Dorong) bidak di jalur.'),
     attacks: [
-      tr('Tackle — capture the target + Push 1 enemy behind it.', 'Tackle — tangkap target + Dorong 1 musuh di belakangnya.'),
+      tr('Vertical Maneuver — capture the target + Push 1 enemy behind it.', 'Vertical Maneuver — tangkap target + Dorong 1 musuh di belakangnya.'),
       tr('Armor — Reiner gets a Shield for 2 turns.', 'Armor — Reiner dapat Perisai 2 giliran.'),
       tr('Shoulder Charge — capture every enemy on a straight 3-square path.', 'Shoulder Charge — tangkap semua musuh di jalur lurus 3 petak.'),
     ],
@@ -1027,7 +1027,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
       tr('Daytime Tiger — Shoot straight 3 squares, piercing 1 piece.', 'Hirudora — Tembak lurus 3 petak, tembus 1 bidak.'),
       tr('Night Guy (Eighth Gate) — capture every enemy (not the King) on a straight line of 5 squares; Guy is crippled afterward (can move, can never attack again).', 'Night Guy (Gerbang Kedelapan) — tangkap semua musuh (bukan Raja) di garis lurus 5 petak; sesudahnya Guy cacat (masih bisa bergerak, tidak bisa menyerang lagi).'),
     ],
-    passive: tr("Lee's Teacher: allied Rock Lee within 2 squares gets +1 move range.", 'Guru Lee: Rock Lee sekutu dalam 2 petak dapat +1 jarak gerak.'),
+    passive: tr('Lee\'s Teacher: allied Rock Lee (not yet evolved) within 2 squares gets +1 forward square.', 'Guru Lee: Rock Lee sekutu (belum evolusi) dalam 2 petak mendapat +1 petak maju.'),
   },
 ];
 
@@ -1046,7 +1046,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     id: 'subaru', piece: 'q', name: 'Natsuki Subaru', anime: 'Re:Zero', role: 'support',
     movement: tr('Standard Queen (any direction, up to 3 squares).', 'Standar Ratu (segala arah, maks 3 petak).'),
     attacks: [
-      tr('Normal Attack — capture the target (no effect).', 'Serangan Normal — tangkap target (tanpa efek).'),
+      tr('Guts — capture the target (no effect).', 'Guts — tangkap target (tanpa efek).'),
       tr('Whip Pull — whip an enemy up to 3 squares away and drag it in front of Subaru.', 'Cambuk Tarik — cambuk musuh sejauh 3 petak dan seret ke depan Subaru.'),
       tr('Shamak — black fog: enemies in the 5×5 around Subaru are Confused for 2 turns.', 'Shamak — kabut hitam: musuh di 5×5 sekitar Subaru Bingung 2 giliran.'),
     ],
@@ -1086,7 +1086,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     id: 'meliodas', piece: 'q', name: 'Meliodas', anime: 'The Seven Deadly Sins', role: 'defender',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
-      tr('Slash — capture the target.', 'Tebasan — tangkap target.'),
+      tr('Sword Art — capture the target.', 'Sword Art — tangkap target.'),
       tr('Full Counter — for 3 turns, any attack on Meliodas bounces back and kills the attacker (a King only has its attack cancelled).', 'Full Counter — selama 3 giliran, serangan apa pun ke Meliodas memantul membunuh penyerangnya (Raja hanya dibatalkan serangannya).'),
       tr('Assault Mode — capture the target + 2 enemies (not the King) in 3×3.', 'Mode Assault — tangkap target + 2 musuh (bukan Raja) di 3×3.'),
     ],
@@ -1116,11 +1116,11 @@ export const ROSTER_QUEENS: RosterHero[] = [
     id: 'erza', piece: 'q', name: 'Erza Scarlet', anime: 'Fairy Tail', role: 'defender',
     movement: tr('Requip: each turn choose — Queen move up to 3, or Knight move.', 'Requip: tiap giliran pilih — gerak Ratu maks 3, atau gerak Kuda.'),
     attacks: [
-      tr('Sword Slash — an ordinary slash: capture by moving.', 'Tebasan Pedang — tebasan biasa: tangkap sambil bergerak.'),
+      tr('Sword — an ordinary slash: capture by moving.', 'Sword — tebasan biasa: tangkap sambil bergerak.'),
       tr("Heaven's Wheel Armor — Shoot 2 targets within 3 squares.", 'Armor Surgawi — Tembak 2 target dalam 3 petak.'),
       tr('Nakagami Armor — capture the target + every enemy on the 3 squares behind it.', 'Armor Nakagami — tangkap target + semua musuh di garis 3 petak di belakangnya.'),
     ],
-    passive: tr('Adamantine Armor: once every 5 turns, gives a Shield to herself or an adjacent ally.', 'Armor Adamantine: 1× per 5 giliran, beri Perisai pada diri atau sekutu di sebelahnya.'),
+    passive: tr('Adamantine Armor: every 5 turns, automatically shields herself or an adjacent ally.', 'Zirah Adamantin: tiap 5 giliran, otomatis memberi Perisai ke dirinya atau sekutu di sebelahnya.'),
   },
   {
     id: 'gilgamesh', piece: 'q', name: 'Gilgamesh', anime: 'Fate/stay night', role: 'shooter',
@@ -1144,7 +1144,7 @@ export const ROSTER_KINGS: RosterKing[] = [
       trigger: tr('From turn 6, then every 6 turns.', 'Mulai giliran ke-6, lalu tiap 6 giliran.'),
       limit: tr('Each piece can be hit by Geass only once per match. Fails on pieces immune to Mind Control.', 'Satu bidak hanya bisa kena Geass 1× seumur pertandingan. Gagal pada bidak kebal Kontrol Pikiran.'),
     },
-    passive: tr('Strategist: once per match, 1 ally may move twice in one turn.', 'Ahli Strategi: 1× per pertandingan, 1 sekutu boleh bergerak 2× dalam satu giliran.'),
+    passive: tr('Strategist: once per match, tap Lelouch again: the next ally that moves may move once more (no capture).', 'Ahli Strategi: 1× per pertandingan, ketuk Lelouch lagi: sekutu yang bergerak berikutnya boleh gerak sekali lagi (tanpa menangkap).'),
   },
   {
     id: 'edward', piece: 'k', name: 'Edward Elric', anime: 'Fullmetal Alchemist', role: 'commander',
@@ -1155,7 +1155,7 @@ export const ROSTER_KINGS: RosterKing[] = [
       trigger: tr('Every 4 turns (from turn 4).', 'Tiap 4 giliran (mulai giliran ke-4).'),
       limit: tr('A Wall may not fully trap the enemy King (at least 1 free square).', 'Tembok tidak boleh mengurung Raja lawan sepenuhnya (minimal 1 petak bebas).'),
     },
-    passive: tr('Equivalent Exchange: once per match, sacrifice 1 allied Pawn to revive 1 allied non-Pawn piece on its home square.', 'Pertukaran Setara: 1× per pertandingan, korbankan 1 Pion sekutu untuk menghidupkan 1 bidak non-Pion sekutu di petak awalnya.'),
+    passive: tr('Equivalent Exchange: once per match, tap Edward then an allied Pawn: sacrifice it to revive an allied non-Pawn on its home square.', 'Pertukaran Setara: 1× per pertandingan, ketuk Edward lalu Pion sekutu: Pion dikorbankan untuk menghidupkan 1 sekutu non-Pion di petak asalnya.'),
   },
   {
     id: 'yumeko', piece: 'k', name: 'Yumeko Jabami', anime: 'Kakegurui', role: 'commander',
@@ -1232,7 +1232,7 @@ export const ROSTER_KINGS: RosterKing[] = [
       trigger: tr('Every 6 turns (from turn 6).', 'Tiap 6 giliran (mulai giliran ke-6).'),
       limit: tr('Kings cannot be copied or receive a copy. A piece may hold 1 copy.', 'Raja tidak bisa disalin atau menerima salinan. Satu bidak maks 1 salinan.'),
     },
-    passive: tr('Great Sage: once per match, undo the move you just made and choose another.', 'Great Sage: 1× per pertandingan, batalkan langkahmu sendiri yang baru dilakukan lalu pilih langkah lain.'),
+    passive: tr('Great Sage: once per match, tap Rimuru again before moving; after that move you may undo it (tap Rimuru) or keep it (Skip).', 'Great Sage: 1× per pertandingan, ketuk Rimuru lagi sebelum melangkah; sesudah langkah itu boleh dibatalkan (ketuk Rimuru) atau dipertahankan (Lewati).'),
   },
   {
     id: 'ayanokoji', piece: 'k', name: 'Kiyotaka Ayanokōji', anime: 'Classroom of the Elite', role: 'commander',

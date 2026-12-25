@@ -1,6 +1,6 @@
 // Efek kalah per karakter: cara potretnya lenyap, ditambah butiran bermotif khas dan pijar di lantai.
 // Benteng, Ratu, dan Raja memakai tema butiran yang sama dengan lapisan detail jurusnya.
-import { SLOW } from './canvas';
+import { clamp, ease, flames, glow, rgba, rng, shockRing, smokeCloud, SLOW, type Stage } from './canvas';
 import { scorch, shed, THEMES, type Shape, type Theme } from './detail';
 import { put, type FxContext, type Point } from './kit';
 import type { Piece } from '../engine';
@@ -54,7 +54,7 @@ export const DEATHS: Record<string, Death> = {
   aizen: ['soul'], dio: ['burn'], ainz: ['sink'], rimuru: ['vortex'], ayanokoji: ['glitch'],
 };
 
-const themeOf = (hero: string): Theme | undefined => {
+export const themeOf = (hero: string): Theme | undefined => {
   const [, shape, main, light, falls] = DEATHS[hero] ?? [];
   return shape ? { shape, colors: [main!, light!], ground: main!, falls } : THEMES[hero];
 };
@@ -92,6 +92,162 @@ function parts(style: Style, S: number, color: string): [string, Keyframe[]][] {
   }
 }
 
+const TAU = Math.PI * 2;
+
+/** Sentuhan tambahan sesuai cara lenyapnya: digambar di kanvas, di sekitar potret yang sedang hilang. */
+function flourish(st: Stage, style: Style, at: number, c: Point, t: Theme) {
+  const S = c.size;
+  const [main, light] = t.colors;
+  const draw = (start: number, dur: number, fn: (g: CanvasRenderingContext2D, p: number, ms: number) => void) =>
+    st.act(at + start, dur, (g, p, ms) => {
+      g.globalCompositeOperation = 'source-over';
+      g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
+      g.lineCap = 'round';
+      fn(g, p, ms);
+    });
+  const line = (g: CanvasRenderingContext2D, color: string, width: number, pts: number[]) => {
+    g.strokeStyle = color;
+    g.lineWidth = width;
+    g.beginPath();
+    for (let i = 0; i < pts.length; i += 2) g.lineTo(pts[i]!, pts[i + 1]!);
+    g.stroke();
+  };
+  switch (style) {
+    case 'poof':
+      draw(150, 800, (g, p) => smokeCloud(g, c.x, c.y, p, S * 0.9, 401, light));
+      draw(150, 500, (g, p) => shockRing(g, c.x, c.y, p, S * 1.1, main, 6));
+      break;
+    case 'slice':
+      // Kilat bekas tebasan miring, lalu dua riak.
+      draw(140, 420, (g, p) => {
+        const k = ease.out(clamp(p * 3)), x = c.x - S * 0.95, y = c.y + S * 0.95;
+        line(g, main, S * 0.14 * (1 - p), [x, y, x + S * 1.9 * k, y - S * 1.9 * k]);
+        line(g, '#ffffff', S * 0.05 * (1 - p), [x, y, x + S * 1.9 * k, y - S * 1.9 * k]);
+      });
+      draw(230, 500, (g, p) => shockRing(g, c.x, c.y, p, S, light, 5));
+      break;
+    case 'shatter':
+      draw(150, 750, (g, p) => {
+        const rand = rng(403);
+        g.fillStyle = light;
+        for (let i = 0; i < 18; i++) {
+          const a = rand() * TAU, d = S * (0.3 + rand() * 1.3) * ease.out(p), r = S * (0.06 + rand() * 0.1) * (1 - p);
+          const x = c.x + Math.cos(a) * d, y = c.y + Math.sin(a) * d + p * p * S * 0.7;
+          g.beginPath();
+          g.moveTo(x + Math.cos(a) * r * 2, y + Math.sin(a) * r * 2);
+          g.lineTo(x + Math.cos(a + 2.2) * r, y + Math.sin(a + 2.2) * r);
+          g.lineTo(x + Math.cos(a - 2.2) * r, y + Math.sin(a - 2.2) * r);
+          g.fill();
+        }
+      });
+      break;
+    case 'burn':
+      draw(150, 950, (g, p, ms) => flames(g, c.x, c.y + S * 0.45, ms, { colors: [main, main, light], width: S * 0.95, rise: S * 1.5 * ease.pulse(p, 0.2, 0.6), size: S * 0.12, count: 20, alpha: g.globalAlpha }));
+      draw(600, 800, (g, p) => smokeCloud(g, c.x, c.y - S * 0.2, p, S * 0.6, 407, '#6a6058'));
+      break;
+    case 'soul':
+      // Lingkaran cahaya di atas kepala dan arwah kecil yang berkelok naik.
+      draw(150, 1100, (g, p, ms) => {
+        const y = c.y - S * (0.7 + p * 1.1);
+        g.strokeStyle = '#ffe27a';
+        g.lineWidth = S * 0.07;
+        g.beginPath();
+        g.ellipse(c.x, y - S * 0.3, S * 0.34, S * 0.1, 0, 0, TAU);
+        g.stroke();
+        for (const m of [-1, 1]) {
+          const pts: number[] = [];
+          for (let i = 0; i <= 10; i++) pts.push(c.x + m * S * 0.55 + Math.sin(ms / 130 + i * 0.6 + m) * S * 0.16, y + S * 0.3 + i * S * 0.08);
+          line(g, rgba(light, 0.8), S * 0.06, pts);
+          glow(g, pts[0]!, pts[1]!, S * 0.22, main, g.globalAlpha);
+        }
+      });
+      break;
+    case 'sink':
+      draw(100, 1000, (g, p, ms) => {
+        const r = S * 0.8 * ease.pulse(p, 0.25, 0.7);
+        for (const [k, color] of [[1.15, main], [0.9, '#05040a']] as const) {
+          g.fillStyle = color;
+          g.beginPath();
+          for (let i = 0; i < 30; i++) {
+            const a = (i / 30) * TAU, w = k * (1 + 0.14 * Math.sin(a * 5 + ms / 130));
+            g.lineTo(c.x + Math.cos(a) * r * w, c.y + S * 0.42 + Math.sin(a) * r * w * 0.4);
+          }
+          g.fill();
+        }
+      });
+      break;
+    case 'vortex':
+      draw(100, 950, (g, p, ms) => {
+        for (let arm = 0; arm < 4; arm++) {
+          const pts: number[] = [];
+          for (let i = 0; i <= 14; i++) {
+            const u = i / 14, a = (arm / 4) * TAU + u * 3.4 + ms / 110, r = S * 1.35 * u * (1 - p * 0.7);
+            pts.push(c.x + Math.cos(a) * r, c.y + Math.sin(a) * r);
+          }
+          line(g, arm % 2 ? light : main, S * 0.07, pts);
+        }
+      });
+      break;
+    case 'freeze':
+      draw(200, 900, (g, p) => {
+        const up = ease.back(clamp(p * 3));
+        for (let i = -2; i <= 2; i++) {
+          const x = c.x + i * S * 0.27, h = S * (1.05 - Math.abs(i) * 0.24) * up, y = c.y + S * 0.48;
+          g.fillStyle = i % 2 ? '#bfe9ff' : '#e8faff';
+          g.strokeStyle = '#3a8ad8';
+          g.lineWidth = S * 0.03;
+          g.beginPath();
+          g.moveTo(x - S * 0.13, y);
+          g.lineTo(x + i * S * 0.09, y - h);
+          g.lineTo(x + S * 0.13, y);
+          g.closePath();
+          g.fill();
+          g.stroke();
+        }
+      });
+      break;
+    case 'topple':
+      draw(500, 750, (g, p) => smokeCloud(g, c.x + S * 0.3, c.y + S * 0.5, p, S * 0.9, 409, '#cabca8'));
+      // Bintang pusing berputar di atas sebelum roboh.
+      draw(150, 600, (g, _p, ms) => {
+        g.fillStyle = '#ffe27a';
+        for (let i = 0; i < 3; i++) {
+          const a = ms / 110 + (i / 3) * TAU, x = c.x + Math.cos(a) * S * 0.5, y = c.y - S * 0.6 + Math.sin(a) * S * 0.14;
+          g.beginPath();
+          for (let n = 0; n < 10; n++) {
+            const b = (n / 10) * TAU - Math.PI / 2, rr = n % 2 ? S * 0.06 : S * 0.15;
+            g.lineTo(x + Math.cos(b) * rr, y + Math.sin(b) * rr);
+          }
+          g.fill();
+        }
+      });
+      break;
+    case 'launch':
+      // Garis lintasan dan kelip di ujung langit.
+      draw(150, 600, (g, p) => {
+        for (let i = 0; i < 3; i++) {
+          const off = (i - 1) * S * 0.18, k = ease.out(p);
+          line(g, i === 1 ? '#ffffff' : light, S * 0.05 * (1 - p), [c.x + off, c.y, c.x + off + S * 1.6 * k, c.y - S * 2.6 * k]);
+        }
+      });
+      draw(700, 500, (g, p) => {
+        const x = c.x + S * 1.6, y = c.y - S * 2.6, r = S * 0.55 * Math.sin(Math.PI * p);
+        line(g, '#ffffff', S * 0.07, [x - r, y, x + r, y]);
+        line(g, '#ffffff', S * 0.07, [x, y - r, x, y + r]);
+      });
+      break;
+    case 'glitch':
+      draw(120, 750, (g, _p, ms) => {
+        const rand = rng(419 + Math.floor(ms / 70));
+        for (let i = 0; i < 12; i++) {
+          g.fillStyle = [main, light, '#ffffff'][i % 3]!;
+          g.fillRect(c.x + (rand() - 0.5) * S * 1.6, c.y + (rand() - 0.5) * S * 1.4, S * (0.15 + rand() * 0.55), S * (0.03 + rand() * 0.06));
+        }
+      });
+      break;
+  }
+}
+
 /** Animasi kalah khas `hero`, atau undefined kalau karakternya tidak punya. */
 export function defeatOf(hero: string): ((ctx: FxContext, piece: Piece, at: Point, delay: number) => void) | undefined {
   const death = DEATHS[hero];
@@ -108,5 +264,6 @@ export function defeatOf(hero: string): ((ctx: FxContext, piece: Piece, at: Poin
     const st = ctx.stage();
     scorch(st, delay, at, theme.ground, 0);
     shed(st, delay + 130, at, theme, 14, 211);
+    flourish(st, death[0], delay, at, theme);
   };
 }

@@ -33,21 +33,16 @@ export interface KingRule {
 }
 
 export const KING_RULES: Record<string, KingRule> = {
-  // Disederhanakan: Ahli Strategi (sekutu gerak 2×) belum ada.
-  lelouch: { ability: 'geass', start: 7, every: 7, passives: [] },
-  // Disederhanakan: Pertukaran Setara belum ada.
-  edward: { ability: 'wall', start: 4, every: 4, passives: [] },
+  lelouch: { ability: 'geass', start: 7, every: 7, passives: [{ p: 'twice' }] },
+  edward: { ability: 'wall', start: 4, every: 4, passives: [{ p: 'exchange' }] },
   yumeko: { ability: 'dice', start: 5, every: 5, passives: [] },
   johan: { ability: 'whisper', start: 10, every: 10, passives: [{ p: 'hush' }] },
-  // Disederhanakan: lawan tidak bisa menebak nama yang ditulis.
-  light: { ability: 'deathNote', start: 8, every: 8, passives: [] },
+  light: { ability: 'deathNote', start: 8, every: 8, passives: [{ p: 'secret' }] },
   aizen: { ability: 'swap', start: 6, every: 6, passives: [{ p: 'scapegoat', near: true }] },
-  // Disederhanakan: kelemahan matahari (Bakar) belum ada.
-  dio: { ability: 'theWorld', start: 10, every: 10, passives: [{ p: 'immune', to: ['freeze'] }] },
+  dio: { ability: 'theWorld', start: 10, every: 10, passives: [{ p: 'immune', to: ['freeze'] }, { p: 'sunWeak' }] },
   ainz: { ability: 'summon', start: 6, every: 8, passives: [{ p: 'pawnAura' }] },
-  // Disederhanakan: Great Sage (batalkan langkah) belum ada.
-  rimuru: { ability: 'predator', start: 6, every: 6, passives: [] },
-  ayanokoji: { ability: 'relocate', start: 4, every: 4, passives: [] },
+  rimuru: { ability: 'predator', start: 6, every: 6, passives: [{ p: 'sage' }] },
+  ayanokoji: { ability: 'relocate', start: 4, every: 4, passives: [{ p: 'poker' }] },
 };
 
 /** Lama hidup Tembok dan Death Knight, dalam giliran pemiliknya. */

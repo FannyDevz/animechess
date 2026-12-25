@@ -5,22 +5,23 @@ export type Rarity = 'rare' | 'unique' | 'legendary';
 
 export const RARITY_NAME: Record<Rarity, string> = { rare: 'Rare', unique: 'Unique', legendary: 'Legendary' };
 
+// Disusun dari kekuatan Serangan 2 + 3 dan pasifnya (Pion: ditambah setengah wujud evolusi); Raja dinilai manual.
 // Yang tidak tercantum di bawah = Rare.
 const LEGENDARY = [
-  'naruto', 'tanjiro', 'ichigo', 'gohan', // Pion
-  'levi', 'mikasa', 'zoro', // Kuda
-  'gojo', 'itachi', // Gajah
-  'saitama', 'goku', // Benteng
-  'sukuna', 'madara', 'anos', 'gilgamesh', // Ratu
+  'gohan', 'todoroki', 'denji', 'ichigo', // Pion
+  'yoruichi', 'shinobu', 'levi', // Kuda
+  'kurapika', 'itachi', // Gajah
+  'goku', 'kenpachi', // Benteng
+  'anos', 'sukuna', 'madara', 'gilgamesh', // Ratu
   'lelouch', 'light', 'dio', 'rimuru', // Raja
 ];
 const UNIQUE = [
-  'deku', 'gon', 'yuji', 'asta', 'denji', 'zenitsu', 'kirito', 'todoroki', 'mob', 'kaneki',
-  'killua', 'toji', 'hisoka', 'yoruichi', 'shinobu',
-  'frieren', 'megumin', 'kakashi', 'mustang', 'kurapika',
-  'eren', 'vegeta', 'allmight', 'whitebeard', 'escanor', 'kenpachi',
-  'sasuke', 'luffy', 'meliodas', 'erza', 'makima',
-  'johan', 'aizen', 'ainz',
+  'usopp', 'asta', 'natsu', 'kirito', 'kaneki', 'bakugo', 'sakura', 'yuno', 'gon', 'nezuko', // Pion
+  'mikasa', 'hisoka', 'zoro', 'killua', 'toji', // Kuda
+  'mustang', 'gojo', 'robin', 'rukia', 'frieren', // Gajah
+  'escanor', 'whitebeard', 'eren', 'vegeta', 'reiner', 'saitama', // Benteng
+  'erza', 'luffy', 'sasuke', 'makima', 'meliodas', // Ratu
+  'johan', 'aizen', 'ainz', // Raja
 ];
 
 export function rarityOf(id: string): Rarity | undefined {

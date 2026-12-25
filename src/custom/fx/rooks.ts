@@ -3,8 +3,9 @@
 import type { HeroFx } from './heroes';
 import {
   beamLine, bladeLine, burst, clamp, debris, ease, embers, flames, glow, lerp, lightPillar, rgba,
-  rng, shockRing, smokeCloud, spiralOrb, vortex, waveRibbon, type Stage,
+  rng, shockRing, smokeCloud, spiralOrb, vortex, waveRibbon, type Stage, fading,
 } from './canvas';
+import { arcCut } from './arc';
 import { flash, shake, type FxContext, type Point } from './kit';
 import { fist, hit, polar, scene, starburst, title, veil } from './queens';
 
@@ -286,7 +287,7 @@ const goku: HeroFx = {
     dome(st, end, to, S * 2.3, '#57c8ff', '#1d4dff');
     hit(st, end, to, '#57c8ff', '#dff4ff', 2, 0);
     for (const [i, v] of others.entries()) hit(st, end + 80 + i * 70, v, '#57c8ff', '#dff4ff', 1, 0);
-    st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.1, count: 24, life: 1000, color: '#6b584a' }));
+    st.act(end, 1100, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.1, count: 24, life: 1000, color: '#6b584a' })));
     flash(ctx, '#e8f8ff', end, 0.85);
     shake(ctx, 18, end);
     shake(ctx, 8, end + 420);
@@ -530,10 +531,49 @@ function titanLeg(g: G, x: number, y: number, S: number, side: number, ms: numbe
   g.restore();
 }
 
+/** Tebasan ala Survey Corps: dua kawat ODM menancap di belakang target, avatar melesat, lalu menebas berputar. */
+const ODM = { go: 300, dash: 260 };
+function surveySlash(ctx: FxContext, { st, from, to, ang, t0, S }: NonNullable<ReturnType<typeof scene>>, label: string) {
+  const ux = Math.cos(ang), uy = Math.sin(ang), go = t0 + ODM.go, end = go + ODM.dash - 40;
+  const anchor = { x: to.x + ux * S * 0.9, y: to.y + uy * S * 0.9 };
+  veil(st, t0, 1200, '#0c140e', 0.35);
+  title(st, t0 + 60, label, from.x, from.y - S, S, '#e8f4e0', 0.34);
+  st.act(t0, ODM.go + ODM.dash + 120, (g, p) => {
+    const ms = p * (ODM.go + ODM.dash + 120);
+    const shot = ease.out(clamp(ms / 180)), pulled = 1 - (1 - clamp((ms - ODM.go) / ODM.dash)) ** 2;
+    g.globalCompositeOperation = 'source-over';
+    g.globalAlpha = 1 - clamp((ms - ODM.go - ODM.dash) / 120);
+    for (const side of [-1, 1]) {
+      const ox = -uy * side * S * 0.28, oy = ux * side * S * 0.28;
+      const hx = lerp(from.x, to.x, pulled) + ox, hy = lerp(from.y, to.y, pulled) + oy;
+      const tx = lerp(hx, anchor.x + ox, shot), ty = lerp(hy, anchor.y + oy, shot);
+      g.strokeStyle = '#20262a';
+      g.lineWidth = Math.max(1.5, S * 0.035);
+      g.beginPath();
+      g.moveTo(hx, hy);
+      g.lineTo(tx, ty);
+      g.stroke();
+      g.fillStyle = '#dfe8ee';
+      g.beginPath();
+      g.arc(tx, ty, S * 0.07, 0, TAU);
+      g.fill();
+    }
+  });
+  // Semburan gas saat melesat.
+  for (let i = 0; i < 3; i++) st.act(go + i * 70, 500, (g, p) => smokeCloud(g, lerp(from.x, to.x, i * 0.3), lerp(from.y, to.y, i * 0.3), p, S * 0.55, 31 + i, '#e8eef0'));
+  // Putaran bilah ganda, lalu dua sayatan menyilang.
+  arcCut(st, end - 90, to, ang + Math.PI, S * 2.2, '#cfe0ea', 1);
+  arcCut(st, end, to, ang + 0.8, S * 3.2, '#e8f4ff', 1);
+  arcCut(st, end + 80, to, ang - 0.8, S * 3.2, '#9fd8c0', -1);
+  hit(st, end, to, '#cfe0ea', '#ffffff', 1.4, 110);
+  shake(ctx, 11, end);
+  return end;
+}
+
 const eren: HeroFx = {
-  // Titan Punch: avatar menerjang bersama titannya. Hardening: baru melangkah sesudah batunya mendarat.
-  moveAt: (tier) => (tier === 0 ? 450 : tier === 1 ? 1550 : undefined),
-  slide: (tier) => (tier === 0 ? 310 : undefined),
+  // Jurus 1: avatar melesat mengikuti kawat. Hardening: baru melangkah sesudah batunya mendarat.
+  moveAt: (tier) => (tier === 0 ? ODM.go : tier === 1 ? 1550 : undefined),
+  slide: (tier) => (tier === 0 ? ODM.dash : undefined),
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
@@ -541,35 +581,7 @@ const eren: HeroFx = {
     const side = to.x >= from.x ? 1 : -1;
     const waist = { x: from.x, y: from.y + S * 0.5 };
     const ux = Math.cos(ang), uy = Math.sin(ang);
-    if (tier === 0) {
-      // Titan Punch: petir, Eren jadi titan, lalu titan dan avatarnya menerjang sambil meninju.
-      veil(st, t0, 1500, '#1a0f00', 0.45);
-      strike(st, t0, from, '#ffd23a');
-      flash(ctx, '#fff0b0', t0 + 40, 0.55);
-      const end = t0 + 760;
-      st.act(t0 + 80, 1200, (g, p, ms) => {
-        // 450..760 ms: menerjang bersamaan dengan avatar (lihat moveAt/slide).
-        const go = ease.out(clamp((ms + 80 - 450) / 310));
-        const wx = lerp(waist.x, to.x - ux * S * 0.9, go), wy = lerp(waist.y, to.y + S * 0.5 - uy * S * 0.9, go);
-        const sh = { x: wx + side * S * 0.65, y: wy - S * 1.35, size: S };
-        const back = polar(sh, ang + Math.PI, S * 0.9);
-        const pull = ease.out(clamp((ms - 150) / 270)), jab = ease.in(clamp((ms + 80 - 590) / 170));
-        const hx = lerp(lerp(sh.x, back.x, pull), to.x, jab), hy = lerp(lerp(sh.y, back.y, pull), to.y, jab);
-        const fade = 1 - ease.in(clamp((p - 0.75) / 0.25));
-        titan(g, wx, wy, S * ease.back(clamp(p * 4)), fade, side, ms);
-        g.globalAlpha = fade * clamp((ms - 120) / 180); // lengan menyusul sesudah badannya tumbuh
-        titanArm(g, sh, hx, hy, S);
-        fist(g, hx, hy, S * 0.52, Math.atan2(to.y - sh.y, to.x - sh.x));
-      });
-      vapor(st, t0 + 120, 1100, waist.x, waist.y, S);
-      starburst(st, end, to, S * 1.6, '#ffb347');
-      hit(st, end, to, '#ff8a3a', '#ffe0b0', 1.4, 130);
-      st.act(end, 1000, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 1.9, size: S * 0.1, count: 16, life: 900, color: '#7a5a40' }));
-      title(st, t0 + 300, 'HAAAH!', from.x, from.y - S * 2.3, S, '#ffe0a0', 0.4);
-      shake(ctx, 6, t0 + 60);
-      shake(ctx, 13, end);
-      return end;
-    }
+    if (tier === 0) return surveySlash(ctx, s, 'SURVEY CORPS!');
     if (tier === 1) {
       // Boulder Smash: Eren jadi titan, mengepruk sasaran dengan batu raksasa; musuh di sekitarnya terpental, sekutunya dilapisi kristal.
       veil(st, t0, 2100, '#1a0f00', 0.5);
@@ -597,7 +609,7 @@ const eren: HeroFx = {
       st.freeze(end, 170);
       starburst(st, end, to, S * 2, '#ffb347');
       hit(st, end, to, '#c89a5a', '#fff0d8', 1.8, 0);
-      st.act(end, 1300, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.2, count: 26, life: 1200, color: '#8b7565', seed: 7 }));
+      st.act(end, 1300, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.2, count: 26, life: 1200, color: '#8b7565', seed: 7 })));
       st.act(end, 900, (g, p) => smokeCloud(g, to.x, to.y + S * 0.2, p, S * 1.5, 17, '#d8c0a8'));
       for (const [i, ally] of newShields(ctx).filter((v) => v.x !== from.x || v.y !== from.y).entries()) crystalShell(st, end + 100 + i * 90, ally, 1100);
       title(st, t0 + 450, 'BOULDER SMASH!', from.x, from.y + S * 0.95, S, '#ffe0a0', 0.34);
@@ -636,7 +648,7 @@ const eren: HeroFx = {
       st.act(at - 300, 620, (g, p, ms) => titanLeg(g, c.x, c.y + S * 0.3, S, i % 2 ? 1 : -1, ms));
       starburst(st, at, c, S * 1.1, '#ff8a2a');
       st.act(at, 500, (g, p) => shockRing(g, c.x, c.y + S * 0.3, p, S * 1.1, '#ffd0a0', 6));
-      st.act(at, 800, (g, ms) => debris(g, c.x, c.y + S * 0.3, ms, { speed: S * 1.8, size: S * 0.11, count: 14, life: 750, color: '#7a5a40', seed: i * 5 }));
+      st.act(at, 800, fading((g, ms) => debris(g, c.x, c.y + S * 0.3, ms, { speed: S * 1.8, size: S * 0.11, count: 14, life: 750, color: '#7a5a40', seed: i * 5 })));
       st.act(at, 600, (g, p) => smokeCloud(g, c.x, c.y + S * 0.3, p, S * 0.8, i + 3, '#d8c0a8'));
       shake(ctx, 14, at);
     }
@@ -773,7 +785,7 @@ const vegeta: HeroFx = {
       dome(st, end, to, S * 2, '#57b8ff', '#1038c0');
       for (let i = 0; i < 3; i++) st.act(end + i * 100, 650, (g, p) => shockRing(g, to.x, to.y, p, S * (2 + i * 0.7), '#dff2ff', 8));
       for (const [i, v] of others.entries()) hit(st, end + 110 + i * 80, v, '#57b8ff', '#dff2ff', 1.1, 0);
-      st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.3, size: S * 0.1, count: 22, life: 1000, color: '#6b584a' }));
+      st.act(end, 1100, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.3, size: S * 0.1, count: 22, life: 1000, color: '#6b584a' })));
       flash(ctx, '#dff2ff', end, 0.75);
       shake(ctx, 16, end);
       return end;
@@ -813,7 +825,7 @@ const vegeta: HeroFx = {
     st.freeze(end, 220);
     hit(st, end, to, '#ffd21a', '#fff6c0', 2.4, 0);
     for (const [i, v] of others.entries()) hit(st, end + 60 + i * 60, v, '#ffd21a', '#fff6c0', 1.2, 0);
-    st.act(end, 1200, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.11, count: 28, life: 1100, color: '#6b584a' }));
+    st.act(end, 1200, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.11, count: 28, life: 1100, color: '#6b584a' })));
     flash(ctx, '#fff6c0', release, 0.95);
     shake(ctx, 22, release);
     shake(ctx, 13, end + 400);
@@ -1009,7 +1021,7 @@ const allmight: HeroFx = {
     st.act(end, 900, (g, p) => lightPillar(g, to.x, to.y + S * 0.4, p, S * 1.8, S * 6, HERO_GOLD));
     for (let i = 0; i < 4; i++) st.act(end + i * 130, 800, (g, p) => shockRing(g, to.x, to.y, p, S * (2 + i * 0.9), i % 2 ? HERO_GOLD : '#ffffff', 9));
     for (const [i, v] of others.entries()) hit(st, end + 110 + i * 90, v, HERO_GOLD, '#ffffff', 1.2, 0);
-    st.act(end, 1300, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 3, size: S * 0.11, count: 30, life: 1200, color: '#6b584a' }));
+    st.act(end, 1300, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 3, size: S * 0.11, count: 30, life: 1200, color: '#6b584a' })));
     title(st, end + 120, 'SMASH!!!', st.w / 2, st.h / 2 - S * 1.6, S, '#ffffff', 0.95);
     st.act(end + 700, 900, (g, p) => smokeCloud(g, from.x, from.y, p, S * 1.1, 17, '#e8e8f0')); // tenaga habis
     flash(ctx, '#fff6c0', end, 0.95);
@@ -1283,14 +1295,14 @@ const kenpachi: HeroFx = {
       // Wild Slash: tiga sabetan liar tak beraturan.
       veil(st, t0, 1200, '#120c00', 0.4);
       pressure(st, t0, 800, from, 0.7);
-      st.act(t0 + 150, 280, (g, p) => bladeLine(g, from.x, from.y, to.x, to.y, ease.out(p), 1 - p, { color: REIATSU, width: S * 0.5 }));
+      arcCut(st, t0 + 150, to, Math.atan2(to.y - from.y, to.x - from.x) + Math.PI, S * 2.6, REIATSU, 1, true);
       const end = t0 + 420;
       ragged(st, end - 40, to, 0.7, S * 3, S * 0.7, 11);
       ragged(st, end + 90, to, -0.9, S * 2.7, S * 0.55, 23);
       ragged(st, end + 210, to, 0.1, S * 3.4, S * 0.6, 37);
       for (let i = 0; i < 3; i++) shake(ctx, 7, end + i * 120);
       st.freeze(end, 90);
-      st.act(end, 700, (g, ms) => burst(g, to.x, to.y, ms, { colors: [REIATSU, '#ffffff'], count: 30, speed: S * 1.7, life: 650, size: 2.4, seed: 71 }));
+      st.act(end, 700, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [REIATSU, '#ffffff'], count: 30, speed: S * 1.7, life: 650, size: 2.4, seed: 71 })));
       title(st, t0 + 100, 'HA HA HA!', from.x, from.y - S, S, REIATSU, 0.34);
       return end;
     }
@@ -1351,12 +1363,13 @@ const kenpachi: HeroFx = {
     st.freeze(end, 240);
     const far = polar(to, ang, S * 3);
     ragged(st, end, { x: (from.x + far.x) / 2, y: (from.y + far.y) / 2, size: S }, ang, Math.hypot(far.x - from.x, far.y - from.y), S * 2, 79, 900);
-    st.act(end + 60, 500, (g, p) => bladeLine(g, from.x, from.y, far.x, far.y, ease.out(clamp(p * 4)), 1 - ease.in(p), { color: '#ffffff', width: S * 0.3 }));
+    arcCut(st, end, far, 0.8, S * 3.6, REIATSU, 1, true);
+    arcCut(st, end + 80, far, -2.2, S * 3, '#ffffff', -1);
     hit(st, end, to, REIATSU, '#fff8c8', 2.2, 0);
     for (const [i, v] of others.entries()) hit(st, end + 60 + i * 70, v, REIATSU, '#fff8c8', 1.2, 0);
     for (let i = 1; i <= 3; i++) {
       const c = { x: lerp(from.x, far.x, i / 3), y: lerp(from.y, far.y, i / 3) };
-      st.act(end + i * 60, 1100, (g, ms) => debris(g, c.x, c.y, ms, { speed: S * 2, size: S * 0.11, count: 14, life: 1000, color: '#6b584a', seed: i * 7 }));
+      st.act(end + i * 60, 1100, fading((g, ms) => debris(g, c.x, c.y, ms, { speed: S * 2, size: S * 0.11, count: 14, life: 1000, color: '#6b584a', seed: i * 7 })));
     }
     flash(ctx, '#fff8c8', end, 0.85);
     shake(ctx, 22, end);
@@ -1398,7 +1411,7 @@ const escanor: HeroFx = {
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     if (tier === 0) {
-      // Pukulan Matahari: tinju ditarik sedikit, lalu menerjang ke sasaran di depan avatar.
+      // Sunshine: tinju ditarik sedikit, lalu menerjang ke sasaran di depan avatar.
       veil(st, t0, 1100, '#1f0e00', 0.4);
       const end = t0 + 540;
       const dist = Math.hypot(to.x - from.x, to.y - from.y);
@@ -1542,32 +1555,15 @@ function armorUp(st: Stage, at: number, to: Point) {
 }
 
 const reiner: HeroFx = {
+  moveAt: (tier) => (tier === 0 ? ODM.go : undefined),
+  slide: (tier) => (tier === 0 ? ODM.dash : undefined),
+  knockback: (tier) => tier === 0, // yang di belakang target terdorong saat tebasannya kena
   attack(ctx, tier) {
     const s = scene(ctx);
     if (!s) return ctx.start + 200;
     const { st, from, to, ang, others, t0, S } = s;
     const side = to.x >= from.x ? 1 : -1;
-    if (tier === 0) {
-      // Tackle: Titan Berzirah muncul dan menyeruduk dengan bahu.
-      veil(st, t0, 1400, '#1c1204', 0.4);
-      strike(st, t0, from, '#ffd23a');
-      const end = t0 + 800;
-      const base = { x: from.x, y: from.y + S * 0.5, size: S };
-      const goal = { x: to.x - side * S * 0.75, y: to.y + S * 0.6, size: S };
-      st.act(t0 + 100, 1150, (g, p, ms) => {
-        const grow = ease.back(clamp(ms / 260));
-        const go = ease.in(clamp((ms - 380) / 320));
-        runner(g, lerp(base.x, goal.x, go), lerp(base.y, goal.y, go), S * 0.95 * grow, side, go > 0 ? go * 9 : 0.6, 1 - ease.in(clamp((p - 0.78) / 0.22)));
-      });
-      dustTrail(st, t0 + 500, base, goal, 6);
-      st.freeze(end, 140);
-      starburst(st, end, to, S * 1.5, ARMOR);
-      hit(st, end, to, '#c89a5a', '#fff0d8', 1.4, 0);
-      windCone(st, end, to, ang, '#fff0d8', 3);
-      title(st, end, 'TACKLE!', to.x, to.y - S * 1.3, S, ARMOR, 0.36);
-      shake(ctx, 13, end);
-      return end;
-    }
+    if (tier === 0) return surveySlash(ctx, s, 'VERTICAL MANEUVER!');
     if (tier === 1) {
       // Armor: zirah mengatup di tubuh Reiner sendiri.
       const end = t0 + 650;
@@ -1600,7 +1596,7 @@ const reiner: HeroFx = {
     starburst(st, end, to, S * 2.4, '#c89a5a');
     hit(st, end, to, '#c89a5a', '#fff0d8', 2, 0);
     for (const [i, v] of others.entries()) hit(st, end + 60 + i * 80, v, '#c89a5a', '#fff0d8', 1.2, 0);
-    st.act(end, 1200, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.13, count: 28, life: 1100, color: '#7a5a40' }));
+    st.act(end, 1200, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.13, count: 28, life: 1100, color: '#7a5a40' })));
     shake(ctx, 20, end);
     shake(ctx, 10, end + 400);
     return end;
@@ -1862,7 +1858,7 @@ const guy: HeroFx = {
     dome(st, end + 80, to, S * 2.4, GATE_RED, '#5a0000');
     hit(st, end + 60, to, GATE_RED, '#ffd0c8', 2.3, 0);
     for (const [i, v] of others.entries()) hit(st, end + 100 + i * 70, v, GATE_RED, '#ffd0c8', 1.2, 0);
-    st.act(end + 80, 1300, (g, ms) => burst(g, to.x, to.y, ms, { colors: [GATE_RED, '#ffffff'], count: 46, speed: S * 3.2, life: 1200, size: 3, seed: 83 }));
+    st.act(end + 80, 1300, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [GATE_RED, '#ffffff'], count: 46, speed: S * 3.2, life: 1200, size: 3, seed: 83 })));
     st.act(end + 250, 1100, (g, p, ms) => embers(g, from.x, from.y + S * 0.3, ms, { colors: ['#9a9a9a', '#ff5a3a'], count: 26, width: S, rise: S * 2, size: S * 0.1 * (1 - p * 0.5) })); // tubuh terbakar habis
     flash(ctx, '#ffd0c8', end + 100, 0.7);
     shake(ctx, 24, end);
@@ -2061,7 +2057,7 @@ export const saitamaAttack = (ctx: FxContext, tier: number) => {
   starburst(st, end, to, S * 2.8, '#ff5a4d');
   hit(st, end, to, '#ff5a4d', '#ffffff', 2.3, 0);
   for (const [i, v] of others.entries()) hit(st, end + 60 + i * 60, v, '#ff5a4d', '#ffffff', 1.2, 0);
-  st.act(end, 1200, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.11, count: 28, life: 1100, color: '#6b584a' }));
+  st.act(end, 1200, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.8, size: S * 0.11, count: 28, life: 1100, color: '#6b584a' })));
   flash(ctx, '#ffffff', end, 1);
   shake(ctx, 22, end);
   shake(ctx, 11, end + 450);

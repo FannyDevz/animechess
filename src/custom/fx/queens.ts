@@ -3,8 +3,9 @@
 import type { HeroFx } from './heroes';
 import {
   bang, beamLine, bladeLine, burst, clamp, debris, ease, embers, fireball, glow, lerp, lightPillar, rgba, ripple,
-  flames, rng, sealCircle, shockRing, slash, smokeCloud, speedLines, spiralOrb, vortex, waveRibbon, type Stage,
+  flames, rng, sealCircle, shockRing, slash, smokeCloud, speedLines, spiralOrb, vortex, waveRibbon, type Stage, fading,
 } from './canvas';
+import { arcCut } from './arc';
 import { flash, ghost, shake, type FxContext, type Point } from './kit';
 
 const TAU = Math.PI * 2;
@@ -32,12 +33,14 @@ export const veil = (st: Stage, at: number, dur: number, color: string, strength
     g.fillRect(0, 0, st.w, st.h);
   });
 
-export const title = (st: Stage, at: number, text: string, x: number, y: number, S: number, color: string, scale = 0.34) =>
+export const title = (st: Stage, at: number, text: string, x: number, y: number, S: number, color: string, scale = 0.34) => {
+  st.named = true;
   st.act(at, 1100, (g, p) => {
     const size = Math.min(S * scale, st.w / (text.length * 0.7));
     const half = text.length * size * 0.34;
     bang(g, text, clamp(x, half, st.w - half), clamp(y, size, st.h - size), p, { size, color });
   });
+};
 
 /** Letusan hantaman di satu titik. */
 export function hit(st: Stage, at: number, to: Point, a: string, b: string, size = 1, freeze = 70) {
@@ -46,7 +49,7 @@ export function hit(st: Stage, at: number, to: Point, a: string, b: string, size
   st.act(at, 520, (g, p) => fireball(g, to.x, to.y, p, S * 0.9, a, '#ffffff'));
   st.act(at, 680, (g, p) => shockRing(g, to.x, to.y, p, S * 1.5, b, 6));
   st.act(at, 420, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.25, outer: S * 1.8, color: b, count: 34, width: 2.4, seed: 21 }));
-  st.act(at, 850, (g, ms) => burst(g, to.x, to.y, ms, { colors: [a, b, '#ffffff'], count: 26, speed: S * 1.6, life: 750, size: 2.6, seed: 23 }));
+  st.act(at, 850, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [a, b, '#ffffff'], count: 26, speed: S * 1.6, life: 750, size: 2.6, seed: 23 })));
 }
 
 /** Rantai mata-mata lonjong dari `a` ke `b`; `reach` = bagian yang sudah terjulur. */
@@ -521,7 +524,7 @@ export const luffy: HeroFx = {
     starburst(st, end, to, S * 2.8, '#ff5a36');
     hit(st, end, to, '#ff5a36', '#fff3b0', 2, 170);
     for (let i = 1; i <= 3; i++) st.act(end + i * 120, 700, (g, p) => shockRing(g, to.x, to.y, p, S * (2 + i * 0.6), i % 2 ? '#fff3b0' : HAKI, 8));
-    st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 26, life: 1000, color: '#6b584a' }));
+    st.act(end, 1100, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 26, life: 1000, color: '#6b584a' })));
     for (const [i, v] of others.entries()) hit(st, end + 120 + i * 90, v, '#ff5a36', '#fff3b0', 0.9, 0);
     title(st, end + 90, 'KONG GUN!', to.x, to.y - S * 1.6, S, '#ffd84d', 0.48);
     flash(ctx, '#ffd0d6', end, 0.75);
@@ -696,8 +699,8 @@ export function madaraBasic(ctx: FxContext, tier: number): number {
       const swing = ms < 620 ? 0 : ms < 900 ? -0.12 * ease.out((ms - 620) / 280) : lerp(-0.12, 1, ease.out(clamp((ms - 900) / 190)));
       susanoo(g, x, base, S, rise, alpha, side, swing, ms);
     });
-    st.act(t0, 900, (g, ms) => embers(g, x, base, ms, { colors: [SUSANOO, SUSANOO_PALE], count: 40, width: S * 2.6, rise: S * 3.2, size: S * 0.1 }));
-    st.act(swingAt, 520, (g, p) => slash(g, to.x, to.y, p, { length: S * 3.4, angle: ang + Math.PI / 2, color: SUSANOO, width: S * 0.8, curve: 0.2 }));
+    st.act(t0, 900, fading((g, ms) => embers(g, x, base, ms, { colors: [SUSANOO, SUSANOO_PALE], count: 40, width: S * 2.6, rise: S * 3.2, size: S * 0.1 })));
+    arcCut(st, swingAt, to, ang + Math.PI, S * 3.8, SUSANOO);
     const end = swingAt + 150;
     hit(st, end, to, SUSANOO, SUSANOO_PALE, 1.6, 130);
     title(st, t0 + 250, "SUSANO'O!", x, base - S * 4.1, S, SUSANOO_PALE, 0.42);
@@ -830,18 +833,15 @@ export const meliodas: HeroFx = {
     const rand = rng(91);
     for (let i = 0; i < 14; i++) {
       const m = marks[i % marks.length];
-      const a = rand() * Math.PI, len = S * (2.4 + rand() * 1.8), ox = (rand() - 0.5) * S * 0.6, oy = (rand() - 0.5) * S * 0.6;
+      const ox = (rand() - 0.5) * S * 0.6, oy = (rand() - 0.5) * S * 0.6;
       const at = dash + 160 + i * 55;
-      const dx = Math.cos(a) * len / 2, dy = Math.sin(a) * len / 2;
-      st.act(at, 340, (g, p) => darkSlash(g, m.x + ox - dx, m.y + oy - dy, m.x + ox + dx, m.y + oy + dy, ease.out(clamp(p * 3)), 1 - ease.in(p), S * 0.3, i % 3 ? DEMON : '#ff2bd6'));
-      st.act(at, 260, (g, ms) => burst(g, m.x + ox, m.y + oy, ms, { colors: [DEMON, '#ff2bd6'], count: 6, speed: S * 1.1, life: 240, size: 1.5, seed: 100 + i }));
+      arcCut(st, at, { x: m.x + ox, y: m.y + oy, size: S }, i * 2.1, S * 2, i % 3 ? DEMON : '#ff2bd6', i % 2 ? -1 : 1, true);
+      st.act(at, 260, fading((g, ms) => burst(g, m.x + ox, m.y + oy, ms, { colors: [DEMON, '#ff2bd6'], count: 6, speed: S * 1.1, life: 240, size: 1.5, seed: 100 + i })));
     }
     shake(ctx, 5, dash + 250);
     shake(ctx, 6, dash + 600);
     // Penutup: satu silang raksasa, lalu kubah api hitam.
-    st.act(end - 180, 520, (g, p) => {
-      for (const dir of [-1, 1]) darkSlash(g, to.x - S * 3, to.y - dir * S * 3, to.x + S * 3, to.y + dir * S * 3, ease.out(clamp(p * 3.5 - (dir > 0 ? 0.35 : 0))), 1 - ease.in(clamp((p - 0.4) / 0.6)), S * 0.62, '#ff2bd6');
-    });
+    for (const dir of [-1, 1]) arcCut(st, end - 180 + (dir > 0 ? 90 : 0), to, dir * Math.PI / 4, S * 5, '#ff2bd6', dir, true);
     st.freeze(end, 180);
     st.act(end, 1000, (g, p) => lightPillar(g, to.x, to.y + S * 0.4, p, S * 1.6, S * 5, DEMON));
     for (const [i, m] of marks.entries()) {
@@ -860,7 +860,7 @@ export const meliodas: HeroFx = {
         g.arc(m.x, m.y, Math.max(0, r), 0, TAU);
         g.fill();
       });
-      st.act(end + i * 70, 900, (g, ms) => burst(g, m.x, m.y, ms, { colors: [DEMON, '#ff2bd6', '#ffffff'], count: 34, speed: S * 2.6 * size, life: 850, size: 3, seed: 111 + i }));
+      st.act(end + i * 70, 900, fading((g, ms) => burst(g, m.x, m.y, ms, { colors: [DEMON, '#ff2bd6', '#ffffff'], count: 34, speed: S * 2.6 * size, life: 850, size: 3, seed: 111 + i })));
     }
     for (let i = 0; i < 3; i++) st.act(end + i * 110, 700, (g, p) => shockRing(g, to.x, to.y, p, S * (2.4 + i * 0.7), i % 2 ? '#ff2bd6' : DEMON, 8));
     flash(ctx, '#d58bff', end, 0.65);
@@ -947,42 +947,8 @@ function demonMark(g: G, x: number, y: number, r: number, alpha: number) {
   g.restore();
 }
 
-/** Pedang bayangan: bilah hitam panjang bertepi ungu, berdiri dengan gagang di (x, y) dan ujung ke atas. */
-function shadowSword(g: G, x: number, y: number, height: number, S: number) {
-  if (height < S * 0.1) return;
-  const w = S * 0.2;
-  g.globalCompositeOperation = 'source-over';
-  g.fillStyle = '#04000a';
-  g.strokeStyle = '#a66bff';
-  g.lineWidth = Math.max(1.5, S * 0.035);
-  g.shadowColor = '#7b2cff';
-  g.shadowBlur = S * 0.25;
-  g.beginPath();
-  g.moveTo(x, y - height);
-  g.lineTo(x + w, y - height * 0.8);
-  g.lineTo(x + w * 0.55, y - height * 0.24);
-  g.lineTo(x + w * 2.4, y - height * 0.18); // pelindung tangan
-  g.lineTo(x + w * 0.45, y - height * 0.15);
-  g.lineTo(x + w * 0.35, y);
-  g.lineTo(x - w * 0.35, y);
-  g.lineTo(x - w * 0.45, y - height * 0.15);
-  g.lineTo(x - w * 2.4, y - height * 0.18);
-  g.lineTo(x - w * 0.55, y - height * 0.24);
-  g.lineTo(x - w, y - height * 0.8);
-  g.closePath();
-  g.fill();
-  g.stroke();
-  g.shadowBlur = 0;
-  g.strokeStyle = 'rgba(255,42,77,0.9)';
-  g.lineWidth = Math.max(1, S * 0.022);
-  g.beginPath();
-  g.moveTo(x, y - height * 0.25);
-  g.lineTo(x, y - height * 0.92);
-  g.stroke();
-}
-
 // ----- Anos -----
-// Jio Graze: matahari hitam. Kebangkitan: lingkaran sihir dan pilar cahaya. Venuzdonoa: pedang bayangan penghapus.
+// Jio Graze: matahari hitam. Kebangkitan: lingkaran sihir dan pilar cahaya. Venuzdonoa: sinar bayangan penghapus.
 const ANOS_RED = '#ff2a4d';
 const ANOS_PURPLE = '#7b2cff';
 
@@ -1020,20 +986,16 @@ export const anos: HeroFx = {
       for (const r of risen) {
         st.act(t0 + 300, 1600, (g, p, ms) => sealCircle(g, r.x, r.y + S * 0.3, S * 0.8 * ease.out(clamp(p * 3)), -ms, '#ffd86b', ease.pulse(p, 0.1, 0.75)));
         st.act(t0 + 700, 1200, (g, p) => lightPillar(g, r.x, r.y + S * 0.35, p, S * 0.9, S * 3, '#ffd86b'));
-        st.act(t0 + 1100, 900, (g, ms) => burst(g, r.x, r.y, ms, { colors: ['#ffd86b', '#ffffff'], count: 28, speed: S * 1.5, life: 850, seed: 33 }));
+        st.act(t0 + 1100, 900, fading((g, ms) => burst(g, r.x, r.y, ms, { colors: ['#ffd86b', '#ffffff'], count: 28, speed: S * 1.5, life: 850, seed: 33 })));
       }
       title(st, t0 + 500, 'RESURRECTION', from.x, from.y - S, S, '#ffd86b');
       return t0 + 1100;
     }
 
-    // Venuzdonoa: pedang terbit dari bayangan Anos, berputar mengarah ke sasaran, lalu menembak.
+    // Venuzdonoa: tanpa pedang; dari genangan bayangan, tenaga penghapus dipadatkan di depan Anos lalu ditembakkan.
     const side = to.x >= from.x ? 1 : -1;
     const rest = { x: clamp(from.x + side * S * 0.5, S * 0.4, st.w - S * 0.4), y: from.y + S * 0.35 };
-    const aimAt = Math.atan2(to.y - from.y, to.x - from.x);
-    // Saat membidik, gagang di dekat Anos dan ujung bilah berhenti sebelum sasaran.
-    const grip = polar(from, aimAt, S * 0.15);
-    const reach = Math.min(S * 2.2, Math.max(S * 0.8, Math.hypot(to.x - grip.x, to.y - grip.y) - S * 0.55));
-    const tip = polar(grip, aimAt, reach);
+    const tip = polar(from, Math.atan2(to.y - from.y, to.x - from.x), S * 0.5);
     veil(st, t0, 3000, '#030008', 0.86);
     // Genangan bayangan di kaki Anos.
     st.act(t0 + 100, 2400, (g, p, ms) => {
@@ -1050,42 +1012,19 @@ export const anos: HeroFx = {
       g.lineWidth = 2;
       g.stroke();
     });
-    // Pedang: terbit tegak (0–650 ms), lalu berputar membidik (700–1050 ms).
-    st.act(t0 + 350, 2300, (g, p, ms) => {
-      const up = ease.io(clamp(ms / 600));
-      const turn = ease.io(clamp((ms - 700) / 350));
-      const alpha = 1 - ease.in(clamp((p - 0.8) / 0.2));
-      const upright = Math.min(S * 3.1, rest.y - S * 0.2);
-      const x = lerp(rest.x, grip.x, turn), y = lerp(rest.y, grip.y, turn);
-      const length = lerp(upright * up, reach, turn);
-      for (let i = 0; i < 4; i++) {
-        const off = Math.sin(ms / 170 + i * 1.9) * S * 0.3;
-        g.globalAlpha = alpha * 0.7 * (1 - turn);
-        waveRibbon(g, rest.x + off, rest.y, rest.x - off * 0.3, rest.y - upright * up * (0.5 + i * 0.12), 1, 0.05, ms + i * 300, { color: '#2a0752', core: '#000000', width: S * 0.22, amp: S * 0.14, waves: 2 });
-      }
-      g.globalAlpha = alpha;
-      glow(g, x, y, S * 1.3, ANOS_PURPLE, 0.55 * up);
-      g.translate(x, y);
-      // Putaran lewat sisi terpendek dari posisi tegak (-90°) ke arah sasaran.
-      const delta = Math.atan2(Math.sin(aimAt + Math.PI / 2), Math.cos(aimAt + Math.PI / 2));
-      g.rotate(delta * turn);
-      shadowSword(g, 0, 0, length, S);
-    });
-    title(st, t0 + 750, 'VENUZDONOA', from.x, from.y - S * 1.7, S, '#c9a6ff', 0.42);
-    // Tenaga berkumpul di ujung bilah, lalu ditembakkan.
-    st.act(t0 + 1400, 320, (g, p, ms) => {
+    title(st, t0 + 350, 'VENUZDONOA', from.x, from.y - S * 1.7, S, '#c9a6ff', 0.42);
+    // Tenaga berkumpul, lalu ditembakkan.
+    st.act(t0 + 700, 500, (g, p, ms) => {
       const r = S * 0.32 * ease.out(p);
       glow(g, tip.x, tip.y, r * 3, ANOS_PURPLE, p);
       spiralOrb(g, tip.x, tip.y, r, ms, { color: ANOS_PURPLE, core: '#ffffff', arms: 4, spin: 3 });
     });
-    const fire = t0 + 1720;
+    const fire = t0 + 1200;
     const end = fire + 130;
     st.act(fire, 700, (g, p, ms) => {
       const ext = ease.out(clamp(p * 5));
       const fade = 1 - ease.in(clamp((p - 0.45) / 0.55));
       beamLine(g, tip.x, tip.y, to.x, to.y, ext, ms, { layers: [ANOS_PURPLE, '#c9a6ff', '#ffffff'], width: S * 0.75 * fade + 2, wobble: S * 0.05, fade });
-      g.globalCompositeOperation = 'source-over';
-      bladeLine(g, tip.x, tip.y, to.x, to.y, ext, fade, { color: '#000000', core: '#000000', width: S * 0.2 });
     });
     st.freeze(end, 200);
     st.act(end, 600, (g, p) => fireball(g, to.x, to.y, p, S * 1.3, ANOS_PURPLE, '#ffffff'));
@@ -1208,7 +1147,7 @@ function gaze(st: Stage, at: number, dur: number, S: number) {
 function crush(st: Stage, at: number, to: Point, a: string, b: string) {
   const S = to.size;
   st.act(at, 420, (g, p) => speedLines(g, to.x, to.y, p, { inner: S * 0.25, outer: S * 2, color: b, count: 36, width: 2.6, seed: 21 }));
-  st.act(at, 850, (g, ms) => burst(g, to.x, to.y, ms, { colors: [a, b, '#ffffff'], count: 30, speed: S * 1.7, life: 750, size: 2.6, seed: 23 }));
+  st.act(at, 850, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [a, b, '#ffffff'], count: 30, speed: S * 1.7, life: 750, size: 2.6, seed: 23 })));
 }
 
 export const makima: HeroFx = {
@@ -1347,9 +1286,7 @@ export const erza: HeroFx = {
     if (tier === 0) {
       // Tebasan biasa: satu sabetan pedang menyilang sasaran.
       const end = t0 + 240;
-      st.act(t0 + 80, 420, (g, p) => {
-        bladeLine(g, to.x - S * 0.9, to.y - S * 0.8, to.x + S * 0.9, to.y + S * 0.8, ease.out(clamp(p * 2.6)), 1 - ease.in(p), { color: '#7fc4ff', width: S * 0.22 });
-      });
+      arcCut(st, t0 + 80, to, 0.73, S * 2.8, '#7fc4ff');
       hit(st, end, to, '#7fc4ff', STEEL, 0.9, 60);
       shake(ctx, 4, end);
       return end;
@@ -1391,13 +1328,11 @@ export const erza: HeroFx = {
           g.globalAlpha = 1 - ease.in(clamp((p - 0.6) / 0.4));
           weapon(g, hitX, hitY, Math.atan2(hitY - a.y, hitX - a.x), S * 0.65, STEEL, '#56678f'); // tertancap
         });
-        st.act(launch + 180, 350, (g, ms) => burst(g, hitX, hitY, ms, { colors: ['#7fc4ff', '#ffffff'], count: 9, speed: S * 0.9, life: 320, seed: 60 + i }));
+        st.act(launch + 180, 350, fading((g, ms) => burst(g, hitX, hitY, ms, { colors: ['#7fc4ff', '#ffffff'], count: 9, speed: S * 0.9, life: 320, seed: 60 + i })));
       }
       const end = volley + 14 * 38 + 180;
       for (const m of marks) hit(st, end, m, '#7fc4ff', STEEL, m === to ? 1.3 : 0.9, m === to ? 110 : 0);
-      st.act(end, 600, (g, p) => {
-        for (let i = 0; i < 4; i++) bladeLine(g, to.x - Math.cos(i * 0.785) * S * 2, to.y - Math.sin(i * 0.785) * S * 2, to.x + Math.cos(i * 0.785) * S * 2, to.y + Math.sin(i * 0.785) * S * 2, ease.out(clamp(p * 3)), 1 - p, { color: '#7fc4ff', width: S * 0.18 });
-      });
+      for (let i = 0; i < 4; i++) arcCut(st, end + i * 70, to, i * 0.785, S * (2.6 + i * 0.4), '#7fc4ff', i % 2 ? -1 : 1);
       shake(ctx, 4, volley + 200);
       shake(ctx, 10, end);
       return end;
@@ -1556,7 +1491,7 @@ export const gilgamesh: HeroFx = {
           bladeLine(g, a.x, a.y, x, y, 1, 0.8 * (1 - p), { color: GOLD, width: S * 0.1 });
           weapon(g, x, y, dir, S * 0.8, '#fff1bd', '#8a6a1c', i % 3 === 0);
         });
-        st.act(open + 820, 450, (g, ms) => burst(g, m.x, m.y, ms, { colors: [GOLD, '#ffffff'], count: 12, speed: S, life: 400, seed: 70 + i }));
+        st.act(open + 820, 450, fading((g, ms) => burst(g, m.x, m.y, ms, { colors: [GOLD, '#ffffff'], count: 12, speed: S, life: 400, seed: 70 + i })));
       }
       const end = t0 + 860;
       for (const m of marks) hit(st, end, m, GOLD, '#fff6d0', 0.8, m === to ? 80 : 0);

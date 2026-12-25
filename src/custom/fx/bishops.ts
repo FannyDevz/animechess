@@ -3,8 +3,10 @@
 import type { HeroFx } from './heroes';
 import {
   beamLine, bladeLine, burst, clamp, debris, ease, embers, flames, glow, lerp, rgba,
-  rng, shockRing, SLOW, smokeCloud, speedLines, spiralOrb, type Stage,
+  rng, shockRing, SLOW, smokeCloud, speedLines, spiralOrb, type Stage, fading,
 } from './canvas';
+import { arcCut } from './arc';
+import { amaterasu } from './heroes';
 import { flash, ghost, put, shake, type FxContext, type Point } from './kit';
 import { chain, hit, polar, scene, title, veil } from './queens';
 import { beamShot, charge, dome, sparks, windCone } from './rooks';
@@ -128,7 +130,7 @@ const frieren: HeroFx = {
     title(st, t0 + 300, 'JUDRADJIM', from.x, from.y - S, S, '#cfe0ff', 0.4);
     st.freeze(end, 180);
     for (const [i, v] of targets.entries()) hit(st, end + i * 80, v, '#7f9fff', '#ffffff', i ? 1.1 : 2, 0);
-    st.act(end, 1100, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 24, life: 1000, color: '#6b584a' }));
+    st.act(end, 1100, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.4, size: S * 0.11, count: 24, life: 1000, color: '#6b584a' })));
     flash(ctx, '#e8f0ff', end, 0.7);
     shake(ctx, 17, end);
     return end;
@@ -200,10 +202,7 @@ const rukia: HeroFx = {
       const end = t0 + 420;
       veil(st, t0, 1100, '#03142c', 0.35);
       title(st, t0 + 60, 'SODE NO SHIRAYUKI', from.x, from.y - S, S, ICE, 0.3);
-      st.act(t0 + 250, 520, (g, p) => {
-        const k = ease.out(clamp(p * 3));
-        bladeLine(g, to.x - S * 0.8, to.y - S * 0.8, to.x - S * 0.8 + S * 1.6 * k, to.y - S * 0.8 + S * 1.6 * k, 1, 1 - ease.in(p), { color: '#8fd4ff', width: S * 0.13 });
-      });
+      arcCut(st, t0 + 300, to, Math.PI / 4, S * 2.4, '#8fd4ff');
       hit(st, end, to, '#8fd4ff', '#ffffff', 1, 80);
       frost(st, end, to, S * 1.2);
       shake(ctx, 7, end);
@@ -262,10 +261,8 @@ const rukia: HeroFx = {
     const end = t0 + 800;
     veil(st, t0, 2800, '#06203e', 0.6);
     title(st, t0 + 100, 'BANKAI — HAKKA NO TOGAME', st.w / 2, S * 1.1, S, '#ffffff', 0.42);
-    st.act(t0 + 550, 650, (g, p) => {
-      const k = ease.out(clamp(p * 3));
-      bladeLine(g, to.x - S * 1.3, to.y - S * 1.3, to.x - S * 1.3 + S * 2.6 * k, to.y - S * 1.3 + S * 2.6 * k, 1, 1 - ease.in(p), { color: '#8fd4ff', width: S * 0.2 });
-    });
+    arcCut(st, t0 + 600, to, Math.PI / 4, S * 3.6, '#8fd4ff');
+    arcCut(st, t0 + 700, to, -Math.PI / 4, S * 2.8, '#e8f8ff', -1);
     hit(st, end, to, '#8fd4ff', '#ffffff', 1.4, 160);
     iceSpire(st, end + 180, to, S * 1.6, 1500);
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
@@ -321,7 +318,7 @@ function explosion(ctx: FxContext) {
   });
   for (let i = 0; i < 4; i++) st.act(end + i * 140, 900, (g, p) => shockRing(g, to.x, to.y, p, S * (3 + i), i % 2 ? '#fff0b0' : '#ff5a2a', 10));
   for (const [i, v] of others.entries()) hit(st, end + 80 + i * 70, v, '#ff6a1a', '#fff0b0', 1.2, 0);
-  st.act(end, 1400, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 3.2, size: S * 0.14, count: 36, life: 1300, color: '#5a3a2a' }));
+  st.act(end, 1400, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 3.2, size: S * 0.14, count: 36, life: 1300, color: '#5a3a2a' })));
   st.act(end + 700, 1100, (g, p) => smokeCloud(g, to.x, to.y - S, p, S * 2, 29, '#6a5a58'));
   title(st, end + 800, '*tumbang*', from.x, from.y - S * 0.8, S, '#d8c8ff', 0.28);
   flash(ctx, '#fff0c0', end, 1);
@@ -458,31 +455,6 @@ function sharingan(g: G, x: number, y: number, r: number, spin: number, alpha: n
   g.restore();
 }
 
-/** Api hitam Amaterasu bertepi ungu kemerahan. */
-function blackFlames(st: Stage, at: number, c: Point, dur = 1300) {
-  const S = c.size;
-  st.act(at, dur, (g, p, ms) => {
-    g.globalCompositeOperation = 'source-over';
-    g.globalAlpha = 1 - ease.in(clamp((p - 0.7) / 0.3));
-    const grow = ease.out(clamp(p * 4));
-    for (let i = 0; i < 6; i++) {
-      const x = c.x + (i - 2.5) * S * 0.24, base = c.y + S * 0.45;
-      const h = S * (1.1 + 0.6 * Math.sin((i / 5) * Math.PI) + 0.22 * Math.sin(ms / 70 + i * 2)) * grow;
-      const sway = Math.sin(ms / 110 + i) * S * 0.14;
-      g.beginPath();
-      g.moveTo(x - S * 0.23, base);
-      g.quadraticCurveTo(x - S * 0.3, base - h * 0.5, x + sway, base - h);
-      g.quadraticCurveTo(x + S * 0.27, base - h * 0.45, x + S * 0.23, base);
-      g.closePath();
-      g.fillStyle = '#08000a';
-      g.fill();
-      g.strokeStyle = '#d0246e';
-      g.lineWidth = 2;
-      g.stroke();
-    }
-  });
-}
-
 const itachi: HeroFx = {
   // Katon: Itachi baru pindah sesudah kobaran apinya padam.
   moveAt: (tier) => (tier === 0 ? 1850 : undefined),
@@ -546,29 +518,7 @@ const itachi: HeroFx = {
       flash(ctx, '#ff2a3a', end, 0.55);
       return end;
     }
-    // Amaterasu: mata menyala, air mata darah, api hitam meletus.
-    veil(st, t0, 2600, '#2a0414', 0.5);
-    st.act(t0, 1500, (g, p, ms) => {
-      const a = 1 - ease.in(clamp((p - 0.75) / 0.25));
-      sharingan(g, eye.x, eye.y, S * 0.7 * ease.back(clamp(p * 4)), ms / 90, a);
-      g.globalCompositeOperation = 'source-over';
-      g.fillStyle = rgba('#b00014', a);
-      const drip = S * 1.1 * clamp((p - 0.25) / 0.45);
-      g.fillRect(eye.x - S * 0.05, eye.y + S * 0.6, S * 0.1, drip);
-      g.beginPath();
-      g.arc(eye.x, eye.y + S * 0.6 + drip, S * 0.11, 0, TAU);
-      g.fill();
-    });
-    title(st, t0 + 300, 'AMATERASU', from.x, from.y + S * 0.9, S, '#ff6aa0', 0.4);
-    const end = t0 + 950;
-    st.freeze(end, 180);
-    for (const [i, v] of [to, ...others].entries()) {
-      blackFlames(st, end + i * 130, v, 1600 - i * 130);
-      st.act(end + i * 130, 700, (g, ms) => burst(g, v.x, v.y, ms, { colors: ['#d0246e', '#7b2cff'], count: 24, speed: S * 1.4, life: 650, seed: 41 + i }));
-    }
-    crows(st, end, from, 900, 10);
-    shake(ctx, 12, end);
-    return end;
+    return amaterasu(ctx, st, from, to, t0, S, true); // seperti Amaterasu Sasuke, bermata Itachi
   },
 };
 
@@ -690,7 +640,7 @@ function fireBlast(st: Stage, at: number, c: Point, size: number) {
   const S = c.size * size;
   dome(st, at, c, S * 1.1, '#ff8a1a', '#d01a00');
   st.act(at, 1000, (g, p, ms) => flames(g, c.x, c.y + S * 0.45, ms, { colors: ['#d01a00', '#ff8a1a', '#fff0b0'], width: S * 1.1, rise: S * 1.7, size: S * 0.19, count: 30, alpha: 1 - p }));
-  st.act(at, 800, (g, ms) => burst(g, c.x, c.y, ms, { colors: ['#ff8a1a', '#fff0b0'], count: 22, speed: S * 1.5, life: 700, seed: 43 }));
+  st.act(at, 800, fading((g, ms) => burst(g, c.x, c.y, ms, { colors: ['#ff8a1a', '#fff0b0'], count: 22, speed: S * 1.5, life: 700, seed: 43 })));
 }
 
 const mustang: HeroFx = {
@@ -1023,7 +973,7 @@ const kurapika: HeroFx = {
         });
       }
       st.act(end, 500, (g, p) => shockRing(g, to.x, to.y, p, S * 1.2, '#ffe9c4', 5));
-      st.act(end, 600, (g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#d9a86a'], count: 16, speed: S * 1.3, life: 420, seed: 67 }));
+      st.act(end, 600, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#d9a86a'], count: 16, speed: S * 1.3, life: 420, seed: 67 })));
       st.freeze(end, 90);
       shake(ctx, 9, end);
       return end;
@@ -1059,7 +1009,7 @@ const kurapika: HeroFx = {
         }
       });
       st.freeze(end, 180);
-      st.act(end, 500, (g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#aeb8d8'], count: 18, speed: S * 1.2, life: 450, seed: 61 }));
+      st.act(end, 500, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: ['#ffffff', '#aeb8d8'], count: 18, speed: S * 1.2, life: 450, seed: 61 })));
       shake(ctx, 9, end);
       return end;
     }

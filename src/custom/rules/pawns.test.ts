@@ -39,9 +39,9 @@ describe('aturan Pion roster', () => {
     state = wait(state);
     state = apply(state, move('c3', 'c4'));
     state = wait(state);
-    // Kage Bunshin (Serangan 2): panggil klon, 2 energi, Naruto tidak pindah.
+    // Kage Bunshin (Serangan 2): panggil klon, 3 energi, Naruto tidak pindah.
     state = apply(state, { kind: 'attack', from: 'c4', targets: ['c4'], tier: 1 });
-    expect(state.energy.w).toBe(10 - 2);
+    expect(state.energy.w).toBe(10 - 3);
     expect(state.pieces.filter((p) => p.hero === 'naruto')).toHaveLength(2);
     state = wait(state);
     state = apply(state, move('c4', 'd5'));
@@ -74,11 +74,13 @@ describe('aturan Pion roster', () => {
     expect(actionsFor(state, 'a5').some((a) => a.kind === 'move' && a.to === 'e5')).toBe(true);
   });
 
-  it('Mengelak: Deku selamat sekali dan mundur, penyerang tetap di tempat', () => {
-    let state = setup([...KINGS, 'wp e4 deku', 'bp d5'], { turn: 'b' });
-    state = apply(state, move('d5', 'e4'));
-    expect(at(state, 'e3')?.hero).toBe('deku');
-    expect(at(state, 'd5')?.color).toBe('b');
+  it('Deku bertukar posisi dengan Raja di sebelahnya, sekali', () => {
+    let state = setup(['wk e1', 'bk e8', 'wp e2 deku'], { turn: 'w' });
+    state = apply(state, move('e2', 'e1'));
+    expect(at(state, 'e1')?.hero).toBe('deku');
+    expect(at(state, 'e2')?.type).toBe('k');
+    state = apply(state, move('e8', 'd8'));
+    expect(actionsFor(state, 'e1').some((a) => a.kind === 'move' && a.to === 'e2')).toBe(false);
   });
 
   it('Bakar: korban mati setelah 2 giliran pemiliknya', () => {
@@ -146,6 +148,20 @@ describe('aturan Pion roster', () => {
     expect(at(roll(['bp g5']), 'f4')?.hero).toBe('tanjiro');
   });
 
+  it('Beast Cannon Gohan meledak 3×3 di sekitar target', () => {
+    const start = setup([...KINGS, 'wp a2 gohan', 'bp a5', 'bp b5', 'bp b6', 'bp a8']);
+    start.pieces[2]!.evolved = true;
+    const state = apply(start, { kind: 'attack', from: 'a2', targets: ['a5'], tier: 2 });
+    expect(['a5', 'b5', 'b6'].map((sq) => at(state, sq))).toEqual([undefined, undefined, undefined]);
+    expect(at(state, 'a8')).toBeDefined();
+  });
+
+  it('Bankai Ichigo melesat menebas semua musuh di jalurnya', () => {
+    const state = apply(setup([...KINGS, 'wp a2 ichigo', 'bp b3', 'bp c4', 'bp d5']), { kind: 'attack', from: 'a2', targets: ['d5'], tier: 2 });
+    expect(at(state, 'd5')?.hero).toBe('ichigo');
+    expect(['b3', 'c4'].map((sq) => at(state, sq))).toEqual([undefined, undefined]);
+  });
+
   it('Raja tidak ikut mati karena efek tambahan', () => {
     let state = setup(['wk a1', 'wp e4 naruto', 'bp f5', 'bk g5']);
     state = apply(state, moveWith(2, 'e4', 'f5'));
@@ -153,8 +169,83 @@ describe('aturan Pion roster', () => {
     expect(state.winner).toBeNull();
   });
 
+  it('Horizontal Square Kirito hanya menangkap target lalu boleh bergerak lagi', () => {
+    const state = apply(setup([...KINGS, 'wp d4 kirito', 'bp e5', 'bp f6']), moveWith(1, 'd4', 'e5'));
+    expect(at(state, 'f6')).toBeDefined();
+    expect(state.turn).toBe('w');
+    expect(state.bonus?.ids).toHaveLength(1);
+  });
+
+  it('Raungan Naga Natsu membakar maks 2 musuh di sebelah target', () => {
+    const start = setup([...KINGS, 'wp e2 natsu', 'bp e5', 'bp d5', 'bp f5', 'bp d6']);
+    at(start, 'e2')!.evolved = true;
+    const state = apply(start, special(1, 'e2', 'e5'));
+    expect(at(state, 'e5')).toBeUndefined();
+    expect(state.pieces.filter((p) => p.burnLeft)).toHaveLength(2);
+  });
+
+  it('Sogeking Snipe Usopp membakar semua musuh di sebelah target', () => {
+    const start = setup([...KINGS, 'wp e2 usopp', 'bp e5', 'bp d5', 'bp f5', 'bp d6']);
+    at(start, 'e2')!.evolved = true;
+    const state = apply(start, special(2, 'e2', 'e5'));
+    expect(at(state, 'e5')).toBeUndefined();
+    expect(state.pieces.filter((p) => p.burnLeft)).toHaveLength(3);
+  });
+
+  it('Howitzer Impact Bakugo memberi gerak 1 petak maju atau mundur', () => {
+    const start = setup([...KINGS, 'wp d4 bakugo', 'bp e5']);
+    const state = apply(start, moveWith(2, 'd4', 'e5'));
+    expect(state.turn).toBe('w');
+    expect(actionsFor(state, 'e5').flatMap((a) => (a.kind === 'move' ? [a.to] : [])).sort()).toEqual(['e4', 'e6']);
+  });
+
+  it('Amukan Chopper mendorong musuh di sebelah target', () => {
+    const start = setup([...KINGS, 'wp d4 chopper', 'bp e5', 'bp f5']);
+    at(start, 'd4')!.evolved = true;
+    const state = apply(start, moveWith(2, 'd4', 'e5'));
+    expect(at(state, 'g5')?.color).toBe('b');
+    expect(at(state, 'e5')?.frozen).toBe(true);
+  });
+
+  it('Zephyr Yuno mematikan target dan membekukan musuh lain di diagonal', () => {
+    const start = setup(['wk a1', 'bk h1', 'wp b2 yuno', 'bp d4', 'bp f6']); // Raja di luar diagonal
+    at(start, 'b2')!.evolved = true;
+    const state = apply(start, special(2, 'b2', 'd4'));
+    expect(at(state, 'd4')).toBeUndefined();
+    expect(at(state, 'f6')?.frozen).toBe(true);
+  });
+
+  it('Kue Sus Mash memberi Perisai ke Mash dan sekutu', () => {
+    const start = setup([...KINGS, 'wp d4 mash', 'wp c4']);
+    at(start, 'd4')!.evolved = true;
+    const state = apply(start, special(2, 'd4', 'd4'));
+    expect(at(state, 'd4')?.shielded).toBe(true);
+    expect(at(state, 'c4')?.shielded).toBe(true);
+  });
+
+  it('Pembunuhan Sempurna Yor memberi satu gerak lagi', () => {
+    const start = setup([...KINGS, 'wp d4 yor', 'bp e6']);
+    at(start, 'd4')!.evolved = true;
+    const state = apply(start, special(2, 'd4', 'e6'));
+    expect(state.turn).toBe('w');
+    expect(state.bonus?.ids).toHaveLength(1);
+  });
+
+  it('Gunting Gon maju ke petak target dan menangkap yang tepat di belakangnya', () => {
+    const state = apply(setup([...KINGS, 'wp e2 gon', 'bp e4', 'bp e5']), { kind: 'attack', from: 'e2', targets: ['e4'], tier: 1 });
+    expect(at(state, 'e4')?.hero).toBe('gon');
+    expect(at(state, 'e5')).toBeUndefined();
+  });
+
+  it('Six-Fold Zenitsu menangkap semua musuh di jalurnya', () => {
+    let state = setup([...KINGS, 'wp e2 zenitsu', 'bp e3', 'bp e4', 'bp e5']);
+    state = apply(state, { kind: 'attack', from: 'e2', targets: ['e5'], tier: 2 });
+    expect(state.pieces.filter((p) => p.color === 'b' && p.type === 'p')).toEqual([]);
+  });
+
   it('Denji bangkit sekali lalu berevolusi', () => {
     let state = setup([...KINGS, 'wp e4 denji', 'bp d5'], { turn: 'b' });
+    state.fallenPawns.b = 1;
     state = apply(state, move('d5', 'e4'));
     const denji = state.pieces.find((p) => p.hero === 'denji')!;
     expect(denji.revived).toBe(true);

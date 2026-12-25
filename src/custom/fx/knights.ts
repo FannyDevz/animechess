@@ -1,13 +1,14 @@
 // Efek jurus Kuda: Levi, Killua, Zoro, Mikasa, Minato, Sanji, Yoruichi, Toji, Hisoka, Shinobu.
 // Semuanya abstrak dan digambar prosedural di kanvas.
 import type { HeroFx } from './heroes';
+import { arcCut, kickLeg } from './arc';
 import type { FxContext } from './kit';
 import {
   bladeLine, burst, clamp, debris, ease, flames, glow, lerp, rgba, rng, shockRing,
-  SLOW, smokeCloud, speedLines, spiralOrb, vortex, type Stage,
+  SLOW, smokeCloud, speedLines, spiralOrb, vortex, type Stage, fading,
 } from './canvas';
 import { flash, ghost, put, shake, type Point } from './kit';
-import { darkSlash, hit, polar, scene, starburst, title, veil, weapon } from './queens';
+import { hit, polar, scene, starburst, title, veil, weapon } from './queens';
 import { charge, dome, sparks, strike, swingArc, windCone } from './rooks';
 
 const TAU = Math.PI * 2;
@@ -109,27 +110,27 @@ const levi: HeroFx = {
     dash(st, go, from, to, '#bfe8d0', 0.55);
     ghost(ctx, { x: lerp(from.x, to.x, 0.5), y: lerp(from.y, to.y, 0.5) - S, size: S }, ctx.art(ctx.me), { delay: go, ms: 260, tint: '#bfe8d0' });
     const end = go + (tier === 2 ? 620 : 180);
-    title(st, t0 + 80, ['LIGHTNING SLASH', 'ODM SPIN', 'PRECISION STRIKE'][tier]!, from.x, from.y + S * 0.9, S, '#d8ffe8', 0.3);
+    title(st, t0 + 80, ['REVERSE GRIP', 'ODM SPIN', 'PRECISION STRIKE'][tier]!, from.x, from.y + S * 0.9, S, '#d8ffe8', 0.3);
     if (tier === 0) {
-      cut(st, end, to, ang + 0.7, S * 2.6, '#e8fff4', 0.24);
-      cut(st, end + 70, to, ang - 0.7, S * 2.6, '#e8fff4', 0.24);
+      arcCut(st, end, to, ang + 0.7, S * 2.6, '#e8fff4');
+      arcCut(st, end + 70, to, ang - 0.7, S * 2.6, '#e8fff4');
     } else if (tier === 1) {
       // Pusaran bilah: dua putaran penuh yang juga menyapu musuh di sebelah.
       swingArc(st, end - 140, 180, to, S * 1.35, 0, TAU * 0.98, '#8fe8c0');
       swingArc(st, end + 40, 180, to, S * 1.0, Math.PI, Math.PI + TAU * 0.98, '#e8fff4');
-      for (const [i, v] of others.entries()) cut(st, end + 60 + i * 60, v, i + 0.6, S * 1.8, '#e8fff4');
+      for (const [i, v] of others.entries()) arcCut(st, end + 60 + i * 60, v, i + 0.6, S * 1.8, '#e8fff4');
     } else {
       // Serangan Presisi: zig-zag kilat lalu satu tebasan tengkuk.
       let prev = from;
       for (let i = 0; i < 6; i++) {
         const next = i === 5 ? to : polar(to, i * 2.6 + 0.4, S * 1.6);
         dash(st, go + i * 90, prev, next, '#bfe8d0', 0.3);
-        cut(st, go + i * 90 + 30, to, i * 1.1, S * 1.6, '#cfe8dc', 0.08);
+        arcCut(st, go + i * 90 + 30, to, i * 1.1, S * 1.6, '#cfe8dc');
         prev = next;
       }
       st.freeze(end, 200);
-      cut(st, end, to, -0.5, S * 5, '#ffffff', 0.34, 700);
-      for (const [i, v] of others.entries()) cut(st, end + 80 + i * 60, v, -0.5, S * 2.2, '#e8fff4');
+      arcCut(st, end, to, -0.5, S * 5, '#ffffff');
+      for (const [i, v] of others.entries()) arcCut(st, end + 80 + i * 60, v, -0.5, S * 2.2, '#e8fff4');
     }
     hit(st, end, to, '#5fc89a', '#e8fff4', tier === 2 ? 1.6 : 1.1, tier === 2 ? 0 : 100);
     shake(ctx, 8 + tier * 3, end);
@@ -334,7 +335,7 @@ const zoro: HeroFx = {
     darkCut(st, finale, to, Math.PI / 4, S * 6);
     darkCut(st, finale + 40, to, -Math.PI / 4, S * 6);
     hit(st, finale, to, '#b060ff', '#eafff0', 2.4, 0);
-    st.act(finale, 900, (g, _p, ms) => debris(g, to.x, to.y, ms, { speed: S * 3, size: S * 0.12, count: 26, life: 850, color: '#2a3a30' }));
+    st.act(finale, 900, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 3, size: S * 0.12, count: 26, life: 850, color: '#2a3a30' })));
     for (const [i, v] of others.entries()) {
       darkCut(st, end + 120 + i * 90, v, 0.8 - i * 1.6, S * 2.6);
       hit(st, end + 120 + i * 90, v, BLADE, '#eafff0', 1.1, 0);
@@ -348,8 +349,7 @@ const zoro: HeroFx = {
 
 /** Tebasan berinti hitam bertepi hijau. */
 function darkCut(st: Stage, at: number, c: Point, angle: number, len: number) {
-  const dx = Math.cos(angle) * len / 2, dy = Math.sin(angle) * len / 2;
-  st.act(at, 460, (g, p) => darkSlash(g, c.x - dx, c.y - dy, c.x + dx, c.y + dy, ease.out(clamp(p * 4)), 1 - ease.in(p), c.size * 0.3, BLADE));
+  arcCut(st, at, c, angle, len, BLADE, Math.sin(angle) < 0 ? -1 : 1, true);
 }
 
 // ----- Mikasa -----
@@ -415,7 +415,7 @@ const mikasa: HeroFx = {
       st.act(pull, 500, (g, p) => smokeCloud(g, from.x, from.y + S * 0.3, p, S * 0.7, 3, '#e8eef0'));
       st.freeze(end, 180);
       dome(st, end, to, S * 2, '#ffa020', '#d03000');
-      st.act(end, 1000, (g, _p, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.11, count: 24, life: 900, color: '#54382a' }));
+      st.act(end, 1000, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.6, size: S * 0.11, count: 24, life: 900, color: '#54382a' })));
       st.act(end + 200, 900, (g, p) => smokeCloud(g, to.x, to.y - S * 0.4, p, S * 1.5, 13, '#5a4a48'));
       hit(st, end, to, '#ff8a1a', '#fff0b0', 1.7, 0);
       for (const v of others) hit(st, end + 80, v, '#ff8a1a', '#fff0b0', 1, 0);
@@ -430,13 +430,13 @@ const mikasa: HeroFx = {
       // Cross Cut: potretnya benar-benar melesat ke musuh, menebas, lalu kembali ke petak asal.
       visit(ctx, from, polar(to, ang, S * 0.9), go, end, end + 430, end + 680);
     }
-    title(st, t0 + 60, tier ? 'CROSS CUT' : 'QUICK SLASH', from.x, from.y + S * 0.9, S, '#ffb0b8', 0.32);
+    title(st, t0 + 60, tier ? 'CROSS CUT' : 'ACKERMAN RUSH', from.x, from.y + S * 0.9, S, '#ffb0b8', 0.32);
     scarf(st, go, 800, from, polar(to, ang, S * 0.9));
     dash(st, go, from, polar(to, ang, S * 0.9), '#ffd0d4', 0.3);
-    if (tier === 0) cut(st, end, to, ang + Math.PI / 2, S * 3, '#ffe8ea', 0.28);
+    if (tier === 0) arcCut(st, end, to, ang + Math.PI / 2, S * 3, '#ffe8ea');
     else {
-      cut(st, end, to, ang + 0.8, S * 3.2, '#ffffff', 0.28, 560);
-      cut(st, end + 110, to, ang - 0.8, S * 3.2, '#ff5a6a', 0.28, 520);
+      arcCut(st, end, to, ang + 0.8, S * 3.2, '#ffffff');
+      arcCut(st, end + 110, to, ang - 0.8, S * 3.2, '#ff5a6a');
       scarf(st, end + 320, 700, to, from);
     }
     st.freeze(end, 110);
@@ -565,15 +565,10 @@ const minato: HeroFx = {
 };
 
 // ----- Sanji -----
-/** Sabit tendangan: busur di sekitar sasaran, disertai api bila diberi warna api. */
-function kick(st: Stage, at: number, to: Point, from: number, sweep: number, r: number, color: string, fire?: [string, string, string]) {
-  swingArc(st, at, 140, to, r, from, from + sweep, color);
-  if (!fire) return;
-  st.act(at, 520, (g, p, ms) => {
-    for (let i = 0; i <= 6; i++) {
-      const q = polar(to, from + (sweep * i) / 6, r * 0.9);
-      flames(g, q.x, q.y + to.size * 0.15, ms, { colors: fire, width: to.size * 0.4, rise: to.size * 0.8, size: to.size * 0.14, count: 8, seed: 21 + i, alpha: 1 - p });
-    }
+/** Tendangan Sanji: kaki bercelana hitam; dengan `fire` sepatunya membara. Kena pada `at + 140`. */
+function kick(st: Stage, at: number, to: Point, from: number, sweep: number, r: number, fire?: [string, string, string]) {
+  kickLeg(st, at - 50, to, from + sweep, Math.sign(sweep) || 1, r * 0.8, {
+    pants: '#16161c', fire, ...(fire ? { shoe: fire[1], sole: fire[2] } : { shoe: '#0c0a0a', sole: '#8a5a30' }),
   });
 }
 
@@ -596,20 +591,20 @@ const sanji: HeroFx = {
     }
     const go = t0 + (tier ? 600 : 300), end = go + 180;
     dash(st, go, from, to, color, 0.5);
-    if (tier === 0) kick(st, end - 130, to, -2.6, 2.6, S * 1.15, color);
+    if (tier === 0) kick(st, end - 130, to, -2.6, 2.6, S * 1.15);
     else if (tier === 1) {
-      kick(st, end - 130, to, -2.8, 3, S * 1.3, color, FIRE);
-      for (const v of others) kick(st, end + 150, v, 0.4, -2.6, S * 0.9, color, FIRE);
+      kick(st, end - 130, to, -2.8, 3, S * 1.3, FIRE);
+      for (const v of others) kick(st, end + 150, v, 0.4, -2.6, S * 0.9, FIRE);
     } else {
       // Rentetan tendangan api iblis lalu satu tendangan pamungkas dari atas.
       for (let i = 0; i < 4; i++) {
-        kick(st, go + i * 110, to, i * 1.7 - 2, i % 2 ? -2.2 : 2.2, S * (0.9 + i * 0.12), color);
+        kick(st, go + i * 110, to, i * 1.7 - 2, i % 2 ? -2.2 : 2.2, S * (0.9 + i * 0.12));
         st.act(go + i * 110 + 90, 250, (g, p) => glow(g, to.x, to.y, S * (1 - p), '#ff8ac0', 1 - p));
       }
     }
     const last = tier === 2 ? end + 420 : end;
     if (tier === 2) {
-      kick(st, last - 140, to, -Math.PI, Math.PI * 1.5, S * 1.9, '#ff3a6a', FIRE);
+      kick(st, last - 140, to, -Math.PI, Math.PI * 1.5, S * 1.9, FIRE);
       dome(st, last, to, S * 1.6, '#ff3a6a', '#2a4aff');
       for (const [i, v] of others.entries()) hit(st, last + 60 + i * 60, v, '#ff3a6a', '#ffd0ff', 1, 0);
       flash(ctx, '#ffb0d0', last, 0.55);
@@ -766,7 +761,7 @@ const toji: HeroFx = {
       });
       dash(st, go, from, to, '#c8d0e0', 0.35);
       st.freeze(end, 110);
-      cut(st, end, to, ang + Math.PI / 2, S * 3, '#f4f8ff', 0.22);
+      arcCut(st, end, to, ang + Math.PI / 2, S * 3, '#f4f8ff');
       hit(st, end, to, '#aab4cc', '#ffffff', 1.1, 90);
       shake(ctx, 9, end);
       return end;
@@ -795,7 +790,7 @@ const toji: HeroFx = {
           poly(g, [x, y - r, x + r * 0.8, y + r * 0.5, x - r * 0.8, y + r * 0.3], 'rgba(150,210,255,0.75)', '#ffffff', 1);
         }
       });
-      cut(st, end, to, ang, S * 3, '#c8a8ff', 0.26);
+      arcCut(st, end, to, ang, S * 3, '#c8a8ff');
       hit(st, end, to, '#9a6aff', '#f0e8ff', 1.3, 0);
       for (const [i, v] of others.entries()) hit(st, end + 90 + i * 60, v, '#9a6aff', '#f0e8ff', 0.8, 0);
       shake(ctx, 11, end);
@@ -833,7 +828,7 @@ const toji: HeroFx = {
     swingArc(st, go, 190, to, S * 1.6, -2.8, 0.9, '#e85a5a');
     st.freeze(end, 200);
     for (let i = 0; i < 3; i++) st.act(end + i * 110, 600, (g, p) => shockRing(g, to.x, to.y, p, S * (1.8 + i * 0.7), '#ffffff', 9));
-    st.act(end, 900, (g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.2, size: S * 0.1, count: 22, life: 800, color: '#6a6470' }));
+    st.act(end, 900, fading((g, ms) => debris(g, to.x, to.y, ms, { speed: S * 2.2, size: S * 0.1, count: 22, life: 800, color: '#6a6470' })));
     windCone(st, end, to, ang, '#ffffff', 4);
     hit(st, end, to, '#d8303a', '#ffe0e0', 1.8, 0);
     for (const [i, v] of others.entries()) hit(st, end + 90 + i * 60, v, '#d8303a', '#ffe0e0', 1, 0);
@@ -906,7 +901,7 @@ const hisoka: HeroFx = {
         const at = t0 + 300 + i * 55;
         throwCard(st, at, 240, polar(from, ang - Math.PI / 2 + i * 0.45, S * 0.9), mark, suit);
         st.act(at + 240, end - at - 240, (g) => card(g, mark.x, mark.y, a + Math.PI / 2, S * 0.75, suit));
-        st.act(at + 240, 260, (g, _p, ms) => burst(g, mark.x, mark.y, ms, { colors: [GUM, '#ffffff'], count: 6, speed: S * 0.7, life: 220, seed: i + 3 }));
+        st.act(at + 240, 260, fading((g, ms) => burst(g, mark.x, mark.y, ms, { colors: [GUM, '#ffffff'], count: 6, speed: S * 0.7, life: 220, seed: i + 3 })));
         // Lalu semua kartu berhamburan keluar saat sentakan.
         throwCard(st, end + i * 12, 380, to, polar(to, a, S * 2.6), suit);
       }
@@ -961,7 +956,7 @@ const hisoka: HeroFx = {
       cut(st, end + 70, to, ang - 1, S * 3.4, GUM, 0.28);
       hit(st, end, to, GUM, '#ffe0f4', 1.8, 0);
       st.act(end, 600, (g, p) => shockRing(g, to.x, to.y, p, S * 2.2, '#ffe0f4', 8));
-      st.act(end, 900, (g, _p, ms) => burst(g, to.x, to.y, ms, { colors: [GUM, '#ffd0ec', '#ffffff'], count: 34, speed: S * 2, life: 800, seed: 41 }));
+      st.act(end, 900, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [GUM, '#ffd0ec', '#ffffff'], count: 34, speed: S * 2, life: 800, seed: 41 })));
       flash(ctx, '#ffb8e0', end, 0.6);
       shake(ctx, 16, end);
       return end;
@@ -994,7 +989,7 @@ const hisoka: HeroFx = {
         }
       });
       st.freeze(end, 130);
-      st.act(end, 500, (g, ms) => burst(g, to.x, to.y, ms, { colors: [GUM, '#ffd0ec'], count: 18, speed: S, life: 450, seed: 23 }));
+      st.act(end, 500, fading((g, ms) => burst(g, to.x, to.y, ms, { colors: [GUM, '#ffd0ec'], count: 18, speed: S, life: 450, seed: 23 })));
       shake(ctx, 7, end);
       return end;
     }
@@ -1064,7 +1059,7 @@ function sting(st: Stage, at: number, to: Point, a: number) {
     g.globalAlpha = gone(p);
     weapon(g, past.x, past.y, a, S * 1.3, '#f0e8ff', '#5a2a8a', true);
   });
-  st.act(at, 600, (g, ms) => burst(g, past.x, past.y, ms, { colors: [VENOM, '#7dff9a'], count: 14, speed: S, life: 520, seed: 29, gravity: 90 }));
+  st.act(at, 600, fading((g, ms) => burst(g, past.x, past.y, ms, { colors: [VENOM, '#7dff9a'], count: 14, speed: S, life: 520, seed: 29, gravity: 90 })));
 }
 
 const shinobu: HeroFx = {
