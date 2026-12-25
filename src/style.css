@@ -637,3 +637,6 @@ main.catalog .catalog-heroes button.choice[aria-pressed='true'] { translate: -2p
 @keyframes passive-ring { 0% { opacity: 0; transform: scale(0.6); } 20% { opacity: 1; transform: scale(1.08); } 75% { opacity: 1; transform: scale(1) translateY(-4px); } 100% { opacity: 0; transform: scale(1.15) translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { .passive-proc { animation-name: passive-fade; } }
 @keyframes passive-fade { 0%, 100% { opacity: 0; } 15%, 80% { opacity: 1; } }
+
+/* Bidak terpaku: melindungi Raja, geraknya dibatasi */
+.square.pinned::after { content: '🔒'; position: absolute; top: 2px; right: 2px; z-index: 3; font-size: 0.8rem; line-height: 1; pointer-events: none; }

@@ -1,7 +1,7 @@
 import { tr } from '../i18n';
 // Bot mode Custom: minimax dengan alpha-beta, diperdalam bertahap sampai batas waktu.
 import { characterOf } from './characters';
-import { advance, area, kingRuleOf, legalActions, pieceAt, valueOf, type Action, type Color, type State } from './engine';
+import { advance, area, kingRuleOf, legalActions, openLegalActions, pieceAt, valueOf, type Action, type Color, type State } from './engine';
 
 export interface BotLevel {
   id: number;
@@ -73,10 +73,10 @@ const material = (state: State, color: Color) =>
   state.pieces.reduce((sum, p) => sum + (p.color === color ? valueOf(p) : -valueOf(p)), 0);
 
 /** Aksi yang hasilnya sama (mis. banyak pusat Ruang Hampa) cukup dicoba sekali. */
-function candidates(state: State): Action[] {
+function candidates(state: State, list = openLegalActions): Action[] {
   const seen = new Set<string>();
   // Kemampuan Raja bisa punya ratusan pilihan (tukar, pindah): cukup coba beberapa yang tersebar.
-  const all = legalActions(state);
+  const all = list(state);
   const kingSkills = all.filter((a) => a.kind === 'skill' && kingRuleOf(pieceAt(state, a.from)!));
   const step = Math.max(1, Math.ceil(kingSkills.length / 8));
   const keep = new Set(kingSkills.filter((_, i) => i % step === 0));
@@ -96,7 +96,8 @@ const ordered = (state: State, actions: Action[]) =>
 class Timeout extends Error {}
 
 export function chooseAction(state: State, level: BotLevel, rng: () => number = Math.random, now: () => number = Date.now, onDepth?: (depth: number) => void): Action {
-  const actions = candidates(state);
+  // Hanya langkah yang benar-benar dimainkan yang harus sah soal skak; di dalam pencarian cukup aturan gerak.
+  const actions = candidates(state, legalActions);
   const me = state.turn;
 
   const winning = actions.find((a) => advance(state, a).winner === me);

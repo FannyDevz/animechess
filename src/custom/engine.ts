@@ -703,8 +703,22 @@ export function inCheck(state: State, color: Color): boolean {
 
 export function actionsFor(state: State, from: string): Action[] {
   const all = openActions(state, from);
-  // Diskak: hanya aksi yang menyelamatkan Raja yang boleh.
-  return all.length && inCheck(state, state.turn) ? all.filter((a) => escapes(state, a)) : all;
+  // Seperti catur: aksi yang membiarkan atau membuat Raja bisa dimakan tidak boleh.
+  return all.filter((a) => escapes(state, a));
+}
+
+const pins = new WeakMap<State, string[]>();
+
+/** Bidak (bukan Raja) yang geraknya dibatasi karena kalau pindah Raja akan termakan. Kosong saat sedang skak. */
+export function pinnedSquares(state: State): string[] {
+  let found = pins.get(state);
+  if (!found) {
+    found = state.winner || inCheck(state, state.turn) ? [] : state.pieces
+      .filter((p) => p.color === state.turn && p.type !== 'k' && openActions(state, p.square).some((a) => !escapes(state, a)))
+      .map((p) => p.square);
+    pins.set(state, found);
+  }
+  return found;
 }
 
 /** Aksi menurut aturan gerak saja, belum memperhitungkan skak. */
@@ -723,9 +737,8 @@ function escapes(state: State, action: Action, depth = 1): boolean {
   return next.turn === color && depth > 0 && openLegalActions(next).some((a) => escapes(next, a, depth - 1));
 }
 
-/** Diskak dan tidak ada satu aksi pun yang menyelamatkan Raja. */
-const checkmated = (state: State): boolean =>
-  inCheck(state, state.turn) && !openLegalActions(state).some((a) => escapes(state, a));
+/** Tidak ada satu aksi pun yang menjaga Raja tetap aman: skakmat, atau seri kalau tidak sedang skak. */
+const stuck = (state: State): boolean => !openLegalActions(state).some((a) => escapes(state, a));
 
 const actionKey = (a: Action) => JSON.stringify([a.kind, a.from, (a as { to?: string }).to, (a as { targets?: string[] }).targets, (a as { tier?: number }).tier || 0]);
 
@@ -775,13 +788,10 @@ export function specialActions(state: State, piece: Piece, steps = moveTargets(s
   return out;
 }
 
-export const legalActions = (state: State): Action[] => {
-  const all = openLegalActions(state);
-  // Skak diperiksa sekali untuk semua bidak, bukan per bidak.
-  return all.length && inCheck(state, state.turn) ? all.filter((a) => escapes(state, a)) : all;
-};
+export const legalActions = (state: State): Action[] => openLegalActions(state).filter((a) => escapes(state, a));
 
-const openLegalActions = (state: State): Action[] => {
+/** Aksi menurut aturan gerak saja; dipakai pencarian bot, yang menghukum Raja termakan dengan sendirinya. */
+export const openLegalActions = (state: State): Action[] => {
   if (state.sage?.before) return state.pieces.filter((p) => p.color === state.turn).flatMap((p) => openActions(state, p.square));
   if (state.bonus) {
     const pieces = bonusPieces(state);
@@ -1778,7 +1788,7 @@ export function apply(state: State, action: Action): State {
     if (!ok) throw new Error('Aksi tidak sah.');
   } else if (!legal.some((a) => sameAction(a, action))) throw new Error('Aksi tidak sah.');
   // Tangkapan biasa bisa berbeda hasilnya dari jurus, jadi diperiksa sendiri saat diskak.
-  if (tier === -1 && inCheck(state, state.turn) && !escapes(state, action)) throw new Error('Aksi tidak sah.');
+  if (tier === -1 && !escapes(state, action)) throw new Error('Aksi tidak sah.');
   return advance(state, action);
 }
 
@@ -1798,8 +1808,8 @@ const canAct = (state: State) =>
 /** Seperti apply tanpa pemeriksaan; hanya untuk aksi yang berasal dari legalActions. */
 export function advance(state: State, action: Action): State {
   const next = resolve(state, confusedMove(state, action));
-  // Skakmat: lawannya menang tanpa harus memakan Raja.
-  if (!next.winner && checkmated(next)) next.winner = other(next.turn);
+  // Skakmat memenangkan lawan tanpa harus memakan Raja; buntu tanpa skak = seri.
+  if (!next.winner && stuck(next)) next.winner = inCheck(next, next.turn) ? other(next.turn) : 'draw';
   return next;
 }
 

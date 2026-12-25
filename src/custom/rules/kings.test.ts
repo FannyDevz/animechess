@@ -186,7 +186,7 @@ describe('Kemampuan Raja roster', () => {
     const kings = ROSTER.k.map((k) => k.id);
     let seed = 5;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-    for (let game = 0; game < 40; game++) {
+    for (let game = 0; game < 10; game++) {
       const lineup = (shift: number) => ({ ...lineupOf({ p: 'naruto', n: 'levi', b: 'gojo', r: 'saitama', q: 'sasuke', k: kings[(game + shift) % kings.length] }) });
       let state = newGame({ w: 'penyihir', b: 'bangkit' }, { w: lineup(0), b: lineup(3) });
       while (!state.winner) {

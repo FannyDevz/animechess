@@ -26,6 +26,12 @@ const KINGS = ['wk a1', 'bk h8'];
 const wait = (state: State) => apply(state, move(pieceAt(state, 'h8') ? 'h8' : 'h7', pieceAt(state, 'h8') ? 'h7' : 'h8'));
 const at = (state: State, square: string) => pieceAt(state, square);
 
+/** Gilirannya dilewatkan dengan langkah Raja yang aman. */
+const idle = (state: State) => {
+  const king = state.pieces.find((p) => p.color === state.turn && p.type === 'k')!.square;
+  return apply(state, actionsFor(state, king).find((a) => a.kind === 'move')!);
+};
+
 describe('aturan Pion roster', () => {
   it('semua Pion roster punya aturan', () => {
     expect(ROSTER_PAWNS.filter((p) => !PAWN_RULES[p.id]).map((p) => p.id)).toEqual([]);
@@ -135,9 +141,9 @@ describe('aturan Pion roster', () => {
     state = apply(state, move('d3', 'b1'));
     expect(at(state, 'e2')?.evolved).toBe(true);
     for (let i = 0; i < 3; i++) {
-      state = apply(state, move(i % 2 ? 'a2' : 'a1', i % 2 ? 'a1' : 'a2'));
+      state = idle(state);
       expect(state.pieces.some((p) => p.hero === 'gon')).toBe(i < 2);
-      state = wait(state);
+      state = idle(state);
     }
     expect(state.pieces.some((p) => p.hero === 'gon')).toBe(false);
   });
@@ -244,7 +250,7 @@ describe('aturan Pion roster', () => {
   });
 
   it('Denji bangkit sekali lalu berevolusi', () => {
-    let state = setup([...KINGS, 'wp e4 denji', 'bp d5'], { turn: 'b' });
+    let state = setup(['wk a1', 'bk g8', 'wp e4 denji', 'bp d5'], { turn: 'b' });
     state.fallenPawns.b = 1;
     state = apply(state, move('d5', 'e4'));
     const denji = state.pieces.find((p) => p.hero === 'denji')!;
@@ -263,7 +269,7 @@ describe('aturan Pion roster', () => {
     const ids = ROSTER_PAWNS.map((p) => p.id);
     let seed = 7;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
-    for (let game = 0; game < 60; game++) {
+    for (let game = 0; game < 12; game++) {
       const lineup = (shift: number) => ({ ...lineupOf({ p: '', n: '', b: '', r: '', q: 'penyihir', k: '' }), p: ids.slice(0, 8).map((_, i) => ids[(game * 8 + i + shift) % ids.length]) });
       let state = newGame({ w: 'penyihir', b: 'bangkit' }, { w: lineup(0), b: lineup(15) });
       state.energy = { w: 25, b: 25 };

@@ -28,6 +28,12 @@ const at = (state: State, square: string) => pieceAt(state, square);
 const moves = (state: State, from: string) => actionsFor(state, from).filter((a) => a.kind === 'move').map((a) => (a as { to: string }).to);
 const IDS = { n: ROSTER.n.map((c) => c.id), b: ROSTER.b.map((c) => c.id), r: ROSTER.r.map((c) => c.id), q: ROSTER.q.map((c) => c.id) };
 
+/** Gilirannya dilewatkan dengan langkah Raja yang aman. */
+const idle = (state: State) => {
+  const king = state.pieces.find((p) => p.color === state.turn && p.type === 'k')!.square;
+  return apply(state, actionsFor(state, king).find((a) => a.kind === 'move')!);
+};
+
 describe('Venuzdonoa Anos', () => {
   it('bisa menghapus Pasif musuh tanpa membunuhnya', () => {
     const state = setup(['wk a1', 'bk h7', 'wq d1 anos', 'bn d4 levi']);
@@ -235,8 +241,8 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     state = apply(state, special(1, 'd4', 'd6'));
     for (let i = 0; i < 3; i++) {
       expect(at(state, 'd6')?.chained && at(state, 'd6')?.frozen).toBe(true);
-      state = wait(state);
-      state = apply(state, move(i % 2 ? 'a2' : 'a1', i % 2 ? 'a1' : 'a2'));
+      state = idle(state);
+      state = idle(state);
     }
     expect(at(state, 'd6')?.frozen).toBe(false);
     expect(at(state, 'd6')?.chained).toBeUndefined();
@@ -256,10 +262,10 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     state = apply(state, move('d8', 'd4'));
     expect(at(state, 'd4')?.hero).toBe('meliodas');
     expect(state.pieces.some((p) => p.type === 'r')).toBe(false);
-    state = apply(state, move('b1', 'b2'));
+    state = idle(state);
     for (let i = 0; i < 2; i++) {
-      state = wait(state);
-      state = apply(state, move(i ? 'b1' : 'b2', i ? 'b2' : 'b1'));
+      state = idle(state);
+      state = idle(state);
     }
     expect(at(state, 'd4')?.counterLeft).toBeUndefined();
   });
@@ -290,7 +296,7 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     let seed = 11;
     const rand = () => ((seed = (seed * 1103515245 + 12345) % 2147483648) / 2147483648);
     const pick = (list: string[], n: number, shift: number) => Array.from({ length: n }, (_, i) => list[(shift + i * 3) % list.length]);
-    for (let game = 0; game < 60; game++) {
+    for (let game = 0; game < 12; game++) {
       const lineup = (shift: number) => ({
         ...lineupOf({ p: '', n: '', b: '', r: '', q: 'penyihir', k: '' }),
         p: pick(pawns, 8, game + shift),

@@ -17,7 +17,7 @@ import { bindTips, hideTip, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
 import { ROSTER, characterOf, shownAs, type PieceType, heroOf, randomLineup } from './characters';
-import { actionsFor, apply, area, inCheck, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
+import { actionsFor, apply, area, inCheck, pinnedSquares, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
 
 const GLYPHS: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -463,6 +463,7 @@ function card(piece: Piece) {
     byId('card-passive').textContent = c.passive ? `${tr('Passive', 'Pasif')}: ${c.passive}` : '';
   }
   const notes = [
+    !waiting() && pinnedSquares(state).includes(piece.square) && tr('Pinned: it may not leave the line that protects your King.', 'Terpaku: tidak boleh keluar dari garis yang melindungi Raja.'),
     piece.frozen && (piece.freezeLeft && piece.freezeLeft > 1 ? tr(`Frozen for ${piece.freezeLeft} turns.`, `Beku ${piece.freezeLeft} giliran.`) : tr('Frozen.', 'Sedang beku.')),
     piece.shielded && tr('Shielded.', 'Dilindungi perisai.'),
     piece.confused && tr('Confused: its moves go astray.', 'Bingung: geraknya nyasar.'),
@@ -614,6 +615,8 @@ function render() {
       if (square === selected || picked.includes(square)) cell.classList.add('selected');
       if (lastSquares.includes(square)) cell.classList.add('last');
       if (square === checked) cell.classList.add('check');
+      // Terpaku: kalau bidak ini pindah dari garisnya, Raja termakan.
+      if (!waiting() && pinnedSquares(state).includes(square)) cell.classList.add('pinned');
       if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
       let label = square;
       if (piece) {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { type PieceType } from '../characters';
-import { actionsFor, apply, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
+import { actionsFor, apply, pinnedSquares, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
 
 function setup(list: string[], extra: Partial<State> = {}): State {
   const state = newGame();
@@ -17,6 +17,12 @@ const move = (from: string, to: string): Action => ({ kind: 'move', from, to });
 const at = (state: State, square: string) => pieceAt(state, square);
 const can = (state: State, from: string, to: string) => actionsFor(state, from).some((a) => a.kind === 'move' && a.to === to);
 const KINGS = ['wk a1', 'bk h8'];
+
+/** Gilirannya dilewatkan dengan langkah Raja yang aman. */
+const idle = (state: State) => {
+  const king = state.pieces.find((p) => p.color === state.turn && p.type === 'k')!.square;
+  return apply(state, actionsFor(state, king).find((a) => a.kind === 'move')!);
+};
 
 describe('kemampuan yang dipakai dengan ketuk', () => {
   it('Usopp menahan Pion musuh satu giliran', () => {
@@ -68,7 +74,7 @@ describe('pasif otomatis', () => {
     state.pieces[2].evolved = true;
     state = apply(state, move('d8', 'd4'));
     expect(state.pieces.some((p) => p.hero === 'kirito')).toBe(false);
-    for (let i = 0; i < 6; i++) state = apply(state, state.turn === 'w' ? move(i % 4 < 2 ? 'a1' : 'b1', i % 4 < 2 ? 'b1' : 'a1') : move(i % 4 < 2 ? 'h8' : 'g8', i % 4 < 2 ? 'g8' : 'h8'));
+    for (let i = 0; i < 6; i++) state = idle(state);
     expect(state.pieces.some((p) => p.hero === 'kirito')).toBe(true);
   });
 
@@ -96,10 +102,10 @@ describe('Perisai saat sekutu gugur', () => {
     let state = setup(['wk b1', 'bk g8', 'wp d4 rem', 'wr a5', 'br a8', 'br d8'], { turn: 'b' });
     state.pieces[2].evolved = true;
     state = apply(state, move('a8', 'a5'));
-    state = apply(state, move('b1', 'c1'));
+    state = idle(state);
     expect(can(state, 'd8', 'd4')).toBe(false);
-    state = apply(state, move('g8', 'g7'));
-    state = apply(state, move('c1', 'b1'));
+    state = idle(state);
+    state = idle(state);
     expect(can(state, 'd8', 'd4')).toBe(true);
   });
 });
@@ -119,5 +125,16 @@ describe('skak', () => {
     state.pieces = state.pieces.filter((p) => p.square !== 'h1');
     const next = apply(state, move('e8', 'e1'));
     expect(next.winner).toBe('b');
+  });
+});
+
+describe('bidak terpaku', () => {
+  it('tidak boleh bergeser dari depan Raja, tapi boleh menyusuri garisnya', () => {
+    const state = setup(['wk e1', 'wq e2', 'br e8', 'bk a8']);
+    expect(can(state, 'e2', 'd2')).toBe(false);
+    expect(can(state, 'e2', 'e5')).toBe(true);
+    expect(can(state, 'e2', 'e8')).toBe(true);
+    expect(pinnedSquares(state)).toEqual(['e2']);
+    expect(() => apply(state, move('e2', 'd2'))).toThrow();
   });
 });
