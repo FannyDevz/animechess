@@ -90,8 +90,11 @@ const disguised = (piece: Piece) => hasPassive(piece, 'disguise') && !piece.capt
 const secretDoom = (piece: Piece) =>
   state.pieces.some((k) => k.color !== piece.color && hasPassive(k, 'secret')) && concealed(piece.color === 'w' ? 'b' : 'w', piece.square);
 
+/** Wajah samaran Frieren: Pion timnya sendiri di kolom yang sama, supaya tidak muncul karakter yang tidak ada di tim itu. */
+const maskOf = (piece: Piece) =>
+  [...state.pieces, ...state.fallen].find((p) => p.type === 'p' && p.color === piece.color && p.home[0] === piece.home[0])?.hero ?? '';
 const shownOf = (piece: Piece) =>
-  disguised(piece) ? shownAs('p', state.heroes[piece.color], '', false) : shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
+  disguised(piece) ? shownAs('p', state.heroes[piece.color], maskOf(piece), false) : shownAs(piece.type, state.heroes[piece.color], piece.hero ?? '', !!piece.evolved);
 /** Gambar yang dipakai bidak: salinan Predator tampil sebagai karakter yang disalin. */
 const faceOf = (piece: Piece) => (piece.copied && !piece.copied.once ? shownAs(piece.copied.type, state.heroes[piece.color], piece.copied.hero, piece.copied.evolved) : shownOf(piece));
 

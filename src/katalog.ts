@@ -48,18 +48,22 @@ let replay: (() => void) | null = null;
 
 /** Musuh dan sekutu di sekitar d4, supaya hampir semua pola punya sasaran. */
 const ENEMIES: [PieceType, string][] = [
-  ['p', 'c5'], ['n', 'e5'], ['b', 'd6'], ['p', 'd7'], ['p', 'b5'], ['r', 'c6'], ['p', 'e6'], ['n', 'f5'], ['p', 'f3'], ['b', 'g4'], ['p', 'b3'],
+  ['p', 'c5'], ['n', 'e5'], ['b', 'd6'], ['p', 'd7'], ['p', 'b5'], ['r', 'c6'], ['p', 'e6'], ['n', 'f5'], ['p', 'f3'], ['b', 'g4'], ['p', 'b3'], ['p', 'f6'],
 ];
+/** Untuk Pion biasa: c6 kosong, supaya gerak tambahan sesudah menangkap di c5 bisa dipakai. */
+const PAWN_ENEMIES = ENEMIES.filter(([, square]) => square !== 'c6');
 /** Untuk Raja: musuh tidak langsung mengancam d4 (Johan tidak bisa memakai kemampuannya saat terancam). */
 const KING_ENEMIES: [PieceType, string][] = [['p', 'd7'], ['n', 'b8'], ['p', 'a7'], ['b', 'h6'], ['r', 'g7'], ['p', 'f7'], ['n', 'g6'], ['p', 'b6']];
 let demoCount = 0;
 const ALLIES: [PieceType, string][] = [['p', 'c3'], ['p', 'e3'], ['n', 'b2']];
 
-function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' ? KING_ENEMIES : ENEMIES): State {
+function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' ? KING_ENEMIES : kind === 'p' && !evolved ? PAWN_ENEMIES : ENEMIES): State {
   const next = newGame();
   const list: [Color, PieceType, string][] = [
     ...(kind === 'k' ? [] : [['w', 'k', 'a1'] as [Color, PieceType, string]]), ['b', 'k', 'h7'], ['w', kind, HOME],
     ...ALLIES.map(([t, s]): [Color, PieceType, string] => ['w', t, s]),
+    // Sekutu di sebelah sasaran (c5 untuk Pion, d6 untuk yang lain): penerima Perisai dan gerak gratis.
+    ...(kind === 'k' ? [] : [['w', 'p', kind === 'p' && !evolved ? 'b4' : 'c7'] as [Color, PieceType, string]]),
     ...enemies.map(([t, s]): [Color, PieceType, string] => ['b', t, s]),
     ...extra,
   ];
@@ -73,10 +77,13 @@ function board(extra: [Color, PieceType, string][] = [], enemies = kind === 'k' 
     if (hero === 'anos' && color === 'b' && square === 'e5') piece.hero = 'levi';
     // Peniru butuh Gajah musuh berkarakter.
     if (hero === 'kakashi' && color === 'b' && type === 'b') piece.hero = 'mustang';
+    // Anti-Magic butuh sesuatu untuk dihapus.
+    if (hero === 'asta' && square === 'b5') Object.assign(piece, { shielded: true, shieldLeft: 3 });
     return piece;
   });
-  next.energy = { w: MAX_ENERGY, b: MAX_ENERGY };
-  if (kind === 'k' || hero === 'anos') {
+  // Musuh tanpa energi: jurusnya tidak boleh ikut mengancam Raja, karena aksi yang membiarkan skak dilarang.
+  next.energy = { w: MAX_ENERGY, b: 0 };
+  if (kind === 'k' || hero === 'anos' || hero === 'sakura') {
     // Kemampuan Raja langsung siap: anggap sudah giliran ke-21. Ada Pion gugur (dadu) dan musuh gugur berpasif (Predator).
     // Ply berbeda tiap demo supaya dadu Yumeko tidak selalu sama.
     next.ply = 40 + 2 * (demoCount++ % 12);
@@ -146,8 +153,15 @@ function describe(before: State, after: State, none = tr('No visible effect.', '
     [tr('Poisoned', 'Racun'), after.pieces.filter((p) => p.venom && p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
     [tr('Burning', 'Bakar'), after.pieces.filter((p) => !p.venom && p.burnLeft && !before.pieces.find((b) => b.id === p.id)?.burnLeft).map(name)],
     [tr('Shielded', 'Perisai'), after.pieces.filter((p) => p.shielded && !before.pieces.find((b) => b.id === p.id)?.shielded).map(name)],
+    [tr('Statuses cleared', 'Status dihapus'), after.pieces.filter((p) => before.pieces.some((b) => b.id === p.id && ((b.shielded && !p.shielded) || (b.frozen && !p.frozen) || (b.burnLeft && !p.burnLeft)))).map(name)],
+    [tr('Immune to effects', 'Kebal efek'), after.pieces.filter((p) => (p.immuneLeft ?? 0) > (before.pieces.find((b) => b.id === p.id)?.immuneLeft ?? 0)).map(name)],
+    [tr('Reflects attacks', 'Memantulkan serangan'), after.pieces.filter((p) => (p.counterLeft ?? 0) > (before.pieces.find((b) => b.id === p.id)?.counterLeft ?? 0)).map(name)],
     [tr('Cannot capture', 'Tak bisa menangkap'), after.pieces.filter((p) => p.disarmed && !before.pieces.find((b) => b.id === p.id)?.disarmed).map(name)],
     [tr('Evolved', 'Berevolusi'), after.pieces.filter((p) => p.evolved && !before.pieces.find((b) => b.id === p.id)?.evolved).map(name)],
+    [tr('Back to normal form', 'Kembali ke wujud biasa'), after.pieces.filter((p) => !p.evolved && before.pieces.find((b) => b.id === p.id)?.evolved).map(name)],
+    [tr('Can never evolve', 'Tidak bisa berevolusi lagi'), after.pieces.filter((p) => p.noEvolve && !before.pieces.find((b) => b.id === p.id)?.noEvolve).map(name)],
+    [tr('Next Attack 3 is free', 'Serangan 3 berikutnya gratis'), after.pieces.filter((p) => p.raging && !before.pieces.find((b) => b.id === p.id)?.raging).map(name)],
+    [tr('May move 2 squares forward', 'Boleh maju 2 petak'), after.pieces.filter((p) => p.surge && !before.pieces.find((b) => b.id === p.id)?.surge).map(name)],
     [tr('Appeared', 'Muncul'), after.pieces.filter((p) => !before.pieces.some((b) => b.id === p.id)).map((p) => (p.wall ? `${tr('Wall', 'Tembok')} ${p.square}` : name(p)))],
     [tr('Name written (Death Note)', 'Nama tertulis (Death Note)'), after.pieces.filter((p) => p.doomLeft && !before.pieces.find((b) => b.id === p.id)?.doomLeft).map(name)],
     [tr('Passive removed', 'Pasif dihapus'), after.pieces.filter((p) => p.stripped && !before.pieces.find((b) => b.id === p.id)?.stripped).map(name)],
@@ -158,7 +172,10 @@ function describe(before: State, after: State, none = tr('No visible effect.', '
   if (after.bonus) text.push(tr('Extra move!', 'Gerak tambahan!'));
   if (after.roll && after.roll !== before.roll) text.unshift(`🎲 ${after.roll.join(', ')}`);
   if (after.skipNext) text.push(after.skipNext === 'w' ? tr('You lose your next turn!', 'Kehilangan giliran berikutnya!') : tr('The enemy loses their next turn!', 'Lawan kehilangan giliran berikutnya!'));
-  if (after.turn === before.turn && after.ply === before.ply && !after.bonus) text.push(tr('Turn not used!', 'Giliran tidak terpakai!'));
+  if (after.twice && !before.twice) text.push(tr('The next ally to move may move twice!', 'Sekutu yang bergerak berikutnya boleh bergerak dua kali!'));
+  if (after.sage && !before.sage) text.push(tr('The next move can be undone!', 'Langkah berikutnya bisa dibatalkan!'));
+  if ((after.banned?.length ?? 0) > (before.banned?.length ?? 0)) text.push(tr('The enemy action is taken back; they must choose another!', 'Aksi musuh dibatalkan; lawan harus memilih aksi lain!'));
+  else if (after.turn === before.turn && after.ply === before.ply && !after.bonus) text.push(tr('Turn not used!', 'Giliran tidak terpakai!'));
   return text.join(' · ') || none;
 }
 
@@ -188,7 +205,7 @@ function perform(action: Action, label: string) {
   const result = describe(before, state);
   // Musuh diam: giliran hitam diisi langkah Raja bolak-balik supaya hitungan Beku/Bakar tetap berjalan.
   const applied = state;
-  for (let i = 0; i < 3 && state.turn === 'b' && !state.winner; i++) state = enemyIdle(state);
+  for (let i = 0; i < 3 && state.turn === 'b' && !state.winner; i++) state = idle(state);
   // Beku/Bingung 1 giliran habis oleh giliran musuh tiruan tadi: biarkan tandanya terlihat sampai aksi berikutnya.
   state = {
     ...state,
@@ -218,11 +235,12 @@ function perform(action: Action, label: string) {
 const ghostArt = (before: State) => (p: Piece) =>
   p.hero ? portrait(shownAs(p.type, before.heroes[p.color], p.hero, !!p.evolved).image, p.color) : `<span class="piece ${p.color === 'w' ? 'white' : 'black'}">${GLYPHS[p.type]}\uFE0E</span>`;
 
-function enemyIdle(s: State): State {
-  const king = s.pieces.find((p) => p.color === 'b' && p.type === 'k');
+/** Pihak yang mendapat giliran hanya melangkahkan Rajanya. */
+function idle(s: State): State {
+  const king = s.pieces.find((p) => p.color === s.turn && p.type === 'k');
   const step = king && actionsFor(s, king.square).find((a) => a.kind === 'move' && !pieceAt(s, a.to));
   if (step) return apply(s, step);
-  return { ...s, turn: 'w', ply: s.ply + 1 };
+  return { ...s, turn: s.turn === 'w' ? 'b' : 'w', ply: s.ply + 1 };
 }
 
 /** Papan baru dengan jurus ke-`tier` siap pakai, beserta semua aksinya. */
@@ -230,6 +248,8 @@ function prepare(tier: number) {
   state = board();
   if (byId<HTMLInputElement>('infinite').checked) state.energy.w = MAX_ENERGY;
   const piece = heroPiece()!;
+  // Penutup Mata sudah lepas: Serangan 2 Kenpachi baru terbuka sesudah ia selamat dari serangan.
+  if (hero === 'kenpachi' && tier === 1) piece.used = { evade: 1 };
   armed = tier;
   const next = attackOptions(state, piece)[tier] ?? null;
   const all = actionsFor(state, HOME);
@@ -262,7 +282,9 @@ async function demo(tier: number) {
       return sum + (n.color !== p.color ? 3 : 0) + (n.square !== p.square ? 1 : 0) + (n.frozen !== p.frozen ? 1 : 0) + (!!n.burnLeft !== !!p.burnLeft ? 1 : 0) + (n.shielded !== p.shielded ? 1 : 0) + (n.disarmed !== p.disarmed ? 1 : 0);
     }, (after.bonus ? 1 : 0) + (after.pieces.length > state.pieces.length ? 2 : 0) + after.pieces.filter((p) => p.doomLeft || p.copied).length * 2 + (after.skipNext === 'b' ? 3 : 0));
   };
-  const best = pool.map((a) => [a, score(a)] as const).sort((a, b) => b[1] - a[1])[0][0];
+  // Raja: di antara yang sama kuat, pilih petak terdekat (Tembok di tengah papan, bukan di pojok).
+  const reach = (a: Action) => (a.kind === 'skill' ? Math.hypot(...[0, 1].map((i) => a.targets.at(-1)!.charCodeAt(i) - 'e5'.charCodeAt(i))) : 0);
+  const best = pool.map((a) => [a, score(a)] as const).sort((a, b) => b[1] - a[1] || reach(a[0]) - reach(b[0]))[0][0];
   notice = `▶ ${name}`;
   render();
   await sleep(350);
@@ -382,6 +404,7 @@ async function attacked(how: Attacker) {
     if (keep?.used) piece.used = { ...keep.used };
     if (keep) for (const status of Object.keys(has) as StatusKind[]) if (has[status](keep)) Object.assign(piece, STATUS_ON[status], status === 'shield' ? { shieldSkin: hero } : {});
     state.turn = 'b';
+    state.energy.b = MAX_ENERGY;
     const all = state.pieces.filter((p) => p.color === 'b').flatMap((p) => actionsFor(state, p.square));
     hit = all.find((a) => (how === 'shot' ? a.kind === 'attack' && a.targets[0] === HOME : a.kind === 'move' && a.to === HOME));
     if (hit) break;
@@ -414,7 +437,7 @@ async function passiveTest() {
   stop();
   const mine = token;
   replay = () => void passiveTest();
-  const found = passiveDemo(kind, hero);
+  const found = passiveDemo(kind, hero, evolved);
   if (!found) return say(tr('No moment found for this passive on the test board.', 'Momen untuk pasif ini tidak ditemukan di papan uji.'));
   const { before, action, after } = found;
   const label = `${tr('Passive', 'Pasif')} · ${passiveName(hero, evolved)}`;
@@ -428,9 +451,27 @@ async function passiveTest() {
   await sleep(600);
   if (mine !== token) return;
   state = after.winner ? after : { ...after, turn: 'w' };
-  say(`${label}: ${describe(before, after, tr('The enemy action was stopped.', 'Aksi musuh digagalkan.'))}`);
+  const was = before.pieces.find((p) => p.hero === hero && p.color === 'w')!;
+  const now = after.pieces.find((p) => p.id === was.id);
+  // Aksi musuh yang tidak berhasil mengubah apa pun pada pemilik pasif.
+  const safe = before.turn === 'b' && now?.square === was.square && !now.revived && now.shielded === was.shielded;
+  say(`${label}: ${[safe && `${shownOf(was).name.split(' ')[0]} ${tr('is unharmed', 'selamat')}`, describe(before, after, '')].filter(Boolean).join(' · ')}`);
   const power = action.kind === 'skill' ? 2 : action.kind === 'attack' ? tierOf(action) : tierOf(action) || -1;
   playFx(boardEl, before, after, action, { power, art: ghostArt(before) });
+  // Bangkit tertunda (Kirito, Anos): lewati giliran demi giliran sampai ia kembali.
+  if (!after.later?.length) return;
+  await sleep(2200);
+  while (mine === token && !heroPiece() && state.ply < after.ply + 12) {
+    const last = state;
+    state = idle(idle(state));
+    if (!heroPiece()) say(`${label}: ${tr('waiting to return…', 'menunggu bangkit…')}`);
+    else {
+      say(`${label}: ${shownOf(heroPiece()!).name.split(' ')[0]} ${tr('returns at', 'bangkit di')} ${heroPiece()!.square}`);
+      state.procs = [{ square: heroPiece()!.square, hero, evolved }];
+      playFx(boardEl, last, state, { kind: 'attack', from: state.pieces.find((p) => p.color === 'w' && p.type === 'k')!.square, targets: [] }, { power: -1, art: ghostArt(last) });
+    }
+    await sleep(700);
+  }
 }
 
 /** Animasi berubah ke wujud evolusi (khusus Pion). */
@@ -562,7 +603,7 @@ function render() {
   if (passives.length) {
     const li = document.createElement('li');
     li.innerHTML = `<div class="skill-head"><strong>${passiveName(hero, evolved)}</strong><i>${tr('passive', 'pasif')}</i></div><p>${passives.join('. ')}.</p>
-      ${playable(hero) ? `<div class="skill-actions"><button type="button" data-passive>▶ ${tr('Test passive', 'Uji pasif')}</button></div>`
+      ${playable(hero, evolved) ? `<div class="skill-actions"><button type="button" data-passive>▶ ${tr('Test passive', 'Uji pasif')}</button></div>`
         : `<p class="hint">${tr('Always active, so there is no moment to play.', 'Selalu aktif, jadi tidak ada momen untuk diputar.')}</p>`}`;
     byId('attacks').append(li);
   }
@@ -581,7 +622,7 @@ function render() {
   byId<HTMLButtonElement>('replay').disabled = !replay;
 
   byId('status').textContent = state.winner ? tr('A King fell. Press Reset board.', 'Raja jatuh. Tekan Susun ulang.')
-    : state.bonus ? tr('Extra move: pick a square, or Skip 1 turn.', 'Gerak tambahan: pilih petak, atau Lewati 1 giliran.')
+    : state.bonus ? `${notice ? `${notice} ` : ''}${tr('Pick a square, or Skip 1 turn.', 'Pilih petak, atau Lewati 1 giliran.')}`
     : notice ? notice
     : aiming ? tr('Pick a target square.', 'Pilih petak target.')
     : selected ? tr('Pick a square to move or capture.', 'Pilih petak untuk gerak atau menangkap.')
@@ -785,7 +826,7 @@ byId('wait').addEventListener('click', () => {
     const step = actionsFor(state, king.square).find((a) => a.kind === 'move' && !pieceAt(state, a.to));
     if (step) state = apply(state, step);
   }
-  if (state.turn === 'b' && !state.winner) state = enemyIdle(state);
+  if (state.turn === 'b' && !state.winner) state = idle(state);
   selected = null;
   say(`${tr('Turn skipped', 'Giliran dilewati')}: ${describe(before, state)}`);
 });

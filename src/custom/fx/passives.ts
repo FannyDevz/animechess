@@ -373,6 +373,11 @@ export const PASSIVE_FX: Record<string, Fx> = {
   mob: mix(({ st, at, S, t0 }) => ['#ff5a8a', '#ffd23a', '#50e0a0', '#5aa0ff', '#b080ff'].forEach((c, i) => st.act(t0 + i * 90, 900, (g, p) => shockRing(g, at.x, at.y, p, S * (1 + i * 0.25), c, 6))), spiral('#b080ff', '#50e0ff', '#ff8ad0'), quake(4)),
   mash: mix(ring('#ffe0a0', 1.3, 10), later(150, ring('#ffffff', 1.8, 6)), motes('shard', '#d8b080', '#fff0d0', 12, true), quake(6)),
   kaneki: mix(ribbons('#d01830', '#ff8090', fan(4, -Math.PI * 0.95, -Math.PI * 0.05), 1.8, 0.34), eye('plain', '#d01830'), motes('butterfly', '#d01830', '#f0f0f0', 8)),
+  // Reiatsu hitam yang meledak setelah kawannya gugur.
+  ichigo: mix(mantle([DARK, '#c01020', '#ff5a4a'], 1500, 0.72), cuts('#ff3a3a', [-0.8], 2.6), ring('#c01020')),
+  hinata: mix(eye('plain', '#d8ccff', '#a898e0'), bolts('#a8c8ff', 5, 0.9), ring('#c8b8ff')),
+  inosuke: mix(cuts('#8ad0ff', [-0.6, -0.3, 0.4, 0.7], 2.1), fog('#c8d8e8'), motes('shard', '#6a9ac0', '#ffffff', 12, true)),
+  chopper: mix(motes('petal', '#ff9ac8', '#ffffff', 22, true), ring('#ff9ac8'), later(200, spiral('#ffb0d8', '#ffffff'))),
 
   // Kuda
   levi: mix(cuts('#bfe8d0', [-0.6, 0.6, 0], 2.2), dodge('#bfe8d0', 1), spiral('#d8f4e4', '#ffffff')),
@@ -410,6 +415,8 @@ export const PASSIVE_FX: Record<string, Fx> = {
     glow(g, at.x, y, S * 1.6, '#ff8a00', a);
     glow(g, at.x, y, S * 0.75, '#fff0b8', a);
   }), cinders(['#ffb020', '#fff0b8']), ring('#ffb020', 1.8, 8)),
+  // Tidak bergeser sedikit pun: hanya tanah di sekelilingnya yang retak.
+  saitama: mix(cracks('#ffe066', 8), ring('#ffffff', 1.5, 9), fog('#f0e8d0'), quake(6)),
 
   // Ratu
   sasuke: mix(eye('tomoe', '#d8142a'), later(200, mix(bolts('#8a6aff', 7), dodge('#8a6aff', 2)))),

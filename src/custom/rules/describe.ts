@@ -83,7 +83,7 @@ const WHO: Record<Who, [string, string, string, string, string]> = {
   nearSelf: ['enemy', 'enemies', 'next to it', 'musuh', 'di sebelahnya'],
   area3Target: ['enemy', 'enemies', 'in the 3×3 around the target', 'musuh', 'di 3×3 sekitar target'],
   area3Self: ['enemy', 'enemies', 'in the 3×3 around it', 'musuh', 'di 3×3 sekitarnya'],
-  area5Self: ['piece', 'pieces', 'in the 5×5 around it', 'bidak', 'di 5×5 sekitarnya'],
+  area5Self: ['enemy', 'enemies', 'in the 5×5 around it', 'musuh', 'di 5×5 sekitarnya'],
   path: ['enemy', 'enemies', 'on the line', 'musuh', 'di garis itu'],
 };
 
@@ -191,10 +191,10 @@ function effectText(e: Effect): string {
     case 'seal':
       return tr('The target can no longer use skills and loses its passive for good', 'Target tidak bisa memakai jurus dan pasifnya hilang selamanya');
     case 'strip':
-      return tr("Remove the target's passive for good", 'Hapus pasif target selamanya');
+      return tr(`Remove the passive of ${whoText(e.who)} for good`, `Hapus pasif ${whoText(e.who)} selamanya`);
     case 'again':
       return e.as
-        ? tr(`May move once more ${patternText(e.as)} (no capture)`, `Boleh gerak sekali lagi ${patternText(e.as)} (tanpa menangkap)`)
+        ? tr(`May move once more ${patternText({ ...e.as, mode: 'move' })}`, `Boleh gerak sekali lagi ${patternText({ ...e.as, mode: 'move' })}`)
         : tr('May move once more (no capture)', 'Boleh gerak sekali lagi (tanpa menangkap)');
     case 'allyStep':
       return tr('An adjacent ally may move once (no capture)', '1 sekutu di sebelahnya boleh gerak sekali (tanpa menangkap)');
@@ -221,7 +221,11 @@ function effectText(e: Effect): string {
   }
 }
 
-const attackText = (a: Attack) => [hitText(a.hit), ...(a.effects ?? []).map(effectText)].join('. ') + '.';
+/** Efek yang sama persis ditulis sekali dengan "(2×)" (dua tarikan Tatsumaki). */
+function attackText(a: Attack): string {
+  const texts = [hitText(a.hit), ...(a.effects ?? []).map((e) => capital(effectText(e)))];
+  return [...new Set(texts)].map((t) => { const n = texts.filter((x) => x === t).length; return n > 1 ? `${t} (${n}×)` : t; }).join('. ') + '.';
+}
 
 const e_spare = (label: 'pawns' | 'women') =>
   label === 'pawns' ? tr('Will not capture Pawns', 'Tidak mau menangkap Pion') : tr('Will not attack women', 'Tidak mau menyerang karakter wanita');
@@ -335,8 +339,8 @@ function passiveText(p: Passive): string {
     case 'avenge':
       return tr(`If an ally a Knight's jump away is killed, it kills the attacker at once (once every ${p.every} turns)`, `Kalau sekutu sejauh lompatan Kuda dibunuh, langsung membunuh penyerangnya (1× tiap ${p.every} giliran)`);
     case 'grief':
-      return p.any ? tr(`Whenever an ally falls, it gets a Shield for ${p.turns} turn(s)`, `Tiap sekutu gugur, dapat Perisai ${p.turns} giliran`)
-        : tr(`If an adjacent ally falls, it gets a Shield for ${p.turns} turn(s)`, `Kalau sekutu di sebelahnya gugur, dapat Perisai ${p.turns} giliran`);
+      return p.any ? tr(`Whenever an ally falls, it gets a Shield for ${turns(p.turns)}`, `Tiap sekutu gugur, dapat Perisai ${p.turns} giliran`)
+        : tr(`If an adjacent ally falls, it gets a Shield for ${turns(p.turns)}`, `Kalau sekutu di sebelahnya gugur, dapat Perisai ${p.turns} giliran`);
     case 'cooldown':
       return tr(`Its attacks can only be used once every ${p.turns} turns`, `Serangannya hanya bisa dipakai 1× tiap ${p.turns} giliran`);
     case 'expires':
