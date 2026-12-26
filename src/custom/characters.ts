@@ -92,7 +92,7 @@ export interface RosterKing {
 export const ROSTER_PAWNS: RosterPawn[] = [
   {
     id: 'naruto', piece: 'p', name: 'Naruto Uzumaki', anime: 'Naruto', role: 'attacker',
-    movement: tr('Once per match may advance 2 squares.', '1× per pertandingan boleh maju 2 petak.'),
+    movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Rasengan — capture the target.', 'Rasengan — tangkap target.'),
       tr('Kage Bunshin — a clone appears next to Naruto for 2 turns. The first attack on either one hits the clone.', 'Kage Bunshin — klon muncul di sebelah Naruto selama 2 giliran. Serangan pertama ke salah satunya mengenai klon.'),
@@ -745,7 +745,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
   },
   {
     id: 'zoro', piece: 'n', name: 'Roronoa Zoro', anime: 'One Piece', role: 'attacker',
-    movement: tr('Lost Sense of Direction: once per match may make a double L leap (two Ls in a row).', 'Buta Arah: 1× per pertandingan boleh lompat L ganda (dua L berurutan).'),
+    movement: tr('Standard Knight.', 'Standar Kuda.'),
     attacks: [
       tr('Oni Giri — capture the target.', 'Oni Giri — tangkap target.'),
       tr('Tatsumaki — capture the target + Push every adjacent enemy.', 'Tatsumaki — tangkap target + Dorong semua musuh di sebelahnya.'),
@@ -941,7 +941,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
   },
   {
     id: 'goku', piece: 'r', name: 'Son Goku', anime: 'Dragon Ball', role: 'attacker',
-    movement: tr('Instant Transmission: once every 5 turns may teleport next to any ally.', 'Instant Transmission: 1× per 5 giliran boleh teleport ke sebelah sekutu mana pun.'),
+    movement: tr('Standard Rook.', 'Standar Benteng.'),
     attacks: [
       tr('Ki Blast — Shoot straight 3 squares.', 'Ki Blast — Tembak lurus 3 petak.'),
       tr('Kamehameha — Shoot straight 5 squares, piercing 1 piece.', 'Kamehameha — Tembak lurus 5 petak, tembus 1 bidak.'),
@@ -971,7 +971,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
   },
   {
     id: 'allmight', piece: 'r', name: 'All Might', anime: 'My Hero Academia', role: 'defender',
-    movement: tr('Straight up to 4 squares; may move next to a threatened ally.', 'Lurus maks 4 petak; boleh ke sebelah sekutu yang terancam.'),
+    movement: tr('Standard Rook.', 'Standar Benteng.'),
     attacks: [
       tr('Texas Smash — capture the target.', 'Texas Smash — tangkap target.'),
       tr('Detroit Smash — capture the target + Push every enemy behind it.', 'Detroit Smash — tangkap target + Dorong semua musuh di belakangnya.'),
@@ -1034,7 +1034,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
 export const ROSTER_QUEENS: RosterHero[] = [
   {
     id: 'sasuke', piece: 'q', name: 'Sasuke Uchiha', anime: 'Naruto', role: 'attacker',
-    movement: tr('Amenotejikara: once every 4 turns may swap places with any piece within 3 squares.', 'Amenotejikara: 1× per 4 giliran boleh tukar posisi dengan bidak mana pun dalam 3 petak.'),
+    movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Chidori — capture the target.', 'Chidori — tangkap target.'),
       tr('Amaterasu — Shoot 3 squares + the adjacent target is Burned.', 'Amaterasu — Tembak 3 petak + target sebelah Bakar.'),

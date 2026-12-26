@@ -15,12 +15,7 @@ export const KNIGHT: Step[] = [[1, 2], [2, 1], [2, -1], [1, -2], [-1, -2], [-2, 
 export const PAWN: Step[] = [...FORWARD, ...FORWARD_DIAGONAL];
 /** Semua petak dalam 2 langkah (area 5×5 tanpa pusat), untuk lompatan. */
 export const WITHIN_2: Step[] = [-2, -1, 0, 1, 2].flatMap((dx) => [-2, -1, 0, 1, 2].map((dy): Step => [dx, dy])).filter(([dx, dy]) => dx || dy);
-export const WITHIN_3: Step[] = [-3, -2, -1, 0, 1, 2, 3].flatMap((dx) => [-3, -2, -1, 0, 1, 2, 3].map((dy): Step => [dx, dy])).filter(([dx, dy]) => dx || dy);
 
-/** Dua lompatan Kuda berturut-turut. */
-export const DOUBLE_KNIGHT: Step[] = [...new Set(KNIGHT.flatMap(([a, b]) => KNIGHT.map(([c, d]) => `${a + c},${b + d}`)))]
-  .map((s) => s.split(',').map(Number) as unknown as Step)
-  .filter(([dx, dy]) => (dx || dy) && !KNIGHT.some(([a, b]) => a === dx && b === dy));
 
 /**
  * Jangkauan tetap; atau bertambah +1 tiap `step` tangkapan / sekutu yang gugur;

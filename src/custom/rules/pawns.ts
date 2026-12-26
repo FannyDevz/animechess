@@ -29,7 +29,7 @@ const form = (move: Pattern[], attacks: Form['attacks'], ...passives: Passive[])
 export const PAWN_RULES: Record<string, PawnRule> = {
   naruto: {
     ...form(
-      [pawnMove, step(FORWARD, 2, { mode: 'move', once: 'bunshin' })],
+      [pawnMove],
       [plain, atk({ kind: 'self' }, { e: 'clone', turns: 2 }), atk(capture, { e: 'push', who: 'nearTarget', dist: 1 })],
     ),
     evolveWhen: [{ lastStanding: true }, { captures: 3 }],

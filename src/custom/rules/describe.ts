@@ -6,7 +6,7 @@ import { reorder } from './order';
 import { PIECE_RULES } from './pieces';
 import { DEATH_NOTE_TURNS, KING_RULES, SUMMON_TURNS, WALL_TURNS, type KingAbility } from './kings';
 import {
-  AROUND, attackCost, BACK, BACK_DIAGONAL, DIAGONAL, DOUBLE_KNIGHT, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2, WITHIN_3,
+  AROUND, attackCost, BACK, BACK_DIAGONAL, DIAGONAL, FORWARD, FORWARD_DIAGONAL, KNIGHT, PAWN, SIDE, STRAIGHT, WITHIN_2,
   type Attack, type Effect, type EvolveWhen, type Hit, type Passive, type Pattern, type Status, type Step, type Who,
 } from './spec';
 
@@ -30,8 +30,6 @@ const DIRS: [readonly Step[], () => string][] = [
   [AROUND, () => tr('in any direction', 'ke segala arah')],
   [KNIGHT, () => tr('like a Knight', 'seperti Kuda')],
   [WITHIN_2, () => tr('to any square within 2', 'ke petak mana pun dalam 2 petak')],
-  [WITHIN_3, () => tr('to any square within 3', 'ke petak mana pun dalam 3 petak')],
-  [DOUBLE_KNIGHT, () => tr('with two Knight jumps in a row', 'dengan dua lompatan Kuda berturut-turut')],
   [[[1, 0], [-1, 0], [0, 1]], () => tr('straight, never backward', 'lurus, tidak bisa mundur')],
 ];
 
@@ -54,7 +52,7 @@ function patternText(p: Pattern): string {
   const many = typeof p.range !== 'number' || p.range > 1;
   const base =
     p.toAllies ? tr('teleport next to any ally', 'teleport ke sebelah sekutu mana pun')
-    : p.dirs === WITHIN_2 || p.dirs === WITHIN_3 || p.dirs === DOUBLE_KNIGHT ? dirsText(p.dirs)
+    : p.dirs === WITHIN_2 ? dirsText(p.dirs)
     : JSON.stringify(p.dirs) === JSON.stringify(KNIGHT) ? dirsText(p.dirs)
     : p.leap && many ? tr(`jump ${p.range} squares ${dirsText(p.dirs)}`, `lompat ${p.range} petak ${dirsText(p.dirs)}`)
     : `${dirsText(p.dirs)} ${rangeText(p.range)}`;

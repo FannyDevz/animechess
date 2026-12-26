@@ -185,11 +185,22 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(moves(state, 'b3')).toContain('h3');
   });
 
-  it('Goku bisa teleport ke sebelah sekutu, lalu harus menunggu', () => {
-    let state = setup(['wk b1', 'bk g8', 'wr a3 goku', 'wp g5']);
-    expect(moves(state, 'a3')).toContain('h6');
-    state = wait(apply(state, move('a3', 'h6')));
-    expect(moves(state, 'h6')).not.toContain('f4');
+  it('Goku, All Might, Sasuke, Zoro, dan Naruto hanya bergerak seperti catur biasa', () => {
+    const kings = ['wk b1', 'bk g8', 'wp g5'];
+    for (const [piece, normal] of [['wr a3 goku', 'saitama'], ['wr a3 allmight', 'saitama'], ['wq d4 sasuke', 'madara'], ['wn d4 zoro', 'mikasa'], ['wp d4 naruto', 'yuji']] as const) {
+      const [code, square] = piece.split(' ');
+      expect(moves(setup([...kings, piece]), square!).sort()).toEqual(moves(setup([...kings, `${code} ${square} ${normal}`]), square!).sort());
+    }
+  });
+
+  it('gerak dari pasif tetap ada: Emperor Time Kurapika lalu harus menunggu, Bayangan Megumi sekali saja', () => {
+    let state = setup(['wk b1', 'bk g8', 'wb a3 kurapika', 'wp g5 megumi']);
+    expect(moves(state, 'a3')).toContain('a6');
+    expect(moves(state, 'g5')).toContain('a4');
+    state = wait(apply(state, move('a3', 'a6')));
+    expect(moves(state, 'a6')).not.toContain('a4');
+    state = wait(apply(state, move('g5', 'a5')));
+    expect(moves(state, 'a5')).toEqual([]);
   });
 
   it('Mikasa membalas penyerang sekutu sejauh lompatan Kuda', () => {

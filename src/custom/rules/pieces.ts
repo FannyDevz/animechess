@@ -2,7 +2,7 @@
 // Benteng lurus maks 4 petak, Ratu segala arah maks 3 petak. Efek yang belum bisa dibuat persis disederhanakan ("Disederhanakan").
 import { plainFirst, reorder } from './order.ts';
 import {
-  AROUND, DIAGONAL, DOUBLE_KNIGHT, KNIGHT, STRAIGHT, WITHIN_3,
+  AROUND, DIAGONAL, KNIGHT, STRAIGHT,
   type Attack, type Effect, type Hit, type Passive, type Pattern, type PieceRule, type Step,
 } from './spec.ts';
 
@@ -41,7 +41,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
     evade(),
   ),
   zoro: rule(
-    [knight, step(DOUBLE_KNIGHT, 1, { leap: true, once: 'buta' })],
+    [knight],
     [plain, atk(capture, { e: 'push', who: 'nearTarget', dist: 1 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 })],
     evade(),
   ),
@@ -170,7 +170,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   ),
   goku: rule(
     // Disederhanakan: Spirit Bomb tanpa persiapan; Saiyan → jarak bertambah tiap tangkapan + Mengelak 1×.
-    [rook({ base: 4, per: 'captures', max: 6 }), step(AROUND, 1, { toAllies: true, mode: 'move', once: 'instant', every: 5 })],
+    [rook({ base: 4, per: 'captures', max: 6 })],
     [atk(capture, { e: 'push', who: 'behind', dist: 1 }), atk(shoot(STRAIGHT, 5, { over: 1 })), atk({ kind: 'zone', dirs: AROUND, range: 6 }, { e: 'kill', who: 'area3Target' })],
     evade(),
   ),
@@ -185,7 +185,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
     { p: 'freeStep', ally: 'goku', on: 'capture' },
   ),
   allmight: rule(
-    [rook(), step(AROUND, 1, { toAllies: true, mode: 'move', once: 'rescue', every: 3 })],
+    [rook()],
     [plain, atk(capture, { e: 'push', who: 'behind', dist: 2 }), atk(capture, { e: 'kill', who: 'area3Target', n: 2 }, { e: 'selfFreeze', turns: 2 })],
     { p: 'aura', to: 'freeze' },
   ),
@@ -221,8 +221,7 @@ export const PIECE_RULES: Record<string, PieceRule> = {
 
   // ----- Ratu -----
   sasuke: rule(
-    // Disederhanakan: Amenotejikara (tukar posisi) → lompat ke petak kosong dalam 3 petak, 1× tiap 4 giliran.
-    [queen, step(WITHIN_3, 1, { leap: true, mode: 'move', once: 'amenotejikara', every: 4 })],
+    [queen],
     // Disederhanakan: Kirin tanpa giliran persiapan.
     [plain, atk(shoot(AROUND, 3), { e: 'burn', who: 'nearTarget', n: 1, black: true }), atk(shoot(STRAIGHT, 4, { pierce: ALL }))],
     evade(1, { every: 6 }),
