@@ -120,7 +120,7 @@ export interface State {
   sage?: { color: Color; before?: State };
   /** Aksi yang dilarang di giliran ini (Return by Death). */
   banned?: string[];
-  rewind?: boolean;
+  rewind?: number[];
   /** Ply terakhir tiap tim kehilangan bidak (untuk gugur beruntun). */
   lostPly?: Partial<Record<Color, number>>;
   /** Tim yang tidak boleh memakai Kemampuan Raja pada gilirannya kali ini (dipakai saat Kemampuan Raja aktif). */
@@ -934,8 +934,11 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
         proc(state, target);
         return 'saved';
       }
-      if (has(target, 'rewind')) {
-        state.rewind = true;
+      const rewind = has(target, 'rewind');
+      const last = target.used?.rewind;
+      // Seluruh giliran lawan itu dihitung satu kali pakai: langkah pembunuh lain di giliran yang sama juga dibatalkan.
+      if (rewind && (last === undefined || last === state.ply || state.ply - last >= rewind.every * 2)) {
+        state.rewind = [...(state.rewind ?? []), target.id];
         proc(state, target);
         return 'saved';
       }
@@ -1863,8 +1866,10 @@ function countDraws(before: State, next: State) {
 function resolve(state: State, action: Action): State {
   const next = perform({ ...state, procs: undefined }, action);
   if (next.rewind) {
-    // Papan kembali; energi yang terpakai tidak kembali.
-    const back = { ...state, banned: [...(state.banned ?? []), actionKey(action)], energy: { ...state.energy, [state.turn]: next.energy[state.turn] } };
+    // Papan kembali; energi yang terpakai tidak kembali, dan jeda pasifnya tetap tercatat.
+    const saved = next.rewind;
+    const pieces = state.pieces.map((p) => (saved.includes(p.id) ? { ...p, used: { ...p.used, rewind: state.ply } } : p));
+    const back = { ...state, pieces, banned: [...(state.banned ?? []), actionKey(action)], energy: { ...state.energy, [state.turn]: next.energy[state.turn] } };
     back.procs = next.procs;
     if (!canAct(back)) endTurn(back);
     return back;

@@ -1050,7 +1050,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
       tr('Whip Pull — whip an enemy up to 3 squares away and drag it in front of Subaru.', 'Cambuk Tarik — cambuk musuh sejauh 3 petak dan seret ke depan Subaru.'),
       tr('Shamak — black fog: enemies in the 5×5 around Subaru are Confused for 2 turns.', 'Shamak — kabut hitam: musuh di 5×5 sekitar Subaru Bingung 2 giliran.'),
     ],
-    passive: tr('Return by Death: when Subaru is killed, the board goes back to just before the move that killed him. The opponent must choose a different move (the killing move is banned that turn). No limit on how often; energy already spent does not come back.', 'Return by Death: saat Subaru dibunuh, papan kembali ke kondisi tepat sebelum langkah yang membunuhnya. Lawan wajib memilih langkah lain (langkah pembunuh dilarang di giliran itu). Berlaku selamanya, tanpa batas; energi yang sudah dipakai tidak kembali.'),
+    passive: tr('Return by Death: when Subaru is killed, the board goes back to just before the move that killed him. The opponent must choose a different move (killing moves are banned that turn). Once every 6 turns; energy already spent does not come back.', 'Return by Death: saat Subaru dibunuh, papan kembali ke kondisi tepat sebelum langkah yang membunuhnya. Lawan wajib memilih langkah lain (langkah pembunuh dilarang di giliran itu). 1× tiap 6 giliran; energi yang sudah dipakai tidak kembali.'),
   },
   {
     id: 'luffy', piece: 'q', name: 'Monkey D. Luffy', anime: 'One Piece', role: 'attacker',

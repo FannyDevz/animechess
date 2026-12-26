@@ -552,7 +552,7 @@ function render() {
     : notice ? notice
     : aiming ? tr('Pick a target square.', 'Pilih petak target.')
     : selected ? tr('Pick a square to move or capture.', 'Pilih petak untuk gerak atau menangkap.')
-    : tr('Pick a simulation, or click your hero (d4) to play freely.', 'Pilih simulasi, atau klik karakter (d4) untuk bermain bebas.');
+    : tr('Pick a simulation, or tap your hero (d4) to play freely.', 'Pilih simulasi, atau ketuk karakter (d4) untuk bermain bebas.');
   byId('history').replaceChildren(...log.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
 
   byId('heroes').querySelectorAll<HTMLButtonElement>('[data-hero]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.hero === hero)));

@@ -9,7 +9,7 @@ export function mountTopbar() {
   header.className = 'topbar';
   // Isinya hanya teks bawaan aplikasi.
   header.innerHTML = `
-    <a class="brand" href="/"><img class="mark" src="/favicon.svg" alt="" width="36" height="36" /><span class="brand-name">${tr('Anime Chess', 'Catur Anime')}</span></a>
+    <a class="brand" href="/" aria-label="${tr('Anime Chess', 'Catur Anime')}"><img class="mark" src="/favicon.svg" alt="" width="36" height="36" /><span class="brand-name">${tr('Anime Chess', 'Catur Anime')}</span></a>
     <nav>
       <button type="button" class="nav-link open-settings" aria-haspopup="dialog" aria-label="${tr('Settings', 'Pengaturan')}"><span aria-hidden="true">⚙︎</span><span class="nav-label">${tr('Settings', 'Pengaturan')}</span></button>
       <button type="button" class="lang" aria-label="${tr('Ganti ke Bahasa Indonesia', 'Switch to English')}">${lang === 'en' ? 'ID' : 'EN'}</button>

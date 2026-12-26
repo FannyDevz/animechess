@@ -219,6 +219,7 @@ function picker(saved: Lineup, hero: Hero, variant: Variant, bans: readonly stri
     <div class="picker">
       <div class="picker-tabs" role="group" aria-label="${tr('Piece type', 'Jenis bidak')}">${tabs}</div>
       ${isSlotType(piece) && variant !== 'role' ? slotStrip(piece, lineup, hero) : ''}
+      ${editBans ? '' : `<p class="touch-hint">${tr('Hold a hero to see its skills and passive.', 'Tahan karakter untuk melihat jurus dan pasifnya.')}</p>`}
       ${choices(piece, lineup, bans, editBans)}
       <article class="picker-detail" aria-live="polite">
         <h3>${shown.name} ${rarityTag(id)}</h3>

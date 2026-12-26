@@ -228,8 +228,8 @@ export const PIECE_RULES: Record<string, PieceRule> = {
   subaru: rule(
     [queen],
     [plain, atk({ kind: 'pull', range: 3, kill: false }), atk(self, { e: 'confuse', who: 'area5Self', turns: 2 })],
-    // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat), tanpa batas.
-    { p: 'rewind' },
+    // Disederhanakan: Return by Death → langkah pembunuhnya dibatalkan (penyerang tetap di tempat).
+    { p: 'rewind', every: 6 },
   ),
   luffy: rule(
     [queen, step(STRAIGHT, 5, { mode: 'capture' })],

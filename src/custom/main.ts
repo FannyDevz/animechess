@@ -364,7 +364,7 @@ function status(): string {
   if (usingSkill && formOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
     const kind = attackOptions(state, piece)[armedTier ?? piece.tier ?? 0]?.attack.hit.kind;
-    return `${attackName(piece, armedTier ?? undefined)}: ${kind === 'self' ? tr('click the piece itself.', 'klik bidak itu sendiri.') : kind === 'capture' ? tr('pick an enemy to capture.', 'pilih musuh untuk ditangkap.') : tr('pick a target square.', 'pilih petak target.')}`;
+    return `${attackName(piece, armedTier ?? undefined)}: ${kind === 'self' ? tr('tap the piece itself.', 'ketuk bidak itu sendiri.') : kind === 'capture' ? tr('pick an enemy to capture.', 'pilih musuh untuk ditangkap.') : tr('pick a target square.', 'pilih petak target.')}`;
   }
   if (usingSkill && kingRuleOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
@@ -375,7 +375,7 @@ function status(): string {
     }
     const two = rule.ability === 'geass' || rule.ability === 'swap' || rule.ability === 'relocate';
     const self = rule.ability === 'theWorld' || (rule.ability === 'dice' && actionsFor(state, piece.square).some((a) => a.kind === 'skill' && a.targets[0] === piece.square));
-    return `${skillName(piece)}: ${self ? tr('click the King itself.', 'klik Raja itu sendiri.') : two && picked.length ? tr('pick the second square.', 'pilih petak kedua.') : tr('pick a target square.', 'pilih petak target.')}`;
+    return `${skillName(piece)}: ${self ? tr('tap the King itself.', 'ketuk Raja itu sendiri.') : two && picked.length ? tr('pick the second square.', 'pilih petak kedua.') : tr('pick a target square.', 'pilih petak target.')}`;
   }
   if (usingSkill) {
     const piece = pieceAt(state, selected!)!;
@@ -587,7 +587,7 @@ function kingBar() {
   const mine = color === state.turn && !state.winner && !waiting() && !state.bonus;
   const usable = mine && actionsFor(state, king.square).some((a) => a.kind === 'skill');
   byId('king-name').textContent = `♚ ${sheet.ability.name}`;
-  byId('king-turns').textContent = wait ? tr(`${wait} turn(s) left`, `${wait} giliran lagi`) : usable ? tr('Ready — click to use', 'Siap — klik untuk memakai') : mine ? tr('Ready, no target', 'Siap, tidak ada target') : tr('Ready', 'Siap');
+  byId('king-turns').textContent = wait ? tr(`${wait} turn(s) left`, `${wait} giliran lagi`) : usable ? tr('Ready: tap to use', 'Siap: ketuk untuk memakai') : mine ? tr('Ready, no target', 'Siap, tidak ada target') : tr('Ready', 'Siap');
   byId('king-fill').style.width = `${Math.round((1 - Math.min(1, wait / period)) * 100)}%`;
   bar.classList.toggle('ready', !wait);
   bar.classList.toggle('active', usingSkill && selected === king.square);
@@ -774,6 +774,8 @@ document.addEventListener('keydown', (event) => {
   else undo();
 });
 bindTips(boardEl, '.square', pieceTip);
+/** Di HP kartu jurus ada di bawah papan: gulir balik supaya petak sasarannya terlihat. */
+const showBoard = () => boardEl.scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 byId('pass').addEventListener('click', () => {
   const pass = legalActions(state).find((a) => a.kind === 'pass');
   if (pass && !waiting()) run(pass);
@@ -787,6 +789,7 @@ byId('card-skill').addEventListener('click', (event) => {
   armedTier = on ? null : tier;
   picked = [];
   render();
+  if (usingSkill) showBoard();
 });
 byId('king-bar').addEventListener('click', () => {
   if (usingSkill) usingSkill = false;
@@ -799,6 +802,7 @@ byId('king-bar').addEventListener('click', () => {
   }
   picked = [];
   render();
+  if (usingSkill) showBoard();
   void pickFallen();
 });
 byId('use-skill').addEventListener('click', () => {
@@ -809,6 +813,7 @@ byId('use-skill').addEventListener('click', () => {
   }
   picked = [];
   render();
+  if (usingSkill) showBoard();
   void pickFallen();
 });
 

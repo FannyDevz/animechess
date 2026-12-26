@@ -176,8 +176,8 @@ export type Passive =
   | { p: 'absorbShot' }
   /** Penyerang yang pernah gagal mengalahkannya tidak bisa mengenainya lagi. */
   | { p: 'sharingan' }
-  /** Return by Death: aksi yang membunuhnya dibatalkan dan lawan memilih aksi lain. */
-  | { p: 'rewind' }
+  /** Return by Death: aksi yang membunuhnya dibatalkan dan lawan memilih aksi lain, sekali tiap `every` giliran. */
+  | { p: 'rewind'; every: number }
   /** Musuh Beku di sebelahnya mati setelah 2 giliran beku. */
   | { p: 'absoluteZero' }
   /** Bakar-nya bisa gagal (lempar koin) melawan pengguna air. */
@@ -245,13 +245,14 @@ function power({ hit, effects = [] }: Attack): number {
       case 'kill': score += reach * (effect.depth ?? 1) - (effect.allies ? 1 : 0); break;
       case 'push': score += effect.dist >= 7 ? 2.5 : 0.5; break;
       case 'pull': score += 0.75; break;
-      case 'freeze': score += effect.turns * 0.5 + (reach - 1) * 0.5; break;
+      case 'freeze': case 'confuse': score += effect.turns * 0.5 + (reach - 1) * 0.5; break;
       case 'burn': score += reach * 0.75 + 0.25; break;
       case 'shield': score += effect.who === 'nearSelf' ? 2 : 1; break;
       case 'counter': score += 1; break;
       case 'disarm': score += effect.who === 'self' ? -3 : 2; break;
       case 'seal': score += 2; break;
-      case 'again': case 'strip': score += 1; break;
+      case 'again': score += 1; break;
+      case 'strip': score += reach; break;
       case 'revive': score += effect.what === 'pawn' ? 2 : 4; break;
       case 'convert': score += 4; break;
       case 'selfFreeze': score -= effect.turns * 0.5; break;

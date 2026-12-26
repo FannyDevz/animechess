@@ -238,6 +238,22 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     expect(state.banned).toBeUndefined();
   });
 
+  it('Return by Death: satu giliran penuh dihitung 1× pakai, lalu jeda 6 giliran', () => {
+    const start = () => setup(['wk b1', 'bk g8', 'wq d4 subaru', 'br d8', 'br h4'], { turn: 'b' });
+    let state = apply(start(), move('d8', 'd4'));
+    state = apply(state, move('h4', 'd4'));
+    expect(state.turn).toBe('b');
+    expect(state.banned).toHaveLength(2);
+    const later = (plies: number) => apply({ ...state, banned: undefined, ply: state.ply + plies }, move('d8', 'd4'));
+    expect(at(later(10), 'd4')?.color).toBe('b');
+    expect(at(later(12), 'd4')?.hero).toBe('subaru');
+  });
+
+  it('energi: Bingung area dan hapus pasif dihitung per sasaran', () => {
+    expect(sheetOf('subaru', false)!.attacks[2].cost).toBe(11);
+    expect(sheetOf('toji', false)!.attacks[1].cost).toBe(7);
+  });
+
   it('Iris Kebangkitan Anos menghidupkan sekutu gugur yang dipilih', () => {
     let state = setup([...KINGS, 'wq d4 anos']);
     state.fallen = [

@@ -1,5 +1,5 @@
 // Kotak info yang muncul saat karakter disorot (kursor atau fokus keyboard): jurus dan pasifnya.
-// Di layar sentuh tidak dipakai: di sana mengetuk bidak sudah menampilkan kartunya.
+// Di layar sentuh dibuka dengan menahan karakter atau bidaknya.
 import { tr } from '../i18n';
 import { characterOf, shownAs, type Hero, type PieceType } from './characters';
 import { rarityTag } from './rarity';
@@ -64,22 +64,27 @@ function place(el: HTMLElement, at: DOMRect) {
   el.style.top = `${y}px`;
 }
 
+const HOLD_MS = 400;
+const HOLD_SLACK = 10; // jari boleh bergeser sedikit; lebih dari ini berarti menggulir
+
 /** Pasang kotak info pada semua `selector` di dalam `root`, termasuk yang digambar ulang belakangan. */
 export function bindTips(root: HTMLElement, selector: string, content: (target: HTMLElement) => string | null) {
-  const show = (event: Event) => {
+  const show = (event: Event, className = 'tip') => {
     const target = (event.target as HTMLElement).closest<HTMLElement>(selector);
-    if (!target) return;
+    if (!target?.isConnected) return;
     const html = content(target);
     hideTip();
     if (!html) return;
     box = document.createElement('div');
-    box.className = 'tip';
+    box.className = className;
     box.setAttribute('role', 'tooltip');
     box.innerHTML = html; // dari tipFor: data roster sendiri
     document.body.append(box);
     place(box, target.getBoundingClientRect());
   };
   const leave = (event: PointerEvent | FocusEvent) => {
+    // Jari diangkat: kotaknya tetap terbuka supaya bisa dibaca, ditutup oleh sentuhan berikutnya.
+    if ('pointerType' in event && event.pointerType === 'touch') return;
     const target = (event.target as HTMLElement).closest(selector);
     if (target && !target.contains(event.relatedTarget as Node | null)) hideTip();
   };
@@ -87,6 +92,37 @@ export function bindTips(root: HTMLElement, selector: string, content: (target: 
   root.addEventListener('focusin', (event) => (event.target as HTMLElement).matches(':focus-visible') && show(event));
   root.addEventListener('pointerout', leave);
   root.addEventListener('focusout', leave);
-  root.addEventListener('pointerdown', hideTip);
-  addEventListener('scroll', hideTip, { capture: true, passive: true });
+  addEventListener('scroll', (event) => event.target !== box && hideTip(), { capture: true, passive: true });
+
+  // Layar sentuh: tahan sebentar menggantikan sorotan kursor.
+  let timer = 0;
+  let from = { x: 0, y: 0 };
+  let touching = false;
+  let held = false;
+  const release = () => clearTimeout(timer);
+  addEventListener('pointerdown', (event) => {
+    release();
+    held = false;
+    touching = event.pointerType === 'touch';
+    if (box?.contains(event.target as Node)) return; // kotak yang panjang bisa digulir
+    hideTip();
+    if (!touching || !event.isPrimary || !root.contains(event.target as Node)) return;
+    from = { x: event.clientX, y: event.clientY };
+    timer = window.setTimeout(() => {
+      show(event, 'tip held');
+      held = !!box;
+    }, HOLD_MS);
+  }, true);
+  addEventListener('pointermove', (event) => Math.hypot(event.clientX - from.x, event.clientY - from.y) > HOLD_SLACK && release());
+  addEventListener('pointerup', release);
+  addEventListener('pointercancel', release);
+  // Mengangkat jari sesudah menahan bukan ketukan: bidak tidak ikut terpilih atau berjalan.
+  addEventListener('click', (event) => {
+    if (!held || !event.detail) return;
+    held = false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+  }, true);
+  // Menu bawaan browser saat menahan akan membatalkan sentuhannya.
+  root.addEventListener('contextmenu', (event) => touching && (event.target as HTMLElement).closest(selector) && event.preventDefault());
 }

@@ -9,18 +9,18 @@ export const RARITY_NAME: Record<Rarity, string> = { rare: 'Rare', unique: 'Uniq
 // Yang tidak tercantum di bawah = Rare.
 const LEGENDARY = [
   'gohan', 'todoroki', 'denji', 'ichigo', // Pion
-  'yoruichi', 'shinobu', 'levi', // Kuda
+  'yoruichi', 'shinobu', // Kuda
   'kurapika', 'itachi', // Gajah
   'goku', 'kenpachi', // Benteng
   'anos', 'sukuna', 'madara', 'gilgamesh', // Ratu
   'lelouch', 'light', 'dio', 'rimuru', // Raja
 ];
 const UNIQUE = [
-  'usopp', 'asta', 'natsu', 'kirito', 'kaneki', 'bakugo', 'sakura', 'yuno', 'gon', 'nezuko', // Pion
-  'mikasa', 'hisoka', 'zoro', 'killua', 'toji', // Kuda
-  'mustang', 'gojo', 'robin', 'rukia', 'frieren', // Gajah
+  'usopp', 'asta', 'natsu', 'kirito', 'kaneki', 'bakugo', 'sakura', 'yuno', 'gon', 'mob', // Pion
+  'levi', 'mikasa', 'hisoka', 'zoro', 'killua', 'toji', // Kuda
+  'mustang', 'gojo', 'robin', 'rukia', 'frieren', 'kakashi', // Gajah
   'escanor', 'whitebeard', 'eren', 'vegeta', 'reiner', 'saitama', // Benteng
-  'erza', 'luffy', 'sasuke', 'makima', 'meliodas', // Ratu
+  'erza', 'luffy', 'sasuke', 'makima', 'meliodas', 'subaru', // Ratu
   'johan', 'aizen', 'ainz', // Raja
 ];
 

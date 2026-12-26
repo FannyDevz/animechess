@@ -20,6 +20,16 @@ npm run dev
 
 Mode lawan bot langsung bisa dipakai. Mode online perlu Supabase.
 
+## Cheat (mode Custom)
+
+Buka papan Custom, klik kanan → **Inspect** → tab **Console**, lalu ketik:
+
+```js
+unlimitedEnergy()
+```
+
+Energi selalu terisi penuh. Ketik lagi untuk mematikan. Lawan bot, hanya energimu yang terisi; dua pemain di satu layar, energi kedua tim terisi. Memuat ulang halaman mematikan cheat. Tidak tersedia di permainan online.
+
 ## Setup Supabase (sekali saja)
 
 1. Buat akun dan proyek di https://supabase.com.

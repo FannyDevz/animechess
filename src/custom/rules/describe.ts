@@ -139,7 +139,7 @@ function hitText(hit: Hit): string {
         : tr(`Strike an adjacent enemy${where} without moving`, `Serang musuh di sebelahnya${where} tanpa pindah`);
     }
     case 'self':
-      return tr('No target (click the piece itself)', 'Tanpa target (klik bidak ini)');
+      return tr('No target (tap the piece itself)', 'Tanpa target (ketuk bidak ini)');
     case 'copy':
       return tr('Pick any enemy Bishop', 'Pilih Gajah musuh mana pun');
     case 'zone':
@@ -270,7 +270,7 @@ function passiveText(p: Passive): string {
     case 'sharingan':
       return tr('An attacker that failed to kill it can never hit it again', 'Penyerang yang gagal membunuhnya tidak bisa mengenainya lagi');
     case 'rewind':
-      return tr('An action that would kill it is taken back; the enemy must choose another', 'Aksi yang membunuhnya dibatalkan; lawan harus memilih aksi lain');
+      return tr(`Once every ${p.every} turns, enemy actions that would kill it are taken back for that whole turn; the enemy must choose another`, `1× tiap ${p.every} giliran, aksi lawan yang membunuhnya dibatalkan sepanjang giliran itu; lawan harus memilih aksi lain`);
     case 'absoluteZero':
       return tr('An adjacent enemy Frozen for 2 turns dies', 'Musuh di sebelahnya yang Beku 2 giliran mati');
     case 'rain':
