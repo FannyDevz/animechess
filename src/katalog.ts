@@ -536,7 +536,7 @@ function render() {
   allyRows();
   byId('play-all').textContent = autoPlaying ? tr('■ Stop', '■ Hentikan') : tr('▶ Play every skill', '▶ Putar semua jurus');
   byId('passives').innerHTML = (sheet?.passives ?? kingSheet?.passives ?? [])
-    .map((p) => `<p class="passive">${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.</p>`)
+    .map((p) => `<p class="passive">${tr('Passive', 'Pasif')} · ${passiveName(hero, evolved)}: ${p}.</p>`)
     .join('') + (sheet?.evolve ? `<p>${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : '') || `<p>${tr('No passive.', 'Tidak ada pasif.')}</p>`;
 
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));

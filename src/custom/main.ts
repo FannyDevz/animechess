@@ -326,7 +326,7 @@ function record(chosen: Action) {
   // Target selamat (mengelak atau digantikan): penyerang tetap di tempat.
   const evaded = victim && victim.color !== piece.color && state.pieces.some((p) => p.id === victim.id) && action.kind === 'move' && pieceAt(state, action.to)?.id !== piece.id;
   const dice = action.kind === 'skill' && state.roll && kingRuleOf(piece)?.ability === 'dice' ? ` (${tr('dice', 'dadu')} ${state.roll.join(', ')})` : '';
-  log.push(`${COLOR_NAME[piece.color]}: ${secret ? `${name} ${tr('has written a name', 'menuliskan sebuah nama')}` : text}${dice}${evaded ? tr(' — evaded!', ' — dielak!') : ''}`);
+  log.push(`${COLOR_NAME[piece.color]}: ${secret ? `${name} ${tr('has written a name', 'menuliskan sebuah nama')}` : text}${dice}${evaded ? tr(', evaded!', ', dielak!') : ''}`);
   lastSquares = action.kind === 'move' ? [action.from, action.to] : action.kind === 'pass' ? [] : secret ? [action.from] : [action.from, ...action.targets.filter((t) => t !== 'strip' && !t.startsWith('dead:'))];
   played.push(JSON.stringify(chosen));
 }
@@ -443,7 +443,7 @@ function card(piece: Piece) {
       return `<li${i === 0 ? ' class="next"' : ''}><strong>${a.name}</strong> (${i === 0 ? tr('free', 'gratis') : `${a.cost} ${tr('energy', 'energi')}`}): ${a.text}<br>${control}</li>`;
     });
     byId('card-skill').innerHTML = `<ol class="attacks">${rows.join('')}</ol>`;
-    const line = (hero: string, evolved: boolean) => (p: string) => `${tr('Passive', 'Pasif')} — ${passiveName(hero, evolved)}: ${p}.`;
+    const line = (hero: string, evolved: boolean) => (p: string) => `${tr('Passive', 'Pasif')}: ${passiveName(hero, evolved)}. ${p}.`;
     const passives = [
       ...(own?.passives ?? []).map(line(piece.hero ?? '', !!piece.evolved)),
       ...(piece.copied && !piece.copied.once ? sheet.passives.map(line(source.hero, source.evolved)) : []),
@@ -460,7 +460,7 @@ function card(piece: Piece) {
     // Teks dibuat dari aturan di rules/describe.ts, bukan masukan pengguna.
     byId('card-skill').innerHTML = `<strong>${kingSheet.ability.name}</strong>: ${kingSheet.ability.text}. <em>${kingSheet.ability.when}.</em> ${
       wait ? tr(`Ready in ${wait} turn(s).`, `Siap dalam ${wait} giliran.`) : `<strong>${tr('Ready!', 'Siap!')}</strong>`}`;
-    byId('card-passive').textContent = kingSheet.passives.map((p) => `${tr('Passive', 'Pasif')} — ${passiveName(piece.hero!, false)}: ${p}.`).join(' ');
+    byId('card-passive').textContent = kingSheet.passives.map((p) => `${tr('Passive', 'Pasif')}: ${passiveName(piece.hero!, false)}. ${p}.`).join(' ');
   } else {
     byId('card-move').textContent = `${tr('Moves', 'Gerak')}: ${c.movement}`;
     byId('card-skill').textContent = `${c.skillName} (${c.cost} ${tr('energy', 'energi')}): ${c.description}`;
@@ -621,7 +621,7 @@ Object.assign(window, {
 function render() {
   refillEnergy();
   hideTip();
-  document.body.dataset.turn = state.turn; // sidebar menggelap saat giliran hitam
+  document.body.dataset.turn = state.turn; // menyalakan lampu tim yang mendapat giliran
   announceEnd();
   const checked = announceCheck();
   const targets = new Set(options().map(nextSquare));
@@ -709,6 +709,9 @@ function render() {
     shownEnergy[color] = state.energy[color];
     bar.style.order = (color === 'w') !== flipped ? '2' : '0';
     bar.classList.toggle('to-move', !state.winner && state.turn === color);
+    // Wajah Raja mewakili timnya; SVG buatan sendiri dari art.ts.
+    const king = state.pieces.find((p) => p.type === 'k' && p.color === color);
+    if (king) bar.querySelector('.player-dot')!.innerHTML = portrait(faceOf(king).image, color);
     const mine = (vsBot() || isOnline) && color === myColor();
     byId(`who-${color}`).textContent = mine ? tr('(you)', '(Anda)')
       : vsBot() ? tr('(bot)', '(bot)')

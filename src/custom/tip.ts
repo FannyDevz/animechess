@@ -23,7 +23,7 @@ export function tipFor({ type, hero, id, evolved = false, notes = [] }: TipSubje
   const king = id && type === 'k' ? kingSheetOf(id) : null;
   const skill = (name: string, cost: number | string | null, text: string) =>
     `<li><span><b>${name}</b>${cost === null ? '' : `<i>${typeof cost === 'number' ? `${cost} ${tr('energy', 'energi')}` : cost}</i>`}</span>${text}</li>`;
-  const passive = (name: string, text: string) => `<p><b>${tr('Passive', 'Pasif')} — ${name}:</b> ${text}.</p>`;
+  const passive = (name: string, text: string) => `<p><b>${tr('Passive', 'Pasif')} · ${name}:</b> ${text}.</p>`;
   let body: string;
   if (king) {
     body = `<ul>${skill(king.ability.name, null, `${king.ability.text}. <em>${king.ability.when}.</em>`)}</ul>

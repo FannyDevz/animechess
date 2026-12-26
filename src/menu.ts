@@ -1,6 +1,6 @@
 import { lang, tr } from './i18n';
 // Menu: halaman utama → mode → (karakter) → level → permainan. Navigasi memakai #hash.
-import { bust, portrait } from './custom/art';
+import { portrait, poster } from './custom/art';
 import { home, stage } from './home';
 import { rarityTag } from './custom/rarity';
 import { bindTips, hideTip, tipFor } from './custom/tip';
@@ -29,7 +29,7 @@ const PIECES: [PieceType, string][] = [
 const back = (hash: string) => `<a class="back" href="#${hash}">← ${tr('Back', 'Kembali')}</a>`;
 
 function mode() {
-  const squad = ['luffy', 'sasuke', 'subaru'].map((id) => bust(id)).join('');
+  const squad = ['luffy', 'sasuke', 'subaru'].map((id) => poster(id)).join('');
   const door = (href: string, kind: string, name: string, art: string, pitch: string, facts: string[], go: string) => `
     <a class="door door-${kind}" href="${href}">
       <span class="door-art" aria-hidden="true">${art}</span>
@@ -66,8 +66,8 @@ function versus(current: Mode) {
     <div class="pick-cards">
       ${card(bot, 'BOT', tr('VS Bot', 'Lawan Bot'), current === 'custom' ? tr('Pick heroes and team, then a level.', 'Pilih karakter dan tim, lalu level.') : tr('Pick a level and your color.', 'Pilih level dan warna.'))}
       ${card(`#host/${current}`, '2P', tr('With a friend', 'Dengan teman'), tr('Online. Send a link, then pick sides once they join.', 'Online. Kirim link, pilih sisi setelah teman bergabung.'))}
-    </div>
-    ${current === 'custom' ? `<a class="button" href="#karakter/lokal">${tr('2 players, 1 screen', '2 pemain 1 layar')}</a>` : ''}`;
+      ${current === 'custom' ? card('#karakter/lokal', '1:1', tr('Same screen', 'Satu layar'), tr('Two players take turns on this device.', 'Dua pemain bergantian di perangkat ini.')) : ''}
+    </div>`;
 }
 
 /** Bidak yang sedang diatur per jenis: urutan bidak, atau 'all' untuk semua bidak sejenis. */
@@ -92,13 +92,13 @@ function banPicker() {
   const { banOn, bans } = loadPrefs();
   const button = (on: boolean, label: string) => `<button type="button" data-ban-on="${on ? 1 : 0}" aria-pressed="${on === banOn}">${label}</button>`;
   const left = banLimit(piece) - ROSTER[piece].filter((c) => bans.includes(c.id)).length;
-  return `
-    <p class="subtitle">Ban list</p>
+  return `<div class="field">
+    <p class="field-label">Ban list</p>
     <div class="segmented" role="group" aria-label="Ban list">${button(false, tr('Off', 'Mati'))}${button(true, tr('On', 'Aktif'))}</div>
     ${banOn ? `<p class="subtitle">${banning
       ? tr(`Tap a hero to ban or unban it. ${left} more can be banned for this piece type.`, `Ketuk karakter untuk melarang atau membolehkannya. Jenis bidak ini masih bisa dilarang ${left} lagi.`)
       : tr(`${bans.length} heroes banned for both teams.`, `${bans.length} karakter dilarang untuk kedua tim.`)}</p>
-    <button type="button" class="button" data-banning="${banning ? 0 : 1}">${banning ? tr('Done', 'Selesai') : tr('Choose bans', 'Pilih yang dilarang')}</button>` : ''}`;
+    <button type="button" class="button" data-banning="${banning ? 0 : 1}">${banning ? tr('Done', 'Selesai') : tr('Choose bans', 'Pilih yang dilarang')}</button>` : ''}</div>`;
 }
 
 /** Tombol pilihan karakter roster untuk satu jenis bidak. */
@@ -222,6 +222,7 @@ function picker(saved: Lineup, hero: Hero, variant: Variant, bans: readonly stri
       ${editBans ? '' : `<p class="touch-hint">${tr('Hold a hero to see its skills and passive.', 'Tahan karakter untuk melihat jurus dan pasifnya.')}</p>`}
       ${choices(piece, lineup, bans, editBans)}
       <article class="picker-detail" aria-live="polite">
+        <div class="detail-art">${poster(shown.image)}</div>
         <h3>${shown.name} ${rarityTag(id)}</h3>
         <p class="anime">${shown.anime}</p>
         ${variant === 'basic'
@@ -238,11 +239,12 @@ function variantPicker(variant: Variant) {
     ['role', tr('One per piece type', 'Satu per jenis'), tr('One hero for each piece type: all your Pawns are the same hero, so are both Knights, and so on.', 'Satu karakter per jenis bidak: semua Pion sama, kedua Kuda sama, dan seterusnya.')],
     ['free', tr('Every piece', 'Bebas per bidak'), tr('Every single piece can be a different hero.', 'Tiap bidak boleh memakai karakter berbeda.')],
   ];
-  return `
+  return `<div class="field">
+    <p class="field-label">${tr('Variant', 'Varian')}</p>
     <div class="segmented" role="group" aria-label="${tr('Custom variant', 'Varian Custom')}">${options
       .map(([id, label]) => `<button type="button" data-variant="${id}" aria-pressed="${id === variant}">${label}</button>`)
       .join('')}</div>
-    <p class="subtitle">${options.find(([id]) => id === variant)![2]}</p>`;
+    <p class="subtitle">${options.find(([id]) => id === variant)![2]}</p></div>`;
 }
 
 function characters(local = false) {
@@ -254,15 +256,14 @@ function characters(local = false) {
     .join('');
   return `
     ${back('vs/custom')}
-    <h2>${local ? tr('Set up both teams', 'Atur kedua tim') : tr('Set up heroes', 'Atur karakter')}</h2>
-    <p class="subtitle">${local ? tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.') : tr("This is your team, whichever color you play. The bot picks its heroes at random every game.", 'Ini tim Anda, apa pun warnanya. Bot memilih karakternya secara acak tiap permainan.')}</p>
-    ${variantPicker(prefs.variant)}
-    ${banPicker()}
-    ${local ? `<div class="segmented">${tabs}</div>` : ''}
-    ${picker(prefs.lineups[team], prefs.heroes[team], prefs.variant, activeBans(prefs), prefs.banOn && banning)}
+    <div class="title-row"><h2>${local ? tr('Set up both teams', 'Atur kedua tim') : tr('Set up heroes', 'Atur karakter')}</h2>
     ${local
-      ? `<button type="button" class="button primary" data-opponent="local" data-mode="custom">${tr('Start playing', 'Mulai main')} →</button>`
-      : `<a class="button primary" href="#level/custom">${tr('Choose level', 'Lanjut pilih level')} →</a>`}`;
+      ? `<button type="button" class="button primary" data-opponent="local" data-mode="custom">${tr('Start playing', 'Mulai main')}</button>`
+      : `<a class="button primary" href="#level/custom">${tr('Choose level', 'Lanjut pilih level')}</a>`}</div>
+    <p class="subtitle">${local ? tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.') : tr("This is your team, whichever color you play. The bot picks its heroes at random every game.", 'Ini tim Anda, apa pun warnanya. Bot memilih karakternya secara acak tiap permainan.')}</p>
+    <div class="setup">${variantPicker(prefs.variant)}${banPicker()}</div>
+    ${local ? `<div class="segmented">${tabs}</div>` : ''}
+    ${picker(prefs.lineups[team], prefs.heroes[team], prefs.variant, activeBans(prefs), prefs.banOn && banning)}`;
 }
 
 function levels(current: Mode) {
@@ -272,7 +273,7 @@ function levels(current: Mode) {
     .join('');
   const list = LEVELS.map(
     (level) => `
-      <button type="button" class="level${level.id === prefs.level ? ' chosen' : ''}" data-level="${level.id}" aria-pressed="${level.id === prefs.level}">
+      <button type="button" class="level${level.id === prefs.level ? ' chosen' : ''}" data-level="${level.id}" style="--n: ${level.id}" aria-pressed="${level.id === prefs.level}">
         <strong>${level.id}. ${level.name}</strong>
         <span class="stars" aria-hidden="true">${'★'.repeat(level.id)}${'☆'.repeat(5 - level.id)}</span>
         <span>${LEVEL_NOTES[level.id - 1]}</span>
@@ -281,9 +282,9 @@ function levels(current: Mode) {
   return `
     ${back(current === 'normal' ? 'vs/normal' : 'karakter')}
     <h2>${tr('Choose a level', 'Pilih level')}</h2>
-    <p class="subtitle">${tr('Your color', 'Warna Anda')}</p>
+    <p class="field-label">${tr('Your color', 'Warna Anda')}</p>
     <div class="segmented">${colors}</div>
-    <div class="stack">${list}</div>
+    <div class="levels">${list}</div>
     <button type="button" class="button primary play-level" data-play="${current}">${tr('Play', 'Main')}</button>`;
 }
 
@@ -359,7 +360,7 @@ function lobbyView() {
     l.mode === 'custom'
       ? `<p class="subtitle">${tr('Your heroes, from Queen to Pawn', 'Karakter Anda, dari Ratu sampai Pion')}</p>
          ${l.role === 'host'
-           ? variantPicker(prefs.variant) + banPicker()
+           ? `<div class="setup">${variantPicker(prefs.variant)}${banPicker()}</div>`
            : `<p class="subtitle">${tr('The host picks the variant. In "One per piece type", the hero of your first piece of each type is used.', 'Tuan rumah yang memilih varian. Di "Satu per jenis", yang dipakai karakter bidak pertama tiap jenis.')}</p>${bans.length ? `<p class="subtitle">${tr(`The host banned ${bans.length} heroes.`, `Tuan rumah melarang ${bans.length} karakter.`)}</p>` : ''}`}
          ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : 'free', bans, l.role === 'host' && prefs.banOn && banning)}`
       : '';
@@ -384,7 +385,11 @@ function lobbyView() {
       ? `<p role="status" class="waiting">${tr('Connected. Waiting for the host to pick sides…', 'Tersambung. Menunggu tuan rumah memilih sisi…')}</p>${heroes}`
       : `<p role="status" class="waiting">${tr('Looking for the host…', 'Mencari tuan rumah…')}</p>`;
   }
-  return `${head}<section class="panel">${body}</section><p role="alert">${l.error}</p>`;
+  const seat = (here: boolean, name: string) => `<span class="${here ? 'here' : ''}">${name}<small>${here ? tr('In the lobby', 'Sudah di lobi') : tr('Not here yet', 'Belum datang')}</small></span>`;
+  const you = tr('You', 'Anda');
+  const friend = tr('Your friend', 'Teman');
+  const seats = `<div class="panel-seats">${l.role === 'host' ? seat(true, you) + seat(l.peers.guest, friend) : seat(l.peers.host, friend) + seat(true, you)}</div>`;
+  return `${head}<section class="panel">${seats}${body}</section><p role="alert">${l.error}</p>`;
 }
 
 async function startLobbyGame() {

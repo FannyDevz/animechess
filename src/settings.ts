@@ -14,7 +14,7 @@ function soundSetting(kind: SoundKind, label: string) {
 function content() {
   const themes = THEMES.map(
     (t) => `<button type="button" data-set-theme="${t.id}" aria-pressed="${t.id === currentTheme()}">
-      <span class="swatch" data-theme="${t.id}"><i></i><i></i></span>${t.name}</button>`,
+      <span class="swatch" data-theme="${t.id}"></span>${t.name}</button>`,
   ).join('');
   // Isinya hanya teks bawaan aplikasi.
   return `

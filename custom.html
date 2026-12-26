@@ -6,7 +6,7 @@
     <title>Anime Chess · Custom</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#f4f1ea" />
+    <meta name="theme-color" content="#080b1f" />
   </head>
   <body>
     <main class="game">
@@ -25,20 +25,20 @@
       </section>
       <aside>
         <p id="status" role="status" aria-live="polite"></p>
-        <div class="action-row">
-          <button id="use-skill" type="button" hidden></button>
-          <button id="pass" type="button" data-id="Lewati gerak tambahan" hidden>Skip the extra move</button>
-        </div>
-        <button id="king-bar" type="button" class="king-bar" hidden>
-          <span class="king-head"><b id="king-name"></b><small id="king-turns"></small></span>
-          <span class="king-meter" aria-hidden="true"><i id="king-fill"></i></span>
-        </button>
         <p id="summary"></p>
         <div class="end-row">
           <button id="undo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
           <button id="redo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button>
           <button id="resign" type="button" class="danger" data-id="Menyerah">Resign</button>
           <button id="new-game" type="button" data-id="Permainan baru">New game</button>
+        </div>
+        <button id="king-bar" type="button" class="king-bar" hidden>
+          <span class="king-head"><b id="king-name"></b><small id="king-turns"></small></span>
+          <span class="king-meter" aria-hidden="true"><i id="king-fill"></i></span>
+        </button>
+        <div class="action-row">
+          <button id="use-skill" type="button" hidden></button>
+          <button id="pass" type="button" data-id="Lewati gerak tambahan" hidden>Skip the extra move</button>
         </div>
         <p class="touch-hint" data-id="Tahan bidak untuk melihat jurus dan pasifnya.">Hold a piece to see its skills and passive.</p>
         <section id="card" hidden>

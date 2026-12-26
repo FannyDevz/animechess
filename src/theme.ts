@@ -2,6 +2,7 @@ import { tr } from './i18n';
 
 /** Tema hanya mengganti warna aksen; tampilan dasarnya selalu sama. */
 export const THEMES = [
+  { id: 'cyan', name: 'Cyan' },
   { id: 'merah', name: tr('Red', 'Merah') },
   { id: 'biru', name: tr('Blue', 'Biru') },
   { id: 'hijau', name: tr('Green', 'Hijau') },

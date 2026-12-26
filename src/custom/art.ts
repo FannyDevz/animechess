@@ -34,11 +34,9 @@ export const poster = (shown: string, alt = '') =>
 
 const svg = (viewBox: string, inner: string) => `<svg viewBox="${viewBox}" aria-hidden="true" focusable="false">${inner}</svg>`;
 
-export const bust = (shown: string) => svg('-6 -4 112 104', figure(shown));
-
 export function portrait(shown: string, color: Color): string {
-  // Putih berbingkai warna aksen, Hitam berbingkai tinta.
-  const [back, ring] = color === 'w' ? ['#fff', 'var(--accent, #d92d24)'] : ['#cfc8bc', 'var(--ink, #14110f)'];
+  // Bingkai memakai warna tim, sama dengan bilah pemain dan lampu arena.
+  const [back, ring] = color === 'w' ? ['#dff6ff', 'var(--team-w)'] : ['#ffdfe8', 'var(--team-b)'];
   return svg('-4 -4 108 108', `<circle cx="50" cy="50" r="50" fill="${back}" style="stroke: ${ring}" stroke-width="8"/>` + figure(shown, true));
 }
 
