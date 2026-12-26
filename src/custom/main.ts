@@ -594,7 +594,32 @@ function kingBar() {
   bar.disabled = !usable && !(usingSkill && selected === king.square);
 }
 
+let freeEnergy = false;
+
+/** Cheat energi: isi penuh energi pemain (lawan bot: hanya timmu; 1 layar: kedua tim). */
+function refillEnergy() {
+  const teams = (['w', 'b'] as const).filter((c) => (!vsBot() || c === prefs.color) && state.energy[c] < MAX_ENERGY);
+  if (freeEnergy && teams.length) state = { ...state, energy: { ...state.energy, ...Object.fromEntries(teams.map((c) => [c, MAX_ENERGY])) } };
+}
+
+// Ketik unlimitedEnergy() di konsol Inspect; ketik lagi untuk mematikan.
+Object.assign(window, {
+  unlimitedEnergy() {
+    // Online: server menghitung energinya sendiri, jadi papan hanya akan berselisih.
+    if (isOnline) return tr('Not available in online games.', 'Tidak tersedia di permainan online.');
+    freeEnergy = !freeEnergy;
+    // Bot yang sedang berpikir mengulang dengan energi yang baru.
+    round++;
+    worker?.terminate();
+    worker = null;
+    render();
+    askBot();
+    return freeEnergy ? tr('Unlimited energy: ON', 'Energi tak terbatas: AKTIF') : tr('Unlimited energy: OFF', 'Energi tak terbatas: MATI');
+  },
+});
+
 function render() {
+  refillEnergy();
   hideTip();
   document.body.dataset.turn = state.turn; // sidebar menggelap saat giliran hitam
   announceEnd();
