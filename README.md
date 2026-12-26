@@ -31,10 +31,10 @@ unlimitedEnergy()
 Energi selalu terisi penuh. Ketik lagi untuk mematikan. Lawan bot, hanya energimu yang terisi; dua pemain di satu layar, energi kedua tim terisi. Memuat ulang halaman mematikan cheat. Tidak tersedia di permainan online.
 
 ```js
-unlimitedMove()
+unlimitedGiliran()
 ```
 
-Rajamu bisa pindah ke petak mana pun, termasuk memakan bidak musuh, tapi tidak bisa memakan Raja lawan atau masuk ke petak yang terancam. Cara mematikan dan batasannya sama seperti di atas.
+Skill Raja di timmu siap dipakai setiap giliran, tanpa menunggu. Syarat lain skill itu tetap berlaku. Cara mematikan dan batasannya sama seperti di atas.
 
 ```js
 unlimitedSubaru()

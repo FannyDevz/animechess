@@ -27,6 +27,15 @@ const wait = (state: State) => {
   return apply(state, move(king, king[0]! + (king[1] === '8' ? '7' : '8')));
 };
 
+it('cheat unlimitedGiliran: Skill Raja siap sejak awal dan setelah dipakai, hanya untuk tim itu', () => {
+  const start = (freeKing?: Color[]) => setup(['wk e1 lelouch', 'bk h8', 'bn e4', 'bp d6', 'bn b5', 'bp c3'], { ply: 0, freeKing });
+  const ready = (state: State) => actionsFor(state, 'e1').some((a) => a.kind === 'skill');
+  expect(ready(start())).toBe(false);
+  expect(ready(start(['b']))).toBe(false);
+  expect(ready(start(['w']))).toBe(true);
+  expect(ready(wait(apply(start(['w']), skill('e1', 'b5', 'c3'))))).toBe(true);
+});
+
 describe('Skak', () => {
   it('menandai Raja yang terancam, tidak kalau jalurnya terhalang', () => {
     expect(inCheck(setup(['wk e1', 'br e4', 'bk h8']), 'w')).toBe(true);

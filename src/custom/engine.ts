@@ -131,7 +131,7 @@ export interface State {
   free?: boolean;
   /** Tim yang waktunya sedang berhenti (The World); dipakai tampilan untuk membekukan seluruh bidaknya. */
   timeStop?: Color;
-  /** Cheat unlimitedMove(): Raja tim ini boleh ke petak mana pun. */
+  /** Cheat unlimitedGiliran(): Kemampuan Raja tim ini siap di setiap giliran. */
   freeKing?: Color[];
   /** Cheat unlimitedSubaru(): Return by Death tim ini tanpa jeda. */
   freeRewind?: Color[];
@@ -774,10 +774,7 @@ function allActions(state: State, from: string): Action[] {
   if (piece.frozen || piece.wall) return [];
   const king = kingRuleOf(piece);
   // Raja yang memang bisa melompat 2 petak (Dio) tidak dapat langkah ganda ke petak yang sama.
-  // Raja lawan dikecualikan: kalau boleh dimakan dari mana saja, lawan langsung skakmat.
-  const steps = piece.type === 'k' && state.freeKing?.includes(piece.color)
-    ? ALL_SQUARES.filter((s) => { const p = pieceAt(state, s); return !p || (p.color !== piece.color && p.type !== 'k'); })
-    : moveTargets(state, piece);
+  const steps = moveTargets(state, piece);
   const moves = [...steps, ...castles(state, piece).map((c) => c.to).filter((to) => !steps.includes(to)), ...passiveTargets(state, piece)];
   if (piece.basic) return moves.map((to): Action => ({ kind: 'move', from, to }));
   if (king) {
@@ -1631,6 +1628,7 @@ const turnNumber = (state: State) => Math.floor(state.ply / 2) + 1;
 export function kingCooldown(state: State, piece: Piece): number {
   const rule = kingRuleOf(piece);
   if (!rule) return Infinity;
+  if (state.freeKing?.includes(piece.color)) return 0;
   const last = piece.used?.king;
   const wait = last ? rule.every - Math.floor((state.ply + 1 - last) / 2) : rule.start - turnNumber(state);
   return Math.max(0, wait);

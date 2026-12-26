@@ -595,7 +595,7 @@ function kingBar() {
 }
 
 let freeEnergy = false;
-let freeMove = false;
+let freeKing = false;
 let freeRewind = false;
 
 /** Menerapkan cheat yang aktif ke pemain (lawan bot: hanya timmu; 1 layar: kedua tim). */
@@ -603,8 +603,8 @@ function applyCheats() {
   const teams = (['w', 'b'] as const).filter((c) => !vsBot() || c === prefs.color);
   if (freeEnergy && teams.some((c) => state.energy[c] < MAX_ENERGY)) state = { ...state, energy: { ...state.energy, ...Object.fromEntries(teams.map((c) => [c, MAX_ENERGY])) } };
   // Undo bisa mengembalikan keadaan dari sebelum cheat diubah, jadi selalu disamakan.
-  if (freeMove !== !!state.freeKing || freeRewind !== !!state.freeRewind) {
-    state = { ...state, freeKing: freeMove ? teams : undefined, freeRewind: freeRewind ? teams : undefined };
+  if (freeKing !== !!state.freeKing || freeRewind !== !!state.freeRewind) {
+    state = { ...state, freeKing: freeKing ? teams : undefined, freeRewind: freeRewind ? teams : undefined };
   }
 }
 
@@ -624,7 +624,7 @@ function toggleCheat(name: string, toggle: () => boolean) {
 // Diketik di konsol Inspect; ketik lagi untuk mematikan.
 Object.assign(window, {
   unlimitedEnergy: () => toggleCheat(tr('Unlimited energy', 'Energi tak terbatas'), () => (freeEnergy = !freeEnergy)),
-  unlimitedMove: () => toggleCheat(tr('Unlimited King moves', 'Gerak Raja tak terbatas'), () => (freeMove = !freeMove)),
+  unlimitedGiliran: () => toggleCheat(tr('King skill without waiting', 'Skill Raja tanpa menunggu giliran'), () => (freeKing = !freeKing)),
   unlimitedSubaru: () => toggleCheat(tr('Unlimited Return by Death', 'Return by Death tak terbatas'), () => (freeRewind = !freeRewind)),
 });
 
