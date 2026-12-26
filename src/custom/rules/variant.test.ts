@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { DEFAULT_LINEUPS, variantFrom } from '../characters';
-import { attackOptions, apply, legalActions, newGame, pieceAt } from '../engine';
+import { attackOptions, apply, legalActions, newGame, pieceAt, type State } from '../engine';
 
 const heroes = { w: 'penyihir', b: 'penyihir' } as const;
 
@@ -35,5 +35,32 @@ describe('catatan pasif terpicu', () => {
     expect(state.procs).toEqual([{ square: 'c5', hero: 'killua', evolved: false }]);
     state = apply(state, { kind: 'move', from: 'h8', to: 'h7' });
     expect(state.procs).toBeUndefined();
+  });
+});
+
+describe('aturan catur tambahan', () => {
+  const move = (state: State, from: string, to: string) => apply(state, { kind: 'move', from, to });
+  const play = (moves: string[], state = newGame(heroes, DEFAULT_LINEUPS, 'basic')) =>
+    moves.reduce((s, m) => move(s, m.slice(0, 2), m.slice(2)), state);
+
+  it('en passant hanya tepat sesudah Pion lawan melompat dua', () => {
+    const state = play(['e2e4', 'a7a6', 'e4e5', 'd7d5']);
+    const taken = move(state, 'e5', 'd6');
+    expect(pieceAt(taken, 'd5')).toBeUndefined();
+    expect(pieceAt(taken, 'd6')?.type).toBe('p');
+    expect(() => move(play(['h2h3', 'a6a5'], state), 'e5', 'd6')).toThrow();
+  });
+
+  it('posisi yang sama tiga kali = seri', () => {
+    const loop = ['g1f3', 'g8f6', 'f3g1', 'f6g8'];
+    expect(play([...loop, ...loop.slice(0, 3)]).winner).toBeNull();
+    expect(play([...loop, ...loop])).toMatchObject({ winner: 'draw', drawBy: 'repetition' });
+  });
+
+  it('50 langkah tanpa tangkapan dan gerak Pion = seri', () => {
+    const state = newGame(heroes, DEFAULT_LINEUPS, 'basic');
+    state.quiet = 99;
+    expect(move(state, 'g1', 'f3')).toMatchObject({ winner: 'draw', drawBy: 'fifty' });
+    expect(move(state, 'e2', 'e4').winner).toBeNull();
   });
 });

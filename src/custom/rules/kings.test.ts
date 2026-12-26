@@ -162,7 +162,10 @@ describe('Kemampuan Raja roster', () => {
     expect(at(state, 'f2')?.hero).toBe('deathknight');
     expect(attackOptions(state, at(state, 'f2')!).slice(1).some((o) => o.ready)).toBe(false); // hanya tangkapan biasa
     expect(actionsFor(state, 'e1').some((a) => a.kind === 'skill')).toBe(false);
-    for (let i = 0; i < 6; i++) state = wait(apply(state, move(i % 2 ? 'f3' : 'f2', i % 2 ? 'f2' : 'f3')));
+    for (let i = 0; i < 6; i++) {
+      state = wait(apply(state, move(i % 2 ? 'f3' : 'f2', i % 2 ? 'f2' : 'f3')));
+      state.seen = undefined; // bolak-balik ini hanya untuk menghabiskan waktu, bukan menguji seri
+    }
     expect(state.pieces.some((p) => p.hero === 'deathknight')).toBe(false);
   });
 

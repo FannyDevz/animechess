@@ -355,7 +355,11 @@ function status(): string {
     if (!room) return tr('Connecting…', 'Menyambungkan…');
     if (!room.opponentJoined) return tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
   }
-  if (state.winner === 'draw') return tr('Draw.', 'Seri.');
+  if (state.winner === 'draw') {
+    return state.drawBy === 'repetition' ? tr('Draw: the same position appeared three times.', 'Seri: posisi yang sama muncul tiga kali.')
+      : state.drawBy === 'fifty' ? tr('Draw: 50 moves each without a capture or a Pawn move.', 'Seri: 50 langkah tiap pihak tanpa tangkapan atau gerak Pion.')
+      : state.drawBy === 'stalemate' ? tr('Draw: no safe action left.', 'Seri: tidak ada aksi yang aman.') : tr('Draw.', 'Seri.');
+  }
   if (state.winner) return tr(`${COLOR_NAME[state.winner]} wins!`, `${COLOR_NAME[state.winner]} menang!`);
   if (usingSkill && formOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;

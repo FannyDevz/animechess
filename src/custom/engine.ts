@@ -133,6 +133,13 @@ export interface State {
   timeStop?: Color;
   /** Pasif yang terpicu di aksi terakhir; dipakai tampilan untuk memberi efek. */
   procs?: { square: string; hero: string; evolved: boolean }[];
+  /** Petak yang baru dilompati Pion, bisa ditangkap en passant tepat di giliran berikutnya. */
+  enPassant?: { square: string; ply: number };
+  /** Aksi berturut-turut tanpa tangkapan dan tanpa gerak Pion (aturan 50 langkah). */
+  quiet?: number;
+  /** Berapa kali tiap posisi sudah muncul sejak tangkapan atau gerak Pion terakhir. */
+  seen?: Record<string, number>;
+  drawBy?: 'stalemate' | 'repetition' | 'fifty';
   /** Hasil dadu Yumeko terakhir, untuk riwayat. */
   roll?: number[];
 }
@@ -490,6 +497,15 @@ function usePassive(state: State, id: number, to: string): State {
   return next;
 }
 
+/** Pion lawan yang bisa ditangkap en passant kalau `piece` melangkah ke `to`. */
+function passantVictim(state: State, piece: Piece, to: string): Piece | undefined {
+  const skipped = state.enPassant;
+  if (!skipped || skipped.square !== to || state.ply !== skipped.ply + 1 || piece.type !== 'p' || piece.evolved) return undefined;
+  const behind = offset(to, [0, -forward(piece.color)]);
+  const victim = behind ? pieceAt(state, behind) : undefined;
+  return victim?.type === 'p' && victim.color !== piece.color && !victim.evolved ? victim : undefined;
+}
+
 /** Gerak standar catur sesuai peran bidak. Pion yang berevolusi bergerak seperti Ratu. */
 function standardTargets(state: State, piece: Piece): string[] {
   const out: string[] = [];
@@ -528,7 +544,7 @@ function standardTargets(state: State, piece: Piece): string[] {
       }
       for (const dx of [-1, 1]) {
         const diagonal = offset(piece.square, [dx, forward(piece.color)]);
-        if (diagonal && canStrike(state, piece, pieceAt(state, diagonal))) out.push(diagonal);
+        if (diagonal && (canStrike(state, piece, pieceAt(state, diagonal)) || canStrike(state, piece, passantVictim(state, piece, diagonal)))) out.push(diagonal);
       }
       break;
     }
@@ -1083,7 +1099,7 @@ function run(state: State, id: number, to: string, power = false): State {
   const piece = next.pieces.find((p) => p.id === id)!;
   const from = piece.square;
   markOnce(next, piece, to);
-  const target = pieceAt(next, to);
+  const target = pieceAt(next, to) ?? passantVictim(next, piece, to);
   const back: Piece[] = [];
   const planned = power && target ? nextAttack(next, piece) : null;
   const attack = planned?.ready && planned.attack.hit.kind === 'capture' ? planned : null;
@@ -1096,6 +1112,8 @@ function run(state: State, id: number, to: string, power = false): State {
     saved = kill(next, target, { by: piece, color: piece.color, direct: true, noRevive }, back) === 'saved';
   }
   if (!saved) piece.square = to;
+  const step = offset(from, [0, forward(piece.color)]);
+  if (piece.type === 'p' && !piece.evolved && step && piece.square === offset(step, [0, forward(piece.color)])) next.enPassant = { square: step, ply: state.ply };
   const marks = has(piece, 'marks');
   if (marks && piece.square !== from) piece.marks = [from, ...(piece.marks ?? []).filter((s) => s !== from && s !== to)].slice(0, marks.max);
   if (attack) {
@@ -1809,8 +1827,31 @@ const canAct = (state: State) =>
 export function advance(state: State, action: Action): State {
   const next = resolve(state, confusedMove(state, action));
   // Skakmat memenangkan lawan tanpa harus memakan Raja; buntu tanpa skak = seri.
-  if (!next.winner && stuck(next)) next.winner = inCheck(next, next.turn) ? other(next.turn) : 'draw';
+  if (!next.winner && stuck(next)) {
+    next.winner = inCheck(next, next.turn) ? other(next.turn) : 'draw';
+    if (next.winner === 'draw') next.drawBy = 'stalemate';
+  }
+  if (!next.winner && next.turn !== state.turn) countDraws(state, next);
   return next;
+}
+
+/** Posisi untuk hitungan pengulangan: letak dan keadaan bidak (hak rokade), bukan energi atau jeda jurus. */
+const positionKey = (state: State) => [
+  state.turn,
+  state.enPassant && state.ply === state.enPassant.ply + 1 ? state.enPassant.square : '',
+  ...state.pieces.map((p) => [p.square, p.color, p.type, p.hero, +!!p.evolved, +(!!p.moved && (p.type === 'k' || p.type === 'r')), +p.frozen, +p.shielded, p.burnLeft ?? 0, p.confused ?? 0].join()).sort(),
+].join(';');
+
+/** Seri kalau posisi yang sama muncul 3 kali, atau 50 langkah tiap pihak tanpa tangkapan dan gerak Pion. */
+function countDraws(before: State, next: State) {
+  const pawns = (s: State) => s.pieces.filter((p) => p.type === 'p').map((p) => `${p.id}${p.square}`).sort().join();
+  const progress = next.pieces.length < before.pieces.length || pawns(next) !== pawns(before);
+  next.quiet = progress ? 0 : (before.quiet ?? 0) + 1;
+  const seen = progress ? {} : before.seen ?? { [positionKey(before)]: 1 };
+  const key = positionKey(next);
+  next.seen = { ...seen, [key]: (seen[key] ?? 0) + 1 };
+  const drawBy = next.seen[key]! >= 3 ? 'repetition' : next.quiet >= 100 ? 'fifty' : undefined;
+  if (drawBy) Object.assign(next, { winner: 'draw', drawBy });
 }
 
 /** Menjalankan satu aksi sampai giliran berpindah, tanpa memeriksa skakmat. */
