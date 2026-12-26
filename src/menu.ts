@@ -28,8 +28,27 @@ const PIECES: [PieceType, string][] = [
 
 const back = (hash: string) => `<a class="back" href="#${hash}">← ${tr('Back', 'Kembali')}</a>`;
 
+/** Cuplikan papan untuk kartu mode: posisi yang sama, dengan bidak klasik atau karakter. */
+const MINI: [Color, PieceType, string][] = [
+  ['b', 'n', 'killua'], ['b', 'b', 'gojo'], ['b', 'q', 'makima'], ['b', 'k', 'dio'], ['b', 'b', 'rukia'], ['b', 'n', 'zoro'],
+  ['w', 'p', 'naruto'], ['b', 'p', 'gon'],
+  ['w', 'n', 'levi'], ['w', 'b', 'kakashi'], ['w', 'q', 'sasuke'], ['w', 'k', 'lelouch'], ['w', 'b', 'frieren'], ['w', 'n', 'mikasa'],
+];
+const GLYPH: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+function miniBoard(heroes: boolean) {
+  const cells = [...MINI.slice(0, 6), null, null, ...MINI.slice(6, 8), null, null, ...MINI.slice(8)];
+  return `<span class="mini-board">${cells.map((cell, i) => {
+    const shade = (i + Math.floor(i / 6)) % 2 ? 'dark' : 'light';
+    if (!cell) return `<span class="${shade}"></span>`;
+    const [color, type, id] = cell;
+    const glyph = `${GLYPH[type]}\uFE0E`;
+    return `<span class="${shade}">${heroes
+      ? `<span class="portrait ${color === 'w' ? 'white-team' : 'black-team'}">${portrait(id, color)}<span class="badge">${glyph}</span></span>`
+      : `<span class="piece ${color === 'w' ? 'white' : 'black'}">${glyph}</span>`}</span>`;
+  }).join('')}</span>`;
+}
+
 function mode() {
-  const squad = ['luffy', 'sasuke', 'subaru'].map((id) => poster(id)).join('');
   const door = (href: string, kind: string, name: string, art: string, pitch: string, facts: string[], go: string) => `
     <a class="door door-${kind}" href="${href}">
       <span class="door-art" aria-hidden="true">${art}</span>
@@ -44,11 +63,11 @@ function mode() {
     ${back('')}
     <h2>${tr('Choose a mode', 'Pilih mode')}</h2>
     <div class="doors">
-      ${door('#vs/normal', 'normal', 'Normal', '<b>♜︎</b><b>♚︎</b><b>♞︎</b>',
+      ${door('#vs/normal', 'normal', 'Normal', miniBoard(false),
         tr('The chess you already know.', 'Catur yang sudah Anda kenal.'),
         [tr('Standard rules', 'Aturan biasa'), tr('5 bot levels', '5 level bot'), tr('Online with a friend', 'Online dengan teman')],
         tr('Play Normal', 'Main Normal'))}
-      ${door('#vs/custom', 'custom', 'Custom', squad,
+      ${door('#vs/custom', 'custom', 'Custom', miniBoard(true),
         tr('Every piece is a fighter with a skill.', 'Tiap bidak adalah petarung berjurus.'),
         [tr('Energy and skills', 'Energi dan jurus'), tr('5 bot levels', '5 level bot'), tr('Online or 1 screen', 'Online atau 1 layar')],
         tr('Play Custom', 'Main Custom'))}

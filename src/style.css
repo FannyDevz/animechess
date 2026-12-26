@@ -193,19 +193,15 @@ body:has(#menu[data-view='utama']) .topbar .button.primary { display: none; }
 
 /* Pilih mode: dua gerbang arena */
 .doors { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
-.door { position: relative; display: grid; align-items: end; min-height: min(64svh, 560px); overflow: hidden; border: var(--line); border-radius: 20px; background: var(--surface); text-decoration: none; transition: border-color 0.15s; }
+.door { display: grid; grid-template-rows: minmax(170px, 1fr) auto; min-height: min(64svh, 560px); overflow: hidden; border: var(--line); border-radius: 20px; background: var(--surface); text-decoration: none; transition: border-color 0.15s; }
 .door-normal { --side: var(--light); }
 .door-custom { --side: var(--accent); }
 @media (hover: hover) { :is(.door, .pick-card):hover { border-color: var(--side, var(--accent)); } }
-.door-art { position: absolute; inset: 0 0 38%; display: flex; justify-content: center; overflow: hidden; }
-.door-art img { flex: 1; min-width: 0; height: 100%; object-fit: cover; object-position: 50% 20%; transition: scale 0.25s; }
-.door-normal .door-art { align-items: flex-end; perspective: 420px; }
-/* Lantai papan catur yang menjauh */
-.door-normal .door-art::before { content: ''; position: absolute; inset: 30% -30% -10%; background: var(--light) repeating-conic-gradient(var(--dark) 0 25%, transparent 0 50%) 50% 0 / 120px 120px; transform: rotateX(58deg); transform-origin: 50% 100%; }
-.door-art b { position: relative; margin: 0 -6px 18px; color: var(--ink); font: 400 130px/1 'Segoe UI Symbol', 'Apple Symbols', serif; text-shadow: 0 0 3px #fff; transition: scale 0.25s; transform-origin: bottom; }
-.door-art b:nth-child(2) { font-size: 190px; }
-@media (hover: hover) { .door:hover .door-art > * { scale: 1.04; } }
-.door-body { position: relative; display: grid; justify-items: start; align-content: start; gap: 10px; min-height: 38%; padding: 22px 24px 24px; border-top: 4px solid var(--side); background: var(--surface); }
+.door-art { display: grid; place-content: center; min-height: 0; overflow: hidden; container-type: size; }
+/* Enam kali tiga petak yang selalu menutup bingkainya; di HP terlihat bagian tengahnya */
+.mini-board { --cell: max(100cqw / 6, 100cqh / 3); --board: calc(var(--cell) * 8); display: grid; grid-template: repeat(3, var(--cell)) / repeat(6, var(--cell)); }
+.mini-board > span { display: grid; place-items: center; }
+.door-body { display: grid; justify-items: start; align-content: start; gap: 10px; padding: 22px 24px 24px; border-top: 4px solid var(--side); background: var(--surface); }
 .door-body strong { font: 400 clamp(2rem, 4.4vw, 3rem)/1.05 var(--display); }
 .door-body > span { color: var(--muted); }
 .door-facts { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 0.9rem; }
@@ -213,13 +209,8 @@ body:has(#menu[data-view='utama']) .topbar .button.primary { display: none; }
 .door-body > .door-go { margin-top: 6px; padding: 10px 24px; border-radius: var(--r-sm); background: var(--side); color: var(--ink); font-weight: 800; }
 @media (max-width: 720px) {
   .doors { grid-template-columns: minmax(0, 1fr); gap: 14px; }
-  .door { grid-template-columns: 38% minmax(0, 1fr); align-items: stretch; min-height: 0; }
-  .door-art { position: relative; inset: auto; }
-  .door-custom .door-art img:nth-child(n + 2) { display: none; }
-  .door-art b { font-size: 60px; }
-  .door-art b:nth-child(2) { font-size: 84px; }
-  .door-normal .door-art::before { background-size: 56px 56px; }
-  .door-body { min-height: 0; padding: 16px; border-top: 0; border-left: 4px solid var(--side); }
+  .door { grid-template: auto / 38% minmax(0, 1fr); min-height: 0; }
+  .door-body { padding: 16px; border-top: 0; border-left: 4px solid var(--side); }
   .door-body strong { font-size: 1.7rem; }
   .door-facts { display: none; }
 }
