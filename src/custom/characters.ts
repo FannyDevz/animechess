@@ -98,7 +98,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       tr('Kage Bunshin — a clone appears next to Naruto for 2 turns. The first attack on either one hits the clone.', 'Kage Bunshin — klon muncul di sebelah Naruto selama 2 giliran. Serangan pertama ke salah satunya mengenai klon.'),
       tr('Rasenshuriken — capture the target + enemies next to it are knocked back 1 square.', 'Rasenshuriken — tangkap target + musuh di sekitarnya terpental 1 petak.'),
     ],
-    passive: tr('Never Give Up: if he is your only piece besides the King, he evolves at once.', 'Pantang Menyerah: jika menjadi satu-satunya bidak sekutu selain Raja, langsung berevolusi.'),
+    passive: tr('Never Give Up: immune to the first Freeze and Push; if he is your only piece besides the King, he evolves at once.', 'Pantang Menyerah: kebal Beku dan Dorong pertama; jika menjadi satu-satunya bidak sekutu selain Raja, langsung berevolusi.'),
     evolution: {
       id: 'naruto_evo', name: tr('Naruto Tailed Beast Mode (Kurama)', 'Naruto Mode Bijū (Kurama)'),
       condition: tr('Reach the last rank. OR 3 captures.', 'Mencapai baris terakhir. ATAU sudah 3× menangkap.'),
@@ -644,7 +644,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
       tr('Psychic Pull — Pull an enemy within 3 squares, then capture it.', 'Tarikan Psikis — Tarik musuh dalam 3 petak lalu tangkap.'),
       tr('Emotional Burst — capture the target + Push every enemy next to it 2 squares.', 'Ledakan Emosi — tangkap target + Dorong semua musuh di sebelahnya 2 petak.'),
     ],
-    passive: tr('Emotion Meter: +1 Emotion each time an ally dies; at 3 Emotion he evolves at once (besides the normal condition).', 'Meter Emosi: tiap kali sekutu mati, +1 Emosi; saat Emosi 3, langsung berevolusi (selain syarat biasa).'),
+    passive: tr('Emotion Meter: immune to Mind Control; +1 Emotion each time an ally dies; at 3 Emotion he evolves at once (besides the normal condition).', 'Meter Emosi: kebal Kontrol Pikiran; tiap kali sekutu mati, +1 Emosi; saat Emosi 3, langsung berevolusi (selain syarat biasa).'),
     evolution: {
       id: 'mob_evo', name: tr('Mob ???% (100% Emotion)', 'Mob ???% (Emosi 100%)'),
       condition: tr('Reach the last rank. OR Emotion reaches 3.', 'Mencapai baris terakhir. ATAU Emosi mencapai 3.'),
@@ -765,13 +765,13 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
   },
   {
     id: 'minato', piece: 'n', name: 'Minato Namikaze', anime: 'Naruto', role: 'assassin',
-    movement: tr('Flying Raijin: may teleport to a marked square instead of leaping in an L.', 'Hiraishin: boleh teleport ke petak bertanda (lihat Pasif) alih-alih lompat L.'),
+    movement: tr('Standard Knight.', 'Standar Kuda.'),
     attacks: [
       tr('Rasengan — capture the target.', 'Rasengan — tangkap target.'),
       tr('Marked Kunai — capture the target, then return to the starting square.', 'Kunai Bertanda — tangkap target lalu kembali ke petak asal.'),
       tr('Flying Raijin Level 2 — dash up to 4 squares in any direction over pieces and capture an enemy.', 'Flying Raijin Tingkat 2 — melesat sampai 4 petak ke segala arah melewati bidak lalu menangkap musuh.'),
     ],
-    passive: tr('Marked Kunai: the last 2 squares Minato left are marked; he may teleport back to them.', 'Kunai Bertanda: 2 petak terakhir yang ditinggalkan Minato ditandai; ia bisa teleport kembali ke sana.'),
+    passive: tr('Marked Kunai: the last 2 squares Minato left are marked; once per match he may teleport back to one of them.', 'Kunai Bertanda: 2 petak terakhir yang ditinggalkan Minato ditandai; 1× per pertandingan ia bisa teleport kembali ke salah satunya.'),
   },
   {
     id: 'sanji', piece: 'n', name: 'Vinsmoke Sanji', anime: 'One Piece', role: 'attacker',
@@ -914,7 +914,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
       tr('Chain Jail — the target is Frozen until Kurapika moves again.', 'Chain Jail — target Beku sampai Kurapika bergerak lagi.'),
       tr('Judgment Chain — the target can never capture or use skills again and loses its passive (it can still move).', 'Judgment Chain — target tidak bisa menangkap dan memakai jurus selamanya, pasifnya hilang (masih bisa bergerak).'),
     ],
-    passive: tr('Emperor Time: once every 6 turns, Kurapika may move like a Queen.', 'Emperor Time: 1× per 6 giliran, Kurapika boleh memakai gerak Ratu.'),
+    passive: tr('Emperor Time: once every 6 turns, Kurapika may move like a Queen; immune to Mind Control.', 'Emperor Time: 1× per 6 giliran, Kurapika boleh memakai gerak Ratu; kebal Kontrol Pikiran.'),
   },
   {
     id: 'robin', piece: 'b', name: 'Nico Robin', anime: 'One Piece', role: 'support',

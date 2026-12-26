@@ -31,6 +31,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ...form(
       [pawnMove],
       [plain, atk({ kind: 'self' }, { e: 'clone', turns: 2 }), atk(capture, { e: 'push', who: 'nearTarget', dist: 1 })],
+      { p: 'firstImmune', to: ['freeze', 'push'] },
     ),
     evolveWhen: [{ lastStanding: true }, { captures: 3 }],
     evolution: form(
@@ -352,6 +353,7 @@ export const PAWN_RULES: Record<string, PawnRule> = {
     ...form(
       [pawnMove, queen(1, { mode: 'move' })],
       [plain, atk(pull(3)), atk(capture, { e: 'push', who: 'nearTarget', dist: 2 })],
+      immune('mind'),
     ),
     evolveWhen: [{ alliesLost: 3 }],
     evolution: form(

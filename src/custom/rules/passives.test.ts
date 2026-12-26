@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { type PieceType } from '../characters';
+import { ROSTER, type PieceType } from '../characters';
+import { kingSheetOf, sheetOf } from './describe';
 import { actionsFor, apply, pinnedSquares, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
 
 function setup(list: string[], extra: Partial<State> = {}): State {
@@ -85,6 +86,30 @@ describe('pasif otomatis', () => {
     state = apply(state, move('c3', 'e4'));
     state = apply(state, move('g8', 'h8'));
     expect(can(state, 'e4', 'b1')).toBe(true);
+    // Kembali ke c3 sejauh lompatan Kuda: jatah teleport tidak terpakai.
+    const hop = idle(apply(state, move('e4', 'c3')));
+    expect(hop.pieces[2].used?.marks).toBeUndefined();
+    // Teleport hanya sekali; sesudahnya bergerak seperti Kuda biasa.
+    state = idle(apply(state, move('e4', 'b1')));
+    state = idle(apply(state, move('b1', 'a3')));
+    state = idle(apply(state, move('a3', 'c4')));
+    expect(at(state, 'c4')?.marks).toContain('b1');
+    expect(can(state, 'c4', 'b1')).toBe(false);
+  });
+
+  it('setiap karakter dan wujud evolusinya punya pasif, dan gerak dari pasif selalu berbatas', () => {
+    for (const [type, list] of Object.entries(ROSTER)) for (const { id } of list) {
+      const sheets = type === 'k' ? [kingSheetOf(id)] : type === 'p' ? [sheetOf(id, false), sheetOf(id, true)] : [sheetOf(id, false)];
+      for (const sheet of sheets) expect(sheet!.passives.length, id).toBeGreaterThan(0);
+    }
+    for (const id of ['megumi', 'kurapika', 'minato']) expect(sheetOf(id, false)!.passives.join(' ')).toMatch(/once/i);
+  });
+
+  it('Kurapika yang pasifnya dihapus kehilangan Emperor Time', () => {
+    const state = setup([...KINGS, 'wb c1 kurapika']);
+    expect(can(state, 'c1', 'c5')).toBe(true);
+    state.pieces[2].stripped = true;
+    expect(can(state, 'c1', 'c5')).toBe(false);
   });
 
   it('Rock Lee maju lebih jauh sesudah menangkap; Guy menambah 1 petak', () => {

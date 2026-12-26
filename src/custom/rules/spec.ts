@@ -142,6 +142,8 @@ export type Passive =
   | { p: 'hush' }
   /** Pion musuh tidak bisa masuk ke petak di sebelah bidak ini. */
   | { p: 'pawnAura' }
+  /** Dadu 6 boleh dilempar sekali lagi. */
+  | { p: 'reroll' }
   | { p: 'burnAttacker'; poison?: true }
   /** Pion musuh yang membunuhnya tidak bisa berevolusi. */
   | { p: 'noEvolveKiller' }
@@ -167,7 +169,7 @@ export type Passive =
   | { p: 'momentum' } | { p: 'surge' }
   /** Sekutu `ally` dalam `range` petak mendapat +1 jarak maju. */
   | { p: 'teacher'; ally: string; range: number }
-  /** Petak yang baru ditinggalkan ditandai (maks `max`); boleh teleport ke sana. */
+  /** Petak yang baru ditinggalkan ditandai (maks `max`); sekali per pertandingan boleh teleport ke sana. */
   | { p: 'marks'; max: number }
   /** Kebal pertama kali saja, per jenis status. */
   | { p: 'firstImmune'; to: Status[] }

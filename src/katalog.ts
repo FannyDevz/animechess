@@ -565,7 +565,7 @@ const gainedAllies = () => state.pieces.filter((p) => p.color === 'w' && (p.copi
 function allyRows() {
   for (const ally of gainedAllies()) {
     const { hero: who, evolved: form } = attackerOf(ally);
-    const sheet = sheetOf(who, form);
+    const sheet = sheetOf(who, form, !!ally.copied);
     if (!sheet) continue;
     // Jurus pinjaman Kakashi: ditaruh paling atas, hanya Serangan 2 dan 3 (1× pakai).
     const borrowed = !!ally.copied?.once;

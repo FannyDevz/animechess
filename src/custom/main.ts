@@ -408,7 +408,7 @@ function card(piece: Piece) {
   const shown = shownOf(piece);
   const own = ownForm(piece) ? sheetOf(piece.hero!, !!piece.evolved) : null;
   const source = attackerOf(piece);
-  const sheet = formOf(piece) ? sheetOf(source.hero, source.evolved) : null;
+  const sheet = formOf(piece) ? sheetOf(source.hero, source.evolved, !!piece.copied) : null;
   const kingSheet = kingRuleOf(piece) ? kingSheetOf(piece.hero!) : null;
   const next = nextAttack(state, piece);
   byId('card-art').innerHTML = portrait(faceOf(piece).image, piece.color);

@@ -416,13 +416,13 @@ function castles(state: State, king: Piece): { to: string; rook: Piece; rookTo: 
   });
 }
 
-/** Gerak khusus yang tetap dipertahankan di luar gerak standar: sekali pakai, atau teleport ke sekutu. */
+/** Gerak dari pasif (Bayangan Megumi, Emperor Time Kurapika): dibatasi jumlah atau jeda pakainya. */
 const isSpecialMove = (p: Pattern) => !!p.once || !!p.toAllies;
 
 function rawMoveTargets(state: State, piece: Piece): string[] {
   const out = new Set(standardTargets(state, piece));
   const form = ownForm(piece);
-  if (form) {
+  if (form && !piece.stripped) {
     for (const pattern of form.move) {
       if (isSpecialMove(pattern) && patternReady(state, piece, pattern)) patternTargets(state, piece, pattern, out);
     }
@@ -533,7 +533,7 @@ function standardTargets(state: State, piece: Piece): string[] {
     if (!square || pieceAt(state, square)) break;
     out.push(square);
   }
-  for (const mark of has(piece, 'marks') ? piece.marks ?? [] : []) if (!pieceAt(state, mark)) out.push(mark);
+  for (const mark of has(piece, 'marks') && !piece.used?.marks ? piece.marks ?? [] : []) if (!pieceAt(state, mark)) out.push(mark);
   switch (role) {
     case 'p': {
       const ahead = offset(piece.square, [0, forward(piece.color)]);
@@ -655,7 +655,7 @@ function attackTargets(state: State, piece: Piece, tier = piece.tier ?? 0): stri
       const shots = dirs(hit.dirs).flatMap((d) => lineTargets(state, piece, d, hit.range, over, strike(true)));
       const bare = !hit.orStrip ? [] : shots.filter((s) => {
         const t = pieceAt(state, s)!;
-        return passivesOf(t).length > 0 && !resists(state, t, null, piece.color);
+        return (passivesOf(t).length > 0 || (!t.stripped && !!ownForm(t)?.move.some(isSpecialMove))) && !resists(state, t, null, piece.color);
       });
       // Tembak didahulukan; 'strip' = pilihan menghapus Pasif target yang sama.
       return [...shots.map((s) => [s]), ...bare.map((s) => [s, 'strip'])];
@@ -1082,6 +1082,8 @@ const clone = (s: State): State => ({
 
 /** Menandai gerak sekali pakai kalau tujuan hanya bisa dicapai lewat pola itu. */
 function markOnce(state: State, piece: Piece, to: string) {
+  // Teleport ke kunai; petak bertanda yang memang sejauh lompatan Kuda tidak memakai jatahnya.
+  if (has(piece, 'marks') && piece.marks?.includes(to) && !KNIGHT.some((s) => offset(piece.square, s) === to)) use(piece, 'marks');
   const form = ownForm(piece);
   if (!form || standardTargets(state, piece).includes(to)) return;
   const pattern = form.move.find((p) => {
@@ -1739,7 +1741,10 @@ function kingAct(state: State, piece: Piece, targets: string[]): State {
       break;
     case 'dice': {
       const rolls = [rollDie(next, 1)];
-      if (rolls[0] === 6) rolls.push(rollDie(next, 2));
+      if (rolls[0] === 6 && has(king, 'reroll')) {
+        rolls.push(rollDie(next, 2));
+        proc(next, king);
+      }
       let wanted = first.startsWith('dead:') ? Number(first.slice(5)) : undefined;
       let spot = first.startsWith('dead:') ? second : first;
       for (const roll of rolls) {

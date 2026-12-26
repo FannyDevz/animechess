@@ -35,7 +35,7 @@ export interface KingRule {
 export const KING_RULES: Record<string, KingRule> = {
   lelouch: { ability: 'geass', start: 10, every: 10, passives: [{ p: 'twice' }] },
   edward: { ability: 'wall', start: 10, every: 10, passives: [{ p: 'exchange' }] },
-  yumeko: { ability: 'dice', start: 10, every: 10, passives: [] },
+  yumeko: { ability: 'dice', start: 10, every: 10, passives: [{ p: 'reroll' }] },
   johan: { ability: 'whisper', start: 14, every: 14, passives: [{ p: 'hush' }] },
   light: { ability: 'deathNote', start: 12, every: 12, passives: [{ p: 'secret' }] },
   aizen: { ability: 'swap', start: 10, every: 10, passives: [{ p: 'scapegoat', near: true }] },

@@ -52,7 +52,6 @@ export const PIECE_RULES: Record<string, PieceRule> = {
     { p: 'avenge', every: 3 },
   ),
   minato: rule(
-    // Disederhanakan: petak bertanda → teleport ke petak mana pun dalam 2 petak, sekali tiap 3 giliran.
     [knight],
     [plain, atk(capture, { e: 'return' }), { hit: { kind: 'dash', dirs: AROUND, range: 4, over: ALL } }],
     { p: 'marks', max: 2 },
