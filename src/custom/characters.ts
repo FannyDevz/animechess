@@ -1361,10 +1361,34 @@ export function lineupFrom(saved: unknown, fallback: Lineup): Lineup {
   return { p: many('p'), n: many('n'), b: many('b'), r: many('r'), q: one('q'), k: one('k') };
 }
 
-/** Susunan acak untuk bot: tiap bidak sejenis diisi karakter yang berbeda. */
-export function randomLineup(random: () => number = Math.random): Lineup {
+/** Berapa karakter yang masih boleh dilarang per jenis: selalu tersisa cukup untuk mengisi satu tim tanpa kembar. */
+export const banLimit = (type: PieceType) => ROSTER[type].length - (type === 'q' || type === 'k' ? 1 : SLOT_COUNT[type]);
+
+/** Daftar larangan dari masukan yang tidak tepercaya: id asing, kembar, dan yang melewati batas dibuang. */
+export function bansFrom(value: unknown): string[] {
+  const given: unknown[] = Array.isArray(value) ? value : [];
+  return (Object.keys(ROSTER) as PieceType[]).flatMap((type) =>
+    [...new Set(given)].filter((id): id is string => typeof id === 'string' && canPick(type, id)).slice(0, banLimit(type)));
+}
+
+/** Susunan tanpa karakter terlarang: tiap karakter terlarang diganti satu karakter lain yang belum dipakai. */
+export function withoutBans(lineup: Lineup, bans: readonly string[]): Lineup {
+  const clean = (type: PieceType, ids: string[]) => {
+    const swap = new Map<string, string>();
+    for (const id of ids) {
+      if (!bans.includes(id) || swap.has(id)) continue;
+      const taken = [...ids, ...swap.values()];
+      swap.set(id, ROSTER[type].find((c) => !bans.includes(c.id) && !taken.includes(c.id))!.id);
+    }
+    return ids.map((id) => swap.get(id) ?? id);
+  };
+  return { p: clean('p', lineup.p), n: clean('n', lineup.n), b: clean('b', lineup.b), r: clean('r', lineup.r), q: clean('q', [lineup.q])[0]!, k: clean('k', [lineup.k])[0]! };
+}
+
+/** Susunan acak untuk bot: tiap bidak sejenis diisi karakter yang berbeda dan tidak dilarang. */
+export function randomLineup(bans: readonly string[] = [], random: () => number = Math.random): Lineup {
   const take = (type: PieceType, count: number) => {
-    const pool: string[] = ROSTER[type].map((c) => c.id);
+    const pool: string[] = ROSTER[type].map((c) => c.id).filter((id) => !bans.includes(id));
     return Array.from({ length: count }, () => pool.splice(Math.floor(random() * pool.length), 1)[0]!);
   };
   return { p: take('p', 8), n: take('n', 2), b: take('b', 2), r: take('r', 2), q: take('q', 1)[0]!, k: take('k', 1)[0]! };

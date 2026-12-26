@@ -8,7 +8,9 @@ import type { BotMove } from './bot';
 export type { RoomState };
 
 export interface LobbyHandle {
-  start(msg: { room: string; mode: Mode; hostColor: 'w' | 'b' }): Promise<unknown>;
+  start(msg: { room: string; mode: Mode; hostColor: 'w' | 'b'; bans: string[] }): Promise<unknown>;
+  /** Tuan rumah mengabarkan ban list-nya ke tamu. */
+  announce(bans: string[]): void;
   leave(): void;
 }
 
@@ -88,20 +90,28 @@ function createOnline(url: string, key: string) {
     lobby(
       code: string,
       role: 'host' | 'guest',
-      on: { onPeers(peers: { host: boolean; guest: boolean }): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b' }): void },
+      bans: string[],
+      on: { onPeers(peers: { host: boolean; guest: boolean }, bans: unknown): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b'; bans?: unknown }): void },
     ): LobbyHandle {
+      let joined = false;
       const channel = client.channel(`lobby:${code}`, { config: { presence: { key: crypto.randomUUID() }, broadcast: { self: false } } });
       channel
         .on('presence', { event: 'sync' }, () => {
-          const roles = Object.values(channel.presenceState<{ role: string }>()).flat().map((p) => p.role);
-          on.onPeers({ host: roles.includes('host'), guest: roles.includes('guest') });
+          const peers = Object.values(channel.presenceState<{ role: string; bans?: unknown }>()).flat();
+          const host = peers.find((p) => p.role === 'host');
+          on.onPeers({ host: !!host, guest: peers.some((p) => p.role === 'guest') }, host?.bans);
         })
         .on('broadcast', { event: 'start' }, ({ payload }) => on.onStart(payload))
         .subscribe((status) => {
-          if (status === 'SUBSCRIBED') void channel.track({ role });
+          joined = status === 'SUBSCRIBED';
+          if (joined) void channel.track({ role, bans });
         });
       return {
         start: (msg) => channel.send({ type: 'broadcast', event: 'start', payload: msg }),
+        announce(next) {
+          bans = next;
+          if (joined) void channel.track({ role, bans });
+        },
         leave: () => void client.removeChannel(channel),
       };
     },

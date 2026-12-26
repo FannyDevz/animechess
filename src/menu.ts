@@ -5,11 +5,11 @@ import { home, stage } from './home';
 import { rarityTag } from './custom/rarity';
 import { bindTips, hideTip, tipFor } from './custom/tip';
 import { mountTopbar } from './topbar';
-import { characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType, uniformLineup, type Variant } from './custom/characters';
+import { banLimit, bansFrom, characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType, uniformLineup, type Variant } from './custom/characters';
 import { kingSheetOf, passiveName, sheetOf, type Sheet } from './custom/rules/describe';
 import { LEVELS } from './levels';
 import { online, type LobbyHandle } from './online';
-import { loadPrefs, savePick, savePrefs, type Opponent } from './prefs';
+import { activeBans, loadPrefs, savePick, savePrefs, type Opponent } from './prefs';
 import { applyTheme } from './theme';
 import './style.css';
 
@@ -81,8 +81,29 @@ function currentId(type: PieceType, lineup: Lineup): string {
   return lineup[type][slot === 'all' ? 0 : slot];
 }
 
+/** Mode ban: mengetuk karakter melarang atau membolehkannya, bukan memilihnya. */
+let banning = false;
+
+/** Pilihan pemain; tamu di lobi mengikuti ban list tuan rumah. */
+const prefsNow = () => loadPrefs(lobby?.role === 'guest' ? lobby.bans : undefined);
+
+/** Sakelar ban list dan tombol untuk mengatur isinya. */
+function banPicker() {
+  const { banOn, bans } = loadPrefs();
+  const button = (on: boolean, label: string) => `<button type="button" data-ban-on="${on ? 1 : 0}" aria-pressed="${on === banOn}">${label}</button>`;
+  const left = banLimit(piece) - ROSTER[piece].filter((c) => bans.includes(c.id)).length;
+  return `
+    <p class="subtitle">Ban list</p>
+    <div class="segmented" role="group" aria-label="Ban list">${button(false, tr('Off', 'Mati'))}${button(true, tr('On', 'Aktif'))}</div>
+    ${banOn ? `<p class="subtitle">${banning
+      ? tr(`Tap a hero to ban or unban it. ${left} more can be banned for this piece type.`, `Ketuk karakter untuk melarang atau membolehkannya. Jenis bidak ini masih bisa dilarang ${left} lagi.`)
+      : tr(`${bans.length} heroes banned for both teams.`, `${bans.length} karakter dilarang untuk kedua tim.`)}</p>
+    <button type="button" class="button" data-banning="${banning ? 0 : 1}">${banning ? tr('Done', 'Selesai') : tr('Choose bans', 'Pilih yang dilarang')}</button>` : ''}`;
+}
+
 /** Tombol pilihan karakter roster untuk satu jenis bidak. */
-function choices(type: PieceType, lineup: Lineup) {
+function choices(type: PieceType, lineup: Lineup, bans: readonly string[], editBans: boolean) {
+  const full = ROSTER[type].filter((c) => bans.includes(c.id)).length >= banLimit(type);
   const ids = ROSTER[type].map((c) => c.id);
   const slot = isSlotType(type) ? slots[type] : 0;
   const pressed = (id: string) =>
@@ -91,7 +112,9 @@ function choices(type: PieceType, lineup: Lineup) {
     .map((id) => {
       const hero = heroOf(type === 'q' ? id : lineup.q);
       const shown = shownAs(type, hero, id);
-      return `<button type="button" data-choose="${type}:${id}" aria-pressed="${pressed(id)}" aria-label="${shown.name} (${shown.anime})">
+      const banned = bans.includes(id);
+      const off = editBans ? full && !banned : banned;
+      return `<button type="button" data-${editBans ? 'ban' : 'choose'}="${editBans ? id : `${type}:${id}`}" aria-pressed="${editBans ? banned : pressed(id)}" ${off ? 'disabled' : ''} class="${banned ? 'banned' : ''}" aria-label="${shown.name} (${shown.anime})${banned ? `, ${tr('banned', 'dilarang')}` : ''}">
         ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span>${rarityTag(id)}</button>`;
     })
     .join('')}</div>`;
@@ -177,7 +200,7 @@ function plannedMoves(type: PieceType, id: string) {
 let piece: PieceType = 'q';
 
 /** Pemilih karakter: satu tab per jenis bidak, grid karakter, dan detail pilihan di sampingnya. */
-function picker(saved: Lineup, hero: Hero, variant: Variant) {
+function picker(saved: Lineup, hero: Hero, variant: Variant, bans: readonly string[], editBans = false) {
   if (variant === 'role') slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
   const lineup = variant === 'role' ? uniformLineup(saved) : saved;
   const tabs = PIECES.map(([type, label]) => {
@@ -196,7 +219,7 @@ function picker(saved: Lineup, hero: Hero, variant: Variant) {
     <div class="picker">
       <div class="picker-tabs" role="group" aria-label="${tr('Piece type', 'Jenis bidak')}">${tabs}</div>
       ${isSlotType(piece) && variant !== 'role' ? slotStrip(piece, lineup, hero) : ''}
-      ${choices(piece, lineup)}
+      ${choices(piece, lineup, bans, editBans)}
       <article class="picker-detail" aria-live="polite">
         <h3>${shown.name} ${rarityTag(id)}</h3>
         <p class="anime">${shown.anime}</p>
@@ -233,8 +256,9 @@ function characters(local = false) {
     <h2>${local ? tr('Set up both teams', 'Atur kedua tim') : tr('Set up heroes', 'Atur karakter')}</h2>
     <p class="subtitle">${local ? tr('Two players share this screen. Use the tabs to pick the heroes of White and of Black.', 'Dua pemain berbagi layar ini. Pakai tab untuk memilih karakter Putih dan Hitam.') : tr("This is your team, whichever color you play. The bot picks its heroes at random every game.", 'Ini tim Anda, apa pun warnanya. Bot memilih karakternya secara acak tiap permainan.')}</p>
     ${variantPicker(prefs.variant)}
+    ${banPicker()}
     ${local ? `<div class="segmented">${tabs}</div>` : ''}
-    ${picker(prefs.lineups[team], prefs.heroes[team], prefs.variant)}
+    ${picker(prefs.lineups[team], prefs.heroes[team], prefs.variant, activeBans(prefs), prefs.banOn && banning)}
     ${local
       ? `<button type="button" class="button primary" data-opponent="local" data-mode="custom">${tr('Start playing', 'Mulai main')} →</button>`
       : `<a class="button primary" href="#level/custom">${tr('Choose level', 'Lanjut pilih level')} →</a>`}`;
@@ -272,6 +296,8 @@ interface Lobby {
   handle?: LobbyHandle;
   starting: boolean;
   error: string;
+  /** Ban list tuan rumah (dipakai tamu). */
+  bans: string[];
 }
 let lobby: Lobby | null = null;
 
@@ -292,18 +318,20 @@ function enterLobby(route: string) {
     peers: { host: host, guest: !host },
     starting: false,
     error: '',
+    bans: [],
   };
   lobby = mine;
   if (!online) return;
-  mine.handle = online.lobby(mine.code, mine.role, {
-    onPeers(peers) {
+  mine.handle = online.lobby(mine.code, mine.role, host ? activeBans(loadPrefs()) : [], {
+    onPeers(peers, bans) {
       mine.peers = peers;
+      mine.bans = bansFrom(bans);
       if (lobby === mine) render();
     },
     // Hanya tamu yang menerima ini: tuan rumah sudah membuat ruangannya.
     onStart(msg) {
       if (mine.role !== 'guest' || lobby !== mine || !UUID.test(String(msg.room)) || (msg.mode !== 'normal' && msg.mode !== 'custom')) return;
-      const prefs = loadPrefs();
+      const prefs = loadPrefs(bansFrom(msg.bans));
       const guestColor: Color = msg.hostColor === 'w' ? 'b' : 'w';
       // Susunan yang dipilih di lobi ikut ke ruangan, apa pun warna yang didapat.
       localStorage.setItem(`lineup:${msg.room}`, JSON.stringify(prefs.lineups[prefs.color]));
@@ -323,15 +351,16 @@ function lobbyView() {
   if (!l) return `${back('mode')}<p role="alert">${tr('That link is not valid.', 'Link itu tidak valid.')}</p>`;
   const head = `${back(l.role === 'host' ? `vs/${l.mode}` : '')}<h2>${l.mode === 'custom' ? 'Custom' : 'Normal'} · ${tr('Online', 'Online')}</h2>`;
   if (!online) return `${head}<p>${tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.')}</p>`;
-  const prefs = loadPrefs();
+  const prefs = prefsNow();
+  const bans = l.role === 'host' ? activeBans(prefs) : l.bans;
   team = prefs.color;
   const heroes =
     l.mode === 'custom'
       ? `<p class="subtitle">${tr('Your heroes, from Queen to Pawn', 'Karakter Anda, dari Ratu sampai Pion')}</p>
          ${l.role === 'host'
-           ? variantPicker(prefs.variant)
-           : `<p class="subtitle">${tr('The host picks the variant. In "One per piece type", the hero of your first piece of each type is used.', 'Tuan rumah yang memilih varian. Di "Satu per jenis", yang dipakai karakter bidak pertama tiap jenis.')}</p>`}
-         ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : 'free')}`
+           ? variantPicker(prefs.variant) + banPicker()
+           : `<p class="subtitle">${tr('The host picks the variant. In "One per piece type", the hero of your first piece of each type is used.', 'Tuan rumah yang memilih varian. Di "Satu per jenis", yang dipakai karakter bidak pertama tiap jenis.')}</p>${bans.length ? `<p class="subtitle">${tr(`The host banned ${bans.length} heroes.`, `Tuan rumah melarang ${bans.length} karakter.`)}</p>` : ''}`}
+         ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : 'free', bans, l.role === 'host' && prefs.banOn && banning)}`
       : '';
   const colors = (['w', 'b'] as const)
     .map((c) => `<button type="button" data-color="${c}" aria-pressed="${c === prefs.color}">${c === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam')}</button>`)
@@ -364,10 +393,11 @@ async function startLobbyGame() {
   l.error = '';
   render();
   try {
-    const color = loadPrefs().color;
+    const prefs = loadPrefs();
+    const color = prefs.color;
     const state = await online.create(color, l.mode);
     savePrefs({ opponent: 'friend' });
-    await l.handle.start({ room: state.id, mode: l.mode, hostColor: color });
+    await l.handle.start({ room: state.id, mode: l.mode, hostColor: color, bans: activeBans(prefs) });
     location.assign(gameUrl(state.id, l.mode));
   } catch (e) {
     l.error = (e as Error).message;
@@ -398,7 +428,7 @@ const play = (mode: string) => void setTimeout(() => location.assign(mode === 'c
 
 // Info jurus dan pasif saat pilihan karakter atau bidaknya disorot.
 bindTips(app, '[data-choose], [data-slot]', (el) => {
-  const lineup = loadPrefs().lineups[team];
+  const lineup = prefsNow().lineups[team];
   const [type, which] = (el.dataset.choose ?? el.dataset.slot!).split(':') as [PieceType, string];
   if (which === 'all') return null;
   const id = el.dataset.choose ? which : lineup[type as SlotType][Number(which)];
@@ -433,6 +463,16 @@ app.addEventListener('click', (event) => {
     return play(data.mode!);
   }
   if (data.variant) savePrefs({ variant: data.variant as Variant });
+  if (data.banOn) {
+    savePrefs({ banOn: data.banOn === '1' });
+    banning = data.banOn === '1' && !loadPrefs().bans.length; // daftar masih kosong: langsung pilih
+  }
+  if (data.banning) banning = data.banning === '1';
+  if (data.ban) {
+    const { bans } = loadPrefs();
+    savePrefs({ bans: bans.includes(data.ban) ? bans.filter((id) => id !== data.ban) : bansFrom([...bans, data.ban]) });
+  }
+  if (lobby?.role === 'host' && (data.banOn || data.ban)) lobby.handle?.announce(activeBans(loadPrefs()));
   if (data.team) {
     team = data.team as Color;
     slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
@@ -456,6 +496,7 @@ app.addEventListener('click', (event) => {
 
 window.addEventListener('hashchange', () => {
   hideTip();
+  banning = false;
   enterLobby(location.hash.slice(1));
   render();
   window.scrollTo(0, 0);

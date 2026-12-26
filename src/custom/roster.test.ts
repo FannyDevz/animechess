@@ -1,4 +1,4 @@
-import { DEFAULT_LINEUPS, lineupFrom, randomLineup } from './characters';
+import { banLimit, bansFrom, DEFAULT_LINEUPS, lineupFrom, randomLineup, withoutBans } from './characters';
 import { describe, expect, it } from 'vitest';
 import { canPick, heroAt, heroOf, HEROES, lineupOf, QUEEN_SKILL, ROSTER, ROSTER_PAWNS, shownAs } from './characters';
 
@@ -64,5 +64,34 @@ describe('susunan acak bot', () => {
     const lineup = randomLineup();
     expect(new Set(lineup.p).size).toBe(8);
     expect(lineupFrom(lineup, DEFAULT_LINEUPS.w)).toEqual(lineup);
+  });
+});
+
+describe('ban list', () => {
+  const types = Object.keys(ROSTER) as (keyof typeof ROSTER)[];
+  const everyone = all.map((c) => c.id);
+
+  it('membuang id asing dan kembar, dan menyisakan cukup karakter untuk satu tim', () => {
+    expect(bansFrom(['naruto', 'naruto', 'xyz', 3, null])).toEqual(['naruto']);
+    expect(bansFrom('naruto')).toEqual([]);
+    const most = bansFrom(everyone);
+    for (const type of types) expect(ROSTER[type].filter((c) => most.includes(c.id)).length).toBe(banLimit(type));
+  });
+
+  it('dengan ban list penuh, bot dan pemain tetap dapat susunan sah tanpa karakter terlarang', () => {
+    const most = bansFrom(everyone);
+    for (const lineup of [randomLineup(most), withoutBans(DEFAULT_LINEUPS.w, most), withoutBans(DEFAULT_LINEUPS.b, most)]) {
+      expect(Object.values(lineup).flat().filter((id) => most.includes(id))).toEqual([]);
+      expect(new Set(lineup.p).size).toBe(8);
+      expect(lineupFrom(lineup, DEFAULT_LINEUPS.w)).toEqual(lineup);
+    }
+  });
+
+  it('hanya mengganti karakter yang dilarang; bidak sejenis yang kembar tetap kembar', () => {
+    const lineup = { ...DEFAULT_LINEUPS.w, p: Array<string>(8).fill('naruto') };
+    const clean = withoutBans(lineup, ['naruto']);
+    expect(new Set(clean.p).size).toBe(1);
+    expect(clean.p[0]).not.toBe('naruto');
+    expect({ ...clean, p: lineup.p }).toEqual(lineup);
   });
 });

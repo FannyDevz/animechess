@@ -4,7 +4,7 @@ import { localizePage } from '../i18n-dom';
 import { mountTopbar } from '../topbar';
 import { mountMusic } from './music';
 import { online, type RoomState } from '../online';
-import { loadPrefs } from '../prefs';
+import { activeBans, loadPrefs } from '../prefs';
 import { applyTheme } from '../theme';
 import '../style.css';
 import { portrait, WALL_SVG } from './art';
@@ -749,7 +749,7 @@ function restart() {
   else {
     // Lawan bot: susunanmu (disimpan sebagai tim 'w') ikut ke warna mana pun, bot selalu acak.
     const lineups = !vsBot() ? prefs.lineups
-      : prefs.color === 'w' ? { w: prefs.lineups.w, b: randomLineup() } : { w: randomLineup(), b: prefs.lineups.w };
+      : prefs.color === 'w' ? { w: prefs.lineups.w, b: randomLineup(activeBans(prefs)) } : { w: randomLineup(activeBans(prefs)), b: prefs.lineups.w };
     state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups, prefs.variant);
   }
   played = [];
