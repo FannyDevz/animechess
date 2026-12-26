@@ -36,6 +36,18 @@ describe('catatan pasif terpicu', () => {
     state = apply(state, { kind: 'move', from: 'h8', to: 'h7' });
     expect(state.procs).toBeUndefined();
   });
+
+  it('Absolute Zero tercatat atas nama Rukia, bukan korbannya', () => {
+    let state = newGame(heroes, DEFAULT_LINEUPS);
+    state.turn = 'b';
+    state.pieces = ([['wk', 'a1'], ['bk', 'h8'], ['wn', 'd4', 'rukia'], ['bn', 'd5', 'killua']] as const).map(([code, square, hero], id) => ({
+      id, color: code[0] as 'w', type: code[1] as 'r', square, home: square, hero, shielded: false, frozen: false, revived: false,
+    }));
+    Object.assign(state.pieces[3], { frozen: true, freezeLeft: 3, iced: 1 });
+    state = apply(state, { kind: 'move', from: 'h8', to: 'h7' });
+    expect(state.pieces.some((p) => p.hero === 'killua')).toBe(false);
+    expect(state.procs).toEqual([{ square: 'd4', hero: 'rukia', evolved: false }]);
+  });
 });
 
 describe('aturan catur tambahan', () => {

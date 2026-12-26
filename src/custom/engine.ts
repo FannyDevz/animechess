@@ -1404,10 +1404,10 @@ function endTurn(state: State) {
   const back: Piece[] = [];
   for (const p of [...state.pieces]) {
     if (p.color === done) {
-      const rukia = p.frozen && !p.illusion && !p.chained && state.pieces.some((a) => a.color !== done && distance(a.square, p.square) === 1 && has(a, 'absoluteZero'));
+      const rukia = p.frozen && !p.illusion && !p.chained && state.pieces.find((a) => a.color !== done && distance(a.square, p.square) === 1 && has(a, 'absoluteZero'));
       p.iced = rukia ? (p.iced ?? 0) + 1 : undefined;
-      if ((p.iced ?? 0) >= 2) {
-        proc(state, p);
+      if (rukia && p.iced! >= 2) {
+        proc(state, rukia);
         kill(state, p, { by: null, color: next, direct: false, sure: true }, back);
       }
       if (p.frozen) {

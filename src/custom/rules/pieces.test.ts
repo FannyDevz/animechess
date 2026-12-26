@@ -217,6 +217,9 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     let state = setup(['wk b1', 'bk g8', 'wq d4 subaru', 'br d8'], { turn: 'b' });
     state = apply(state, move('d8', 'd4'));
     expect(state.turn).toBe('b');
+    // Animasi Return by Death (fx.ts) dipicu dari dua catatan ini.
+    expect(state.banned).toHaveLength(1);
+    expect(state.procs).toEqual([{ square: 'd4', hero: 'subaru', evolved: false }]);
     expect(at(state, 'd8')?.type).toBe('r');
     expect(() => apply(state, move('d8', 'd4'))).toThrow();
     state = apply(state, move('d8', 'd7'));

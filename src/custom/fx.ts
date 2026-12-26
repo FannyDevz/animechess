@@ -245,12 +245,13 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     if (piece) icon(piece.square, 'revive', delay + 300);
   }
 
-  // Lawan yang mengelak (mis. Return by Death): jatah mengelaknya terpakai dan ia masih ada.
+  // Return by Death: aksi pembunuhnya baru saja dilarang dan pasif korbannya tercatat.
+  const rewound = (after.banned?.length ?? 0) > (before.banned?.length ?? 0);
   for (const old of before.pieces) {
     const piece = now.get(old.id);
     const own = old.hero && old.color !== me.color ? HERO_FX[old.hero]?.survived : undefined;
     const at = spot(old.square);
-    if (own && piece && at && !died(old) && JSON.stringify(piece.used) !== JSON.stringify(old.used)) own(ctx, piece, at, impact + 100);
+    if (own && piece && at && !died(old) && rewound && after.procs?.some((p) => p.square === old.square && p.hero === old.hero)) own(ctx, piece, at, impact + 100);
   }
 
   // Full Counter: kubah berkilat di pemiliknya, lalu kilatan balik menghantam penyerang.
