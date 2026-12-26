@@ -247,6 +247,11 @@ describe('aturan Kuda, Gajah, Benteng roster', () => {
     const later = (plies: number) => apply({ ...state, banned: undefined, ply: state.ply + plies }, move('d8', 'd4'));
     expect(at(later(10), 'd4')?.color).toBe('b');
     expect(at(later(12), 'd4')?.hero).toBe('subaru');
+    // Cheat unlimitedSubaru(): tanpa jeda, tapi hanya untuk tim yang memakainya.
+    state.freeRewind = ['w'];
+    expect(at(later(2), 'd4')?.hero).toBe('subaru');
+    state.freeRewind = ['b'];
+    expect(at(later(2), 'd4')?.color).toBe('b');
   });
 
   it('energi: Bingung area dan hapus pasif dihitung per sasaran', () => {

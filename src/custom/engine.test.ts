@@ -149,3 +149,20 @@ describe('permainan acak', () => {
     }
   }, 60000);
 });
+
+describe('cheat unlimitedMove', () => {
+  const board = ['wk a1', 'wp a2', 'bk h8', 'br e5', 'bp c6'];
+  it('Raja bisa ke petak mana pun yang aman, tapi tidak memakan Raja lawan', () => {
+    const tos = (extra: Partial<State>) => actionsFor(setup(board, extra), 'a1').flatMap((a) => (a.kind === 'move' ? [a.to] : []));
+    expect(tos({})).not.toContain('g4');
+    const free = tos({ freeKing: ['w'] });
+    expect(free).toEqual(expect.arrayContaining(['g4', 'c6']));
+    for (const square of ['a2', 'h8', 'g8', 'e2']) expect(free).not.toContain(square);
+    expect(pieceAt(apply(setup(board, { freeKing: ['w'] }), move('a1', 'c6')), 'c6')?.type).toBe('k');
+  });
+  it('Lawan tidak ikut kena cheat dan tidak langsung skakmat', () => {
+    const next = apply(setup(board, { freeKing: ['w'] }), move('a1', 'g4'));
+    expect(next.winner ?? null).toBeNull();
+    expect(actionsFor(next, 'h8').every((a) => a.kind !== 'move' || ['g8', 'g7', 'h7'].includes(a.to))).toBe(true);
+  });
+});

@@ -30,6 +30,18 @@ unlimitedEnergy()
 
 Energi selalu terisi penuh. Ketik lagi untuk mematikan. Lawan bot, hanya energimu yang terisi; dua pemain di satu layar, energi kedua tim terisi. Memuat ulang halaman mematikan cheat. Tidak tersedia di permainan online.
 
+```js
+unlimitedMove()
+```
+
+Rajamu bisa pindah ke petak mana pun, termasuk memakan bidak musuh, tapi tidak bisa memakan Raja lawan atau masuk ke petak yang terancam. Cara mematikan dan batasannya sama seperti di atas.
+
+```js
+unlimitedSubaru()
+```
+
+Return by Death milik Natsuki Subaru di timmu bekerja setiap kali ia akan dibunuh, tanpa jeda 6 giliran. Cara mematikan dan batasannya sama seperti di atas.
+
 ## Setup Supabase (sekali saja)
 
 1. Buat akun dan proyek di https://supabase.com.

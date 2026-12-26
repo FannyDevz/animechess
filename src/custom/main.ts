@@ -595,31 +595,41 @@ function kingBar() {
 }
 
 let freeEnergy = false;
+let freeMove = false;
+let freeRewind = false;
 
-/** Cheat energi: isi penuh energi pemain (lawan bot: hanya timmu; 1 layar: kedua tim). */
-function refillEnergy() {
-  const teams = (['w', 'b'] as const).filter((c) => (!vsBot() || c === prefs.color) && state.energy[c] < MAX_ENERGY);
-  if (freeEnergy && teams.length) state = { ...state, energy: { ...state.energy, ...Object.fromEntries(teams.map((c) => [c, MAX_ENERGY])) } };
+/** Menerapkan cheat yang aktif ke pemain (lawan bot: hanya timmu; 1 layar: kedua tim). */
+function applyCheats() {
+  const teams = (['w', 'b'] as const).filter((c) => !vsBot() || c === prefs.color);
+  if (freeEnergy && teams.some((c) => state.energy[c] < MAX_ENERGY)) state = { ...state, energy: { ...state.energy, ...Object.fromEntries(teams.map((c) => [c, MAX_ENERGY])) } };
+  // Undo bisa mengembalikan keadaan dari sebelum cheat diubah, jadi selalu disamakan.
+  if (freeMove !== !!state.freeKing || freeRewind !== !!state.freeRewind) {
+    state = { ...state, freeKing: freeMove ? teams : undefined, freeRewind: freeRewind ? teams : undefined };
+  }
 }
 
-// Ketik unlimitedEnergy() di konsol Inspect; ketik lagi untuk mematikan.
+function toggleCheat(name: string, toggle: () => boolean) {
+  // Online: server menghitung aturannya sendiri, jadi papan hanya akan berselisih.
+  if (isOnline) return tr('Not available in online games.', 'Tidak tersedia di permainan online.');
+  const on = toggle();
+  // Bot yang sedang berpikir mengulang dengan keadaan yang baru.
+  round++;
+  worker?.terminate();
+  worker = null;
+  render();
+  askBot();
+  return `${name}: ${on ? tr('ON', 'AKTIF') : tr('OFF', 'MATI')}`;
+}
+
+// Diketik di konsol Inspect; ketik lagi untuk mematikan.
 Object.assign(window, {
-  unlimitedEnergy() {
-    // Online: server menghitung energinya sendiri, jadi papan hanya akan berselisih.
-    if (isOnline) return tr('Not available in online games.', 'Tidak tersedia di permainan online.');
-    freeEnergy = !freeEnergy;
-    // Bot yang sedang berpikir mengulang dengan energi yang baru.
-    round++;
-    worker?.terminate();
-    worker = null;
-    render();
-    askBot();
-    return freeEnergy ? tr('Unlimited energy: ON', 'Energi tak terbatas: AKTIF') : tr('Unlimited energy: OFF', 'Energi tak terbatas: MATI');
-  },
+  unlimitedEnergy: () => toggleCheat(tr('Unlimited energy', 'Energi tak terbatas'), () => (freeEnergy = !freeEnergy)),
+  unlimitedMove: () => toggleCheat(tr('Unlimited King moves', 'Gerak Raja tak terbatas'), () => (freeMove = !freeMove)),
+  unlimitedSubaru: () => toggleCheat(tr('Unlimited Return by Death', 'Return by Death tak terbatas'), () => (freeRewind = !freeRewind)),
 });
 
 function render() {
-  refillEnergy();
+  applyCheats();
   hideTip();
   document.body.dataset.turn = state.turn; // menyalakan lampu tim yang mendapat giliran
   announceEnd();

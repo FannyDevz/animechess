@@ -131,6 +131,10 @@ export interface State {
   free?: boolean;
   /** Tim yang waktunya sedang berhenti (The World); dipakai tampilan untuk membekukan seluruh bidaknya. */
   timeStop?: Color;
+  /** Cheat unlimitedMove(): Raja tim ini boleh ke petak mana pun. */
+  freeKing?: Color[];
+  /** Cheat unlimitedSubaru(): Return by Death tim ini tanpa jeda. */
+  freeRewind?: Color[];
   /** Pasif yang terpicu di aksi terakhir; dipakai tampilan untuk memberi efek. */
   procs?: { square: string; hero: string; evolved: boolean }[];
   /** Petak yang baru dilompati Pion, bisa ditangkap en passant tepat di giliran berikutnya. */
@@ -770,7 +774,10 @@ function allActions(state: State, from: string): Action[] {
   if (piece.frozen || piece.wall) return [];
   const king = kingRuleOf(piece);
   // Raja yang memang bisa melompat 2 petak (Dio) tidak dapat langkah ganda ke petak yang sama.
-  const steps = moveTargets(state, piece);
+  // Raja lawan dikecualikan: kalau boleh dimakan dari mana saja, lawan langsung skakmat.
+  const steps = piece.type === 'k' && state.freeKing?.includes(piece.color)
+    ? ALL_SQUARES.filter((s) => { const p = pieceAt(state, s); return !p || (p.color !== piece.color && p.type !== 'k'); })
+    : moveTargets(state, piece);
   const moves = [...steps, ...castles(state, piece).map((c) => c.to).filter((to) => !steps.includes(to)), ...passiveTargets(state, piece)];
   if (piece.basic) return moves.map((to): Action => ({ kind: 'move', from, to }));
   if (king) {
@@ -937,7 +944,7 @@ function kill(state: State, target: Piece, blow: Blow, back: Piece[]): 'saved' |
       const rewind = has(target, 'rewind');
       const last = target.used?.rewind;
       // Seluruh giliran lawan itu dihitung satu kali pakai: langkah pembunuh lain di giliran yang sama juga dibatalkan.
-      if (rewind && (last === undefined || last === state.ply || state.ply - last >= rewind.every * 2)) {
+      if (rewind && (state.freeRewind?.includes(target.color) || last === undefined || last === state.ply || state.ply - last >= rewind.every * 2)) {
         state.rewind = [...(state.rewind ?? []), target.id];
         proc(state, target);
         return 'saved';
