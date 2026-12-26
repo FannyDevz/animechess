@@ -6,6 +6,7 @@ import { bang, beamLine, burst, ease, fireball, flames, glow, shockRing, SLOW, S
 import { HERO_FX } from './fx/heroes';
 import { defeatOf, themeOf } from './fx/defeat';
 import { ascend, detail, fine } from './fx/detail';
+import { passiveFx } from './fx/passives';
 import { oldSlot } from './rules/order';
 import { sheetOf } from './rules/describe';
 import { aura, motionOff, put, words, type FxContext, type Point } from './fx/kit';
@@ -252,6 +253,14 @@ export function playFx(board: HTMLElement, before: State, after: State, action: 
     const own = old.hero && old.color !== me.color ? HERO_FX[old.hero]?.survived : undefined;
     const at = spot(old.square);
     if (own && piece && at && !died(old) && rewound && after.procs?.some((p) => p.square === old.square && p.hero === old.hero)) own(ctx, piece, at, impact + 100);
+  }
+
+  // Pasif yang bekerja: adegan khas pemiliknya, sekali per bidak. Return by Death sudah digambar di atas.
+  const shown = new Set<string>();
+  for (const { square, hero: owner } of after.procs ?? []) {
+    if (shown.has(square) || (rewound && HERO_FX[owner]?.survived)) continue;
+    shown.add(square);
+    passiveFx(ctx, owner, square, impact + 80);
   }
 
   // Full Counter: kubah berkilat di pemiliknya, lalu kilatan balik menghantam penyerang.

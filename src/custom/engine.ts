@@ -327,6 +327,13 @@ function resists(state: State, target: Piece, status: Status | null, source: Col
   return !!status && alliesOf(state, target).some((a) => distance(a.square, target.square) === 1 && has(a, 'aura')?.to === status);
 }
 
+/** Seperti `resists`, untuk efek yang benar-benar dijalankan: kekebalan yang menahannya ikut dicatat. */
+function blocks(state: State, target: Piece, status: Status | null, source: Color): boolean {
+  const held = resists(state, target, status, source);
+  if (held && target.color !== source) proc(state, target);
+  return held;
+}
+
 const unevolvedPawn = (p: Piece) => p.type === 'p' && !p.evolved;
 
 /** Bisakah `attacker` menyerang (membunuh) `target` dari petaknya sekarang. `range` = jarak untuk serangan jarak jauh. */
@@ -498,6 +505,7 @@ function usePassive(state: State, id: number, to: string): State {
     next.fallenPawns[me.color]++;
     next.pieces.push({ ...back, square: back.home, shielded: false, frozen: false, burnLeft: undefined, doomLeft: undefined });
   }
+  proc(next, me);
   return next;
 }
 
@@ -1191,12 +1199,12 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
     if (state.winner) return;
     switch (effect.e) {
       case 'kill':
-        for (const v of victims(state, ctx, effect.who, effect.n, effect.allies, effect.depth).filter((p) => p.type !== 'k' && !resists(state, p, null, color))) {
+        for (const v of victims(state, ctx, effect.who, effect.n, effect.allies, effect.depth).filter((p) => p.type !== 'k' && !blocks(state, p, null, color))) {
           kill(state, v, { by: me, color, direct: false, sure: v.color === color }, ctx.back);
         }
         break;
       case 'push':
-        for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !resists(state, p, 'push', color) && !firstImmune(state, p, 'push'))) {
+        for (const v of victims(state, ctx, effect.who, effect.n).filter((p) => !blocks(state, p, 'push', color) && !firstImmune(state, p, 'push'))) {
           const origin = effect.from ? ctx.target : me.square;
           push(state, v, effect.inward ? toward(v.square, origin) : toward(origin, v.square), effect.dist);
         }
@@ -1218,11 +1226,11 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         });
         break;
       case 'confuse':
-        victims(state, ctx, effect.who).filter((v) => !resists(state, v, 'mind', color)).forEach((v) => (v.confused = effect.turns));
+        victims(state, ctx, effect.who).filter((v) => !blocks(state, v, 'mind', color)).forEach((v) => (v.confused = effect.turns));
         break;
       case 'disarm':
         if (effect.who === 'self') me.disarmed = true;
-        else victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.disarmed = true));
+        else victims(state, ctx, effect.who).filter((p) => !blocks(state, p, null, color)).forEach((p) => (p.disarmed = true));
         break;
       case 'burn':
         victims(state, ctx, effect.who, effect.n).forEach((v) => {
@@ -1263,10 +1271,10 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
         break;
       }
       case 'seal':
-        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.sealed = p.stripped = true));
+        victims(state, ctx, effect.who).filter((p) => !blocks(state, p, null, color)).forEach((p) => (p.sealed = p.stripped = true));
         break;
       case 'strip':
-        victims(state, ctx, effect.who).filter((p) => !resists(state, p, null, color)).forEach((p) => (p.stripped = true));
+        victims(state, ctx, effect.who).filter((p) => !blocks(state, p, null, color)).forEach((p) => (p.stripped = true));
         break;
       case 'again':
         if (state.pieces.includes(me)) bonus([me.id], effect.as);
@@ -1294,7 +1302,7 @@ function applyEffects(state: State, effects: Effect[], ctx: Context) {
       case 'noRevive':
         break; // sudah diterapkan saat target dikalahkan
       case 'convert':
-        for (const v of victims(state, ctx, effect.who).filter((p) => p.type !== 'q' && p.type !== 'k' && !resists(state, p, 'mind', color))) {
+        for (const v of victims(state, ctx, effect.who).filter((p) => p.type !== 'q' && p.type !== 'k' && !blocks(state, p, 'mind', color))) {
           v.color = color;
           v.frozen = false;
           v.freezeLeft = 0;

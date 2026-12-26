@@ -84,7 +84,7 @@ export function home() {
           <a class="button primary big" href="#mode">${tr('Play', 'Main')}</a>
         </div>
       </div>
-      <div class="wall" role="group" aria-label="${tr('Choose a fighter to see its skills', 'Pilih petarung untuk melihat jurusnya')}">${wall()}</div>
+      <div class="lineup" role="group" aria-label="${tr('Choose a fighter to see its skills', 'Pilih petarung untuk melihat jurusnya')}">${wall()}</div>
       <div id="stage" aria-live="polite">${stage(0)}</div>
     </section>
     <section class="home-part wrap">

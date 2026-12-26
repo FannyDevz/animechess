@@ -12,6 +12,7 @@ import { RARITY_NAME, rarityOf, rarityTag, type Rarity } from './custom/rarity';
 import { bindTips, tipFor } from './custom/tip';
 import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
+import { passiveDemo, playable } from './custom/passive-demo';
 import { ROSTER, shownAs, type PieceType } from './custom/characters';
 import { chooseDialog } from './confirm';
 import { actionsFor, apply, confusedMove, attackerOf, attackOptions, formOf, immuneTo, kingRuleOf, MAX_ENERGY, newGame, pieceAt, type Action, type Color, type Piece, type State } from './custom/engine';
@@ -131,7 +132,7 @@ const animate = (before: State) => playFx(boardEl, before, state, { kind: 'attac
 
 // ----- Ringkasan hasil aksi -----
 
-function describe(before: State, after: State): string {
+function describe(before: State, after: State, none = tr('No visible effect.', 'Tidak ada efek terlihat.')): string {
   const now = new Map(after.pieces.map((p) => [p.id, p]));
   const name = (p: Piece) => (p.hero ? shownAs(p.type, before.heroes[p.color], p.hero, !!p.evolved).name.split(' ')[0] : `${GLYPHS[p.type]}︎`) + ` ${p.square}`;
   const parts: [string, string[]][] = [
@@ -158,7 +159,7 @@ function describe(before: State, after: State): string {
   if (after.roll && after.roll !== before.roll) text.unshift(`🎲 ${after.roll.join(', ')}`);
   if (after.skipNext) text.push(after.skipNext === 'w' ? tr('You lose your next turn!', 'Kehilangan giliran berikutnya!') : tr('The enemy loses their next turn!', 'Lawan kehilangan giliran berikutnya!'));
   if (after.turn === before.turn && after.ply === before.ply && !after.bonus) text.push(tr('Turn not used!', 'Giliran tidak terpakai!'));
-  return text.join(' · ') || tr('No visible effect.', 'Tidak ada efek terlihat.');
+  return text.join(' · ') || none;
 }
 
 // ----- Menjalankan aksi -----
@@ -209,7 +210,7 @@ function perform(action: Action, label: string) {
   showBoard();
   playSkillSfx(attackerOf(piece).hero, action.kind, power);
   // Langkah Raja musuh di atas bukan bagian jurus: tanpa ini efek dorong ikut menyasar petak Raja.
-  const seen = { ...state, pieces: state.pieces.map((p) => (p.id === landed?.id ? { ...p, square: landed.square } : p)) };
+  const seen = { ...state, procs: applied.procs, pieces: state.pieces.map((p) => (p.id === landed?.id ? { ...p, square: landed.square } : p)) };
   playFx(boardEl, before, seen, real, { power, delay: power === 2 ? cutInMs(kingSkill ? 'king' : undefined) : 0, art: ghostArt(before) });
 }
 
@@ -408,6 +409,30 @@ async function attacked(how: Attacker) {
   playFx(boardEl, before, state, hit, { power: hit.kind === 'attack' ? 0 : -1, art: ghostArt(before) });
 }
 
+/** Menyusun posisi yang memicu pasifnya, lalu memutar aksi yang memicunya. */
+async function passiveTest() {
+  stop();
+  const mine = token;
+  replay = () => void passiveTest();
+  const found = passiveDemo(kind, hero);
+  if (!found) return say(tr('No moment found for this passive on the test board.', 'Momen untuk pasif ini tidak ditemukan di papan uji.'));
+  const { before, action, after } = found;
+  const label = `${tr('Passive', 'Pasif')} · ${passiveName(hero, evolved)}`;
+  state = before;
+  selected = null;
+  aiming = false;
+  picked = [];
+  notice = `▶ ${label}`;
+  render();
+  showBoard();
+  await sleep(600);
+  if (mine !== token) return;
+  state = after.winner ? after : { ...after, turn: 'w' };
+  say(`${label}: ${describe(before, after, tr('The enemy action was stopped.', 'Aksi musuh digagalkan.'))}`);
+  const power = action.kind === 'skill' ? 2 : action.kind === 'attack' ? tierOf(action) : tierOf(action) || -1;
+  playFx(boardEl, before, after, action, { power, art: ghostArt(before) });
+}
+
 /** Animasi berubah ke wujud evolusi (khusus Pion). */
 async function evolveDemo() {
   stop();
@@ -533,6 +558,14 @@ function render() {
       </div>`;
     return li;
   }));
+  const passives = sheet?.passives ?? kingSheet?.passives ?? [];
+  if (passives.length) {
+    const li = document.createElement('li');
+    li.innerHTML = `<div class="skill-head"><strong>${passiveName(hero, evolved)}</strong><i>${tr('passive', 'pasif')}</i></div><p>${passives.join('. ')}.</p>
+      ${playable(hero) ? `<div class="skill-actions"><button type="button" data-passive>▶ ${tr('Test passive', 'Uji pasif')}</button></div>`
+        : `<p class="hint">${tr('Always active, so there is no moment to play.', 'Selalu aktif, jadi tidak ada momen untuk diputar.')}</p>`}`;
+    byId('attacks').append(li);
+  }
   allyRows();
   byId('play-all').textContent = autoPlaying ? tr('■ Stop', '■ Hentikan') : tr('▶ Play every skill', '▶ Putar semua jurus');
   byId('passives').innerHTML = (sheet?.passives ?? kingSheet?.passives ?? [])
@@ -702,6 +735,7 @@ byId('attacks').addEventListener('click', (event) => {
     const [id, tier] = button.dataset.ally.split(':').map(Number);
     return tryAlly(id, tier);
   }
+  if ('passive' in button.dataset) return void passiveTest();
   if (button.dataset.manual) return manual(Number(button.dataset.manual));
   stop();
   void demo(Number(button.dataset.auto));

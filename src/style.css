@@ -99,7 +99,7 @@ body:has(#menu[data-view='utama']) .topbar .button.primary { display: none; }
 .arena-play p { color: var(--muted); }
 .arena-play .button.big { width: auto; padding-inline: 44px; }
 /* Dinding petarung: potongan miring, yang dipilih melebar */
-.wall { display: flex; flex: 1; gap: 8px; min-height: 300px; max-height: 460px; padding-inline: 20px; }
+.lineup { display: flex; flex: 1; gap: 8px; min-height: 300px; max-height: 460px; padding-inline: 20px; }
 .fighter { position: relative; flex: 1 1 0; min-width: 0; padding: 0; overflow: hidden; border: 0; border-bottom: 5px solid var(--hero); background: var(--surface); transform: skewX(-6deg); transition: flex-grow 0.35s cubic-bezier(0.2, 0.9, 0.3, 1); }
 .fighter img { position: absolute; inset: 0 -30px; width: calc(100% + 60px); height: 100%; object-fit: cover; object-position: 50% 25%; transform: skewX(6deg); opacity: 0.6; transition: opacity 0.2s; }
 @media (hover: hover) { .fighter:hover img { opacity: 1; } }
@@ -151,7 +151,7 @@ body:has(#menu[data-view='utama']) .topbar .button.primary { display: none; }
   .arena-play { grid-template-columns: minmax(0, 1fr); gap: 14px; }
   .arena-play .button.big { width: 100%; }
   /* Yang dipilih selebar layar, tujuh lainnya berjajar di bawahnya */
-  .wall { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-height: none; min-height: 0; padding: 0; }
+  .lineup { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; max-height: none; min-height: 0; padding: 0; }
   .fighter { height: 60px; transform: none; border-bottom-width: 4px; }
   .fighter img { inset: 0; width: 100%; transform: none; }
   .fighter[aria-pressed='true'] { grid-column: 1 / -1; order: -1; height: min(72vw, 340px); }
@@ -167,7 +167,7 @@ body:has(#menu[data-view='utama']) .topbar .button.primary { display: none; }
 }
 /* Tujuh sebaris terlalu sempit untuk jari: jadi empat lalu tiga */
 @media (max-width: 420px) {
-  .wall { display: flex; flex-wrap: wrap; }
+  .lineup { display: flex; flex-wrap: wrap; }
   .fighter { flex: 1 1 22%; }
   .fighter[aria-pressed='true'] { flex: 1 0 100%; }
 }

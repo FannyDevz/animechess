@@ -22,25 +22,20 @@ Mode lawan bot langsung bisa dipakai. Mode online perlu Supabase.
 
 ## Cheat (mode Custom)
 
-Buka papan Custom, klik kanan → **Inspect** → tab **Console**, lalu ketik:
+1. Buka papan Custom.
+2. Klik kanan → **Inspect** → tab **Console**.
+3. Ketik salah satu perintah di bawah, lalu Enter. Ketik lagi untuk mematikan.
 
-```js
-unlimitedEnergy()
-```
+| Perintah | Efek |
+| --- | --- |
+| `unlimitedEnergy()` | Energi selalu terisi penuh. |
+| `unlimitedGiliran()` | Skill Raja siap di setiap giliran, tanpa menunggu. Syarat lain skill itu tetap berlaku. |
+| `unlimitedSubaru()` | Return by Death milik Natsuki Subaru bekerja setiap kali ia akan dibunuh, tanpa jeda 6 giliran. |
 
-Energi selalu terisi penuh. Ketik lagi untuk mematikan. Lawan bot, hanya energimu yang terisi; dua pemain di satu layar, energi kedua tim terisi. Memuat ulang halaman mematikan cheat. Tidak tersedia di permainan online.
-
-```js
-unlimitedGiliran()
-```
-
-Skill Raja di timmu siap dipakai setiap giliran, tanpa menunggu. Syarat lain skill itu tetap berlaku. Cara mematikan dan batasannya sama seperti di atas.
-
-```js
-unlimitedSubaru()
-```
-
-Return by Death milik Natsuki Subaru di timmu bekerja setiap kali ia akan dibunuh, tanpa jeda 6 giliran. Cara mematikan dan batasannya sama seperti di atas.
+- Beberapa cheat bisa aktif bersamaan.
+- Lawan bot, hanya timmu yang terkena. Dua pemain di satu layar, kedua tim terkena.
+- Memuat ulang halaman mematikan semua cheat.
+- Tidak tersedia di permainan online.
 
 ## Setup Supabase (sekali saja)
 
