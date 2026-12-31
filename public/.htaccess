@@ -1,0 +1,15 @@
+# Untuk hosting Apache (anichess.fanny.dev); padanan "headers" di vercel.json.
+Options -Indexes
+AddType application/wasm .wasm
+<IfModule mod_headers.c>
+  Header set Cache-Control "public, max-age=0, must-revalidate"
+  <If "%{REQUEST_URI} =~ m#^/assets/#">
+    Header set Cache-Control "public, max-age=31536000, immutable"
+  </If>
+  <If "%{REQUEST_URI} =~ m#^/(favicon\.svg|apple-touch-icon\.png|engine/)#">
+    Header set Cache-Control "public, max-age=86400"
+  </If>
+</IfModule>
+<IfModule mod_deflate.c>
+  AddOutputFilterByType DEFLATE text/html text/css text/javascript application/javascript image/svg+xml application/wasm
+</IfModule>
