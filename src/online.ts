@@ -116,21 +116,28 @@ function createOnline(url: string, key: string) {
       };
     },
 
-    /** Memanggil onChange saat ada kabar dari server. Mengembalikan fungsi untuk berhenti. */
-    watch(id: string, onChange: () => void) {
+    /** Memanggil onChange saat ada kabar dari server, sampai `over()` benar. Mengembalikan fungsi untuk berhenti. */
+    watch(id: string, onChange: () => void, over: () => boolean) {
+      let live = false;
+      let checked = Date.now();
+      const check = () => {
+        if (document.hidden || over()) return;
+        checked = Date.now();
+        onChange();
+      };
       const channel = client
         .channel(`game:${id}`)
         .on('broadcast', { event: 'changed' }, onChange)
         .subscribe((status) => {
-          if (status === 'SUBSCRIBED') onChange(); // kejar langkah yang terlewat saat tersambung ulang
+          live = status === 'SUBSCRIBED';
+          if (live) onChange(); // kejar langkah yang terlewat saat tersambung ulang
         });
-      // Cadangan kalau pesan realtime tidak sampai.
-      const timer = setInterval(() => !document.hidden && onChange(), 8000);
-      const onVisible = () => !document.hidden && onChange();
-      document.addEventListener('visibilitychange', onVisible);
+      // Tiap panggilan memakan kuota Supabase: 8 detik hanya saat realtime putus, selain itu 1 menit (kalau ada pesan hilang).
+      const timer = setInterval(() => (!live || Date.now() - checked >= 60_000) && check(), 8000);
+      document.addEventListener('visibilitychange', check);
       return () => {
         clearInterval(timer);
-        document.removeEventListener('visibilitychange', onVisible);
+        document.removeEventListener('visibilitychange', check);
         void client.removeChannel(channel);
       };
     },

@@ -295,7 +295,7 @@ function enterRoom(state: RoomState) {
   player = state.color;
   history.replaceState(null, '', roomUrl(state.id));
   showRoom(state);
-  stopWatching = online!.watch(state.id, () => void refresh());
+  stopWatching = online!.watch(state.id, () => void refresh(), () => !!resignedBy || game.isGameOver());
 }
 
 function showRoom(state: RoomState) {

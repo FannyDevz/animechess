@@ -933,7 +933,7 @@ async function connect() {
     room = next;
     restart();
     showRoom(next);
-    online!.watch(next.id, () => void refresh());
+    online!.watch(next.id, () => void refresh(), () => !!state.winner);
   } catch (e) {
     roomError = (e as Error).message;
     render();
