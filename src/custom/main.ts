@@ -806,6 +806,7 @@ byId('card-skill').addEventListener('click', (event) => {
   picked = [];
   render();
   if (usingSkill) showBoard();
+  void pickFallen(); // Iris Kebangkitan Anos
 });
 byId('king-bar').addEventListener('click', () => {
   if (usingSkill) usingSkill = false;
