@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { lineupOf, ROSTER, type PieceType } from '../characters';
-import { attackOptions, actionsFor, apply, formOf, inCheck, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
+import { attackOptions, actionsFor, apply, formOf, explainMate, inCheck, kingCooldown, legalActions, newGame, pieceAt, type Action, type Color, type Piece, type State } from '../engine';
 import { chooseAction } from '../bot';
 import { kingSheetOf } from './describe';
 import { KING_RULES } from './kings';
@@ -40,6 +40,20 @@ describe('Skak', () => {
   it('menandai Raja yang terancam, tidak kalau jalurnya terhalang', () => {
     expect(inCheck(setup(['wk e1', 'br e4', 'bk h8']), 'w')).toBe(true);
     expect(inCheck(setup(['wk e1', 'br e4', 'wn e2', 'bk h8']), 'w')).toBe(false);
+  });
+
+  const mate = (...pieces: string[]) => explainMate({ ...setup(pieces), winner: 'b' });
+
+  it('skakmat menyebut penyerang dan penjaga petak kabur', () => {
+    const { checkers, guarded, saved } = mate('wk a1', 'br h1', 'br h2', 'bk h8');
+    expect(checkers.map((c) => c.piece.square)).toEqual(['h1']);
+    expect(guarded).toEqual(expect.arrayContaining([expect.objectContaining({ square: 'a2', by: expect.objectContaining({ square: 'h2' }) })]));
+    expect(saved).toEqual([]);
+  });
+
+  it('penyerang yang dilindungi pasifnya disebut beserta pasifnya', () => {
+    const { saved } = mate('wk a1', 'wr h7', 'br h1 subaru', 'br g2', 'bk c8');
+    expect(saved).toEqual([expect.objectContaining({ hero: 'subaru', piece: expect.objectContaining({ square: 'h1' }) })]);
   });
 });
 

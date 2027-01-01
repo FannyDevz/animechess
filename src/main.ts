@@ -1,4 +1,5 @@
-import { tr } from './i18n';
+import { toEnglish, tr } from './i18n';
+import { drawCheckPath } from './check-path';
 import { localizePage } from './i18n-dom';
 import { mountTopbar } from './topbar';
 import { mountMusic } from './custom/music';
@@ -96,7 +97,6 @@ function coord(kind: 'rank' | 'file', text: string) {
 
 let announced = ''; // kejadian terakhir yang sudah diumumkan, supaya gambar ulang tidak mengulang pita
 
-/** Pita besar untuk skak, skakmat, dan seri. */
 /** Bunyi langkah, hanya saat riwayat bertambah satu (bukan ketika memuat permainan yang sudah jalan). */
 let heard = 0;
 function soundMove() {
@@ -105,6 +105,15 @@ function soundMove() {
   heard = moves.length;
 }
 
+/** Petak Raja yang sedang terskak. */
+const checkedKing = () => (game.isCheck() ? game.findPiece({ type: 'k', color: game.turn() })[0] : undefined);
+/** Petak bidak yang menskak. */
+const checkers = (): Square[] => {
+  const king = checkedKing();
+  return king ? game.attackers(king, game.turn() === 'w' ? 'b' : 'w') : [];
+};
+
+/** Pita besar untuk skak, skakmat, dan seri. */
 function announceEvent() {
   if (resignedBy) {
     const key = `resign:${resignedBy}`;
@@ -119,8 +128,9 @@ function announceEvent() {
   announced = key;
   const loser = game.turn();
   const winnerName = loser === player ? (isOnline ? 'Your friend wins' : 'Bot wins') : 'You win!';
-  if (kind === 'check') banner('check', 'CHECK!', game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger', loser === 'w' ? 'b' : 'w');
-  else if (kind === 'mate') banner('mate', 'CHECKMATE!', winnerName, loser === 'w' ? 'b' : 'w');
+  const by = `By ${checkers().map((s) => `${toEnglish(NAMES[game.get(s)!.type])} ${s}`).join(' + ')}`;
+  if (kind === 'check') banner('check', 'CHECK!', `${game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger'} · ${by}`, loser === 'w' ? 'b' : 'w');
+  else if (kind === 'mate') banner('mate', 'CHECKMATE!', `${winnerName} · ${by}`, loser === 'w' ? 'b' : 'w');
   else banner('draw', 'DRAW', game.isStalemate() ? 'Stalemate: no legal moves' : 'Nobody wins');
 }
 
@@ -130,6 +140,8 @@ function render() {
   const files = player === 'w' ? 'abcdefgh' : 'hgfedcba';
   const ranks = player === 'w' ? '87654321' : '12345678';
   const targets = new Set(selected ? game.moves({ square: selected, verbose: true }).map((m) => m.to) : []);
+  const king = checkedKing();
+  const attackers = checkers();
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
 
   boardEl.replaceChildren();
@@ -145,7 +157,8 @@ function render() {
       if (square === selected) cell.classList.add('selected');
       if (lastMove && (square === lastMove.from || square === lastMove.to)) cell.classList.add('last');
       if (targets.has(square)) cell.classList.add(piece ? 'capture' : 'target');
-      if (piece?.type === 'k' && piece.color === game.turn() && game.isCheck()) cell.classList.add('check');
+      if (square === king) cell.classList.add('check');
+      if (attackers.includes(square)) cell.classList.add('checker');
       if (piece) {
         const span = document.createElement('span');
         span.className = `piece ${piece.color === 'w' ? 'white' : 'black'}`;
@@ -160,10 +173,17 @@ function render() {
     }
   }
 
+  if (king) drawCheckPath(boardEl, attackers, king, player === 'b');
+
   const rival = isOnline ? 'Your friend' : 'Bot';
   let status = resignedBy
     ? resignedBy === player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
     : statusText(game, player, isOnline ? 'friend' : 'bot');
+  if (king && !resignedBy) {
+    const by = attackers.map((s) => `${NAMES[game.get(s)!.type]} ${s}`).join(' + ');
+    if (game.isCheckmate()) status += ` ${tr('Mated by', 'Skakmat oleh')} ${by}.`;
+    else status = status.replace(tr('Check!', 'Skak!'), `${tr('Check by', 'Skak oleh')} ${by}!`);
+  }
   byId('resign').hidden = Boolean(resignedBy) || game.isGameOver() || (isOnline && !room?.opponentJoined);
   byId('undo').hidden = byId('redo').hidden = isOnline;
   byId<HTMLButtonElement>('undo').disabled = !canUndo();

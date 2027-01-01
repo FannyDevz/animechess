@@ -11,13 +11,14 @@ import { portrait, WALL_SVG } from './art';
 import { BOT_LEVELS } from './bot';
 import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
 import { banner, cutIn, cutInMs } from './cutin';
+import { drawCheckPath } from '../check-path';
 import { chooseDead, deadChoices } from './donors';
 import { rarityTag } from './rarity';
 import { bindTips, hideTip, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
 import { ROSTER, characterOf, shownAs, type PieceType, heroOf, randomLineup } from './characters';
-import { actionsFor, apply, area, inCheck, pinnedSquares, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State } from './engine';
+import { actionsFor, apply, area, explainMate, threats, pinnedSquares, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State, type Threat } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
 
 const GLYPHS: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -35,6 +36,7 @@ let armedTier: number | null = null; // serangan roster yang dipilih lewat kartu
 let picked: string[] = []; // petak yang sudah dipilih untuk skill
 let lastSquares: string[] = [];
 let log: string[] = [];
+let why: string[] = []; // penjelasan kemenangan (skakmat atau Raja gugur)
 
 let round = 0; // naik setiap permainan baru, untuk membuang jawaban bot yang basi
 /** Jeda (ms) sesudah efek selesai sebelum bot melangkah. */
@@ -188,7 +190,7 @@ async function chooseStrip(shoot: Action, strip: Action) {
 // ----- Undo / redo (hanya lawan bot) -----
 
 /** Keadaan yang bisa dikembalikan. `state` tidak pernah diubah di tempat, jadi cukup disimpan acuannya. */
-const snapshot = () => ({ state, lastSquares, log: [...log], played: [...played] });
+const snapshot = () => ({ state, lastSquares, why, log: [...log], played: [...played] });
 let undos: ReturnType<typeof snapshot>[] = [];
 let redos: ReturnType<typeof snapshot>[] = [];
 
@@ -202,7 +204,7 @@ function travel(from: typeof undos, to: typeof undos) {
   worker = null;
   fxUntil = 0;
   document.querySelectorAll('.fx, .cutin').forEach((el) => el.remove());
-  ({ state, lastSquares, log, played } = saved);
+  ({ state, lastSquares, why, log, played } = saved);
   shownEnergy = {};
   checkShown = '';
   resignedColor = null;
@@ -313,6 +315,46 @@ const secretWrite = (action: Action): boolean => {
   return action.kind === 'skill' && !!piece && hasPassive(piece, 'secret') && concealed(piece.color, action.targets[0]);
 };
 
+/** Nama pendek dan petak bidak, mengikuti samaran yang terlihat di layar ini. */
+const labelOf = (piece: Piece) => `${shownOf(piece).name.split(',')[0]} (${piece.square})`;
+
+/** "Nama (petak)" beserta jurusnya, kalau skaknya lewat jurus. */
+function threatText({ piece, action }: Threat): string {
+  const title = disguised(piece) ? '' : action.kind === 'skill' ? skillName(piece) : action.kind === 'attack' || tierOf(action) ? attackName(piece, tierOf(action)) : '';
+  return title ? `${labelOf(piece)} ${tr('with', 'dengan')} ${title}` : labelOf(piece);
+}
+
+/** Skakmat: Raja yang kalah masih di papan. */
+const mated = () => !!state.winner && state.winner !== 'draw' && !resignedColor && state.pieces.some((p) => p.type === 'k' && p.color !== state.winner);
+
+/** Siapa yang mengalahkan Raja dan kenapa tidak bisa dihindari; kosong kalau belum ada pemenang. */
+function explainEnd(before: State, action: Action): string[] {
+  if (!state.winner || state.winner === 'draw') return [];
+  if (!mated()) {
+    const king = before.pieces.find((p) => p.type === 'k' && p.color !== state.winner)!;
+    const name = labelOf(king);
+    if (king.doomLeft === 1) return [tr(`${name} died from the Death Note.`, `${name} mati karena Death Note.`)];
+    if (king.burnLeft === 1) return [king.venom ? tr(`${name} died from poison.`, `${name} mati karena racun.`) : tr(`${name} burned to death.`, `${name} mati terbakar.`)];
+    const by = pieceAt(before, action.from)!;
+    return by.color === state.winner ? [tr(`${name} was defeated by ${labelOf(by)}.`, `${name} dikalahkan ${labelOf(by)}.`)] : [tr(`${name} fell.`, `${name} gugur.`)];
+  }
+  const { checkers, guarded, saved, covered } = explainMate(state);
+  const guards = new Map<string, string[]>();
+  for (const { square, by } of guarded) guards.set(labelOf(by), [...(guards.get(labelOf(by)) ?? []), square]);
+  return [
+    `${tr('Checkmate by', 'Skakmat oleh')} ${checkers.map(threatText).join(' + ')}.`,
+    ...saved.map(({ piece, hero, evolved }) => {
+      const cause = hero ? `${tr('the passive', 'pasif')} ${passiveName(hero, evolved)}` : tr('its shield', 'perisainya');
+      return tr(`${labelOf(piece)} can be hit, but ${cause} keeps it alive.`, `${labelOf(piece)} bisa diserang, tetapi ${cause} membuatnya tetap hidup.`);
+    }),
+    ...covered.map(({ piece, by }) => tr(`Removing ${labelOf(piece)} still leaves the King open to ${labelOf(by)}.`, `Kalau ${labelOf(piece)} disingkirkan, Raja tetap diserang ${labelOf(by)}.`)),
+    guards.size
+      ? `${tr('The King cannot flee', 'Raja tidak bisa kabur')}: ${[...guards].map(([by, squares]) => `${squares.join(', ')} ${tr('guarded by', 'dijaga')} ${by}`).join('; ')}.`
+      : tr('The King has no free square to flee to.', 'Raja tidak punya petak untuk kabur.'),
+    tr('No other action saves the King.', 'Tidak ada aksi lain yang menyelamatkan Raja.'),
+  ];
+}
+
 /** Menjalankan aksi di papan dan mencatatnya di riwayat. */
 function record(chosen: Action) {
   const action = confusedMove(state, chosen);
@@ -325,7 +367,9 @@ function record(chosen: Action) {
     : `${name} ${tr('uses', 'memakai')} ${action.kind === 'attack' ? `${attackName(piece, power)}${spent(piece, power)}` : skillName(piece)} ${tr('on', 'di')} ${action.targets.map((t) => (t === 'strip' ? tr('(passive removed)', '(Pasif dihapus)') : targetName(t))).join(', ')}`;
   const victim = action.kind === 'move' && !state.bonus ? pieceAt(state, action.to) : undefined;
   const secret = secretWrite(action);
+  const before = state;
   state = apply(state, chosen);
+  why = explainEnd(before, action);
   // Target selamat (mengelak atau digantikan): penyerang tetap di tempat.
   const evaded = victim && victim.color !== piece.color && state.pieces.some((p) => p.id === victim.id) && action.kind === 'move' && pieceAt(state, action.to)?.id !== piece.id;
   const dice = action.kind === 'skill' && state.roll && kingRuleOf(piece)?.ability === 'dice' ? ` (${tr('dice', 'dadu')} ${state.roll.join(', ')})` : '';
@@ -363,7 +407,7 @@ function status(): string {
       : state.drawBy === 'fifty' ? tr('Draw: 50 moves each without a capture or a Pawn move.', 'Seri: 50 langkah tiap pihak tanpa tangkapan atau gerak Pion.')
       : state.drawBy === 'stalemate' ? tr('Draw: no safe action left.', 'Seri: tidak ada aksi yang aman.') : tr('Draw.', 'Seri.');
   }
-  if (state.winner) return tr(`${COLOR_NAME[state.winner]} wins!`, `${COLOR_NAME[state.winner]} menang!`);
+  if (state.winner) return `${mated() ? tr('Checkmate! ', 'Skakmat! ') : ''}${tr(`${COLOR_NAME[state.winner]} wins!`, `${COLOR_NAME[state.winner]} menang!`)}`;
   if (usingSkill && formOf(pieceAt(state, selected!)!)) {
     const piece = pieceAt(state, selected!)!;
     const kind = attackOptions(state, piece)[armedTier ?? piece.tier ?? 0]?.attack.hit.kind;
@@ -533,14 +577,17 @@ function announceEnd() {
   const from = round; // Undo sebelum pitanya muncul membatalkannya
   if (resignedColor) banner('resign', 'RESIGNED', who, side);
   else if (winner === 'draw') afterFx(1400, () => from === round && banner('draw', 'DRAW', 'Nobody wins'));
-  else afterFx(1400, () => from === round && banner('mate', 'VICTORY', who, side));
+  else afterFx(1400, () => from === round && banner('mate', mated() ? 'CHECKMATE!' : 'VICTORY', mated() ? `${who} · ${bannerNames(threats(state, state.turn))}` : who, side));
 }
 
 let checkShown = ''; // skak yang sudah diumumkan
 
-/** Menandai skak: kembalikan petak Raja yang terancam, dan tampilkan pitanya sekali per giliran. */
-function announceCheck(): string | undefined {
-  if (!inCheck(state, state.turn)) return void (checkShown = '');
+/** Penyerang untuk pita, yang selalu berbahasa Inggris. */
+const bannerNames = (checkers: Threat[]) => `By ${checkers.map((c) => shownOf(c.piece).name.split(',')[0]).join(' + ')}`;
+
+/** Mengumumkan skak dengan pita, sekali per giliran. */
+function announceCheck(checkers: Threat[]) {
+  if (state.winner || !checkers.length) return void (checkShown = '');
   const color = state.turn;
   const key = `${color}:${state.ply}`;
   if (key !== checkShown) {
@@ -548,9 +595,8 @@ function announceCheck(): string | undefined {
     const mine = (vsBot() || isOnline) && color === myColor();
     const sub = mine ? 'Your King is in danger' : vsBot() || isOnline ? 'Enemy King is in danger' : `${toEnglish(COLOR_NAME[color])} King is in danger`;
     // Beri waktu pukulan dan cut-in selesai; batal kalau keadaannya sudah berubah.
-    afterFx(1100, () => checkShown === key && !state.winner && banner('check', 'CHECK!', sub, color === 'w' ? 'b' : 'w'));
+    afterFx(1100, () => checkShown === key && !state.winner && banner('check', 'CHECK!', `${sub} · ${bannerNames(checkers)}`, color === 'w' ? 'b' : 'w'));
   }
-  return state.pieces.find((p) => p.type === 'k' && p.color === color)?.square;
 }
 
 /** Info saat bidak disorot. Disembunyikan selagi membidik supaya petak sasaran tidak tertutup. */
@@ -636,7 +682,9 @@ function render() {
   hideTip();
   document.body.dataset.turn = state.turn; // menyalakan lampu tim yang mendapat giliran
   announceEnd();
-  const checked = announceCheck();
+  const checkers = state.winner && !mated() ? [] : threats(state, state.turn);
+  const checked = checkers.length ? state.pieces.find((p) => p.type === 'k' && p.color === state.turn)!.square : undefined;
+  announceCheck(checkers);
   const targets = new Set(options().map(nextSquare));
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
   if (selected) inspected = selected;
@@ -657,6 +705,7 @@ function render() {
       if (square === selected || picked.includes(square)) cell.classList.add('selected');
       if (lastSquares.includes(square)) cell.classList.add('last');
       if (square === checked) cell.classList.add('check');
+      if (checkers.some((c) => c.piece.square === square)) cell.classList.add('checker');
       // Terpaku: kalau bidak ini pindah dari garisnya, Raja termakan.
       if (!waiting() && pinnedSquares(state).includes(square)) cell.classList.add('pinned');
       if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
@@ -692,7 +741,12 @@ function render() {
     }
   }
 
+  if (checked) drawCheckPath(boardEl, checkers.map((c) => c.piece.square), checked, flipped);
+
   byId('status').textContent = status();
+  const reasons = state.winner ? why : checkers.map((c) => `${tr('Check by', 'Skak oleh')} ${threatText(c)}.`);
+  byId('why').hidden = !reasons.length;
+  byId('why').replaceChildren(...reasons.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
   kingBar();
   byId('pass').hidden = !(state.bonus || state.sage?.before) || !!state.winner || waiting();
   for (const [id, stack] of [['undo', undos], ['redo', redos]] as const) {
@@ -768,6 +822,7 @@ function restart() {
       : prefs.color === 'w' ? { w: prefs.lineups.w, b: randomLineup(activeBans(prefs)) } : { w: randomLineup(activeBans(prefs)), b: prefs.lineups.w };
     state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups, prefs.variant);
   }
+  why = [];
   played = [];
   undos = [];
   redos = [];

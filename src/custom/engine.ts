@@ -722,11 +722,70 @@ const bonusPieces = (state: State) =>
 export function inCheck(state: State, color: Color): boolean {
   const king = state.pieces.find((p) => p.type === 'k' && p.color === color);
   if (!king || state.winner) return false;
-  const probe: State = { ...state, turn: other(color), bonus: undefined, sage: undefined, banned: undefined };
+  const probe = attackProbe(state, color);
+  return probe.pieces.some((p) => !!killingAction(probe, p, king));
+}
+
+/** Papan yang sama seandainya lawan `color` yang jalan sekarang. */
+const attackProbe = (state: State, color: Color): State => ({ ...state, turn: other(color), winner: null, bonus: undefined, sage: undefined, banned: undefined });
+
+/** Aksi `p` yang membunuh `king` saat ini juga. */
+const killingAction = (probe: State, p: Piece, king: Piece): Action | undefined =>
   // Sasaran yang menunjuk petak Raja belum tentu membunuhnya (efek area, pengalihan), jadi dicoba dulu.
-  return probe.pieces.some((p) => p.color !== color && allActions(probe, p.square).some((a) =>
+  p.color === king.color ? undefined : allActions(probe, p.square).find((a) =>
     (a.kind === 'move' ? a.to === king.square : a.kind !== 'pass' && !kingRuleOf(p) && a.targets.includes(king.square))
-    && perform(probe, a).winner === other(color)));
+    && perform(probe, a).winner === other(king.color));
+
+/** Bidak yang menskak dan aksi yang dipakainya. */
+export interface Threat { piece: Piece; action: Action }
+
+/** Semua penyerang Raja `color`; tetap terisi sesudah skakmat, untuk ditampilkan. */
+export function threats(state: State, color: Color): Threat[] {
+  const king = state.pieces.find((p) => p.type === 'k' && p.color === color);
+  if (!king) return [];
+  const probe = attackProbe(state, color);
+  return probe.pieces.flatMap((piece) => {
+    const action = killingAction(probe, piece, king);
+    return action ? [{ piece, action }] : [];
+  });
+}
+
+/** Kenapa skak ini tidak bisa dihindari. */
+export interface MateReason {
+  checkers: Threat[];
+  /** Petak yang bisa dituju Raja, dan musuh yang menjaganya. */
+  guarded: { square: string; by: Piece }[];
+  /** Penyerang yang bisa dipukul tetapi selamat atau hidup lagi; `hero` = pemilik pasif yang menyelamatkannya. */
+  saved: { piece: Piece; hero?: string; evolved: boolean }[];
+  /** Penyerang yang bisa disingkirkan, tetapi Raja lalu diserang `by`. */
+  covered: { piece: Piece; by: Piece }[];
+}
+
+/** Mencoba tiap langkah pihak yang terskakmat dan mencatat kenapa gagal. */
+export function explainMate(state: State): MateReason {
+  const color = state.turn;
+  const live: State = { ...state, winner: null };
+  const reason: MateReason = { checkers: threats(live, color), guarded: [], saved: [], covered: [] };
+  for (const action of openLegalActions(live)) {
+    if (action.kind === 'pass') continue;
+    const mover = pieceAt(live, action.from)!;
+    const aim = action.kind === 'move' ? action.to : action.targets[0];
+    const hit = reason.checkers.find((c) => c.piece.square === aim)?.piece;
+    const flees = mover.type === 'k' && action.kind === 'move';
+    if (!hit && !flees) continue;
+    const next = resolve(live, action);
+    if (hit && next.pieces.some((p) => p.id === hit.id)) {
+      const passive = next.procs?.find((p) => p.hero === hit.hero) ?? next.procs?.find((p) => p.hero !== mover.hero);
+      if ((passive || hit.shielded) && !reason.saved.some((s) => s.piece.id === hit.id)) reason.saved.push({ piece: hit, hero: passive?.hero, evolved: !!passive?.evolved });
+      continue;
+    }
+    const by = threats(next, color)[0]?.piece;
+    if (!by) continue;
+    if (flees) {
+      if (!reason.guarded.some((g) => g.square === aim)) reason.guarded.push({ square: aim, by });
+    } else if (hit && !reason.covered.some((c) => c.piece.id === hit.id)) reason.covered.push({ piece: hit, by });
+  }
+  return reason;
 }
 
 export function actionsFor(state: State, from: string): Action[] {
