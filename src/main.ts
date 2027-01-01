@@ -1,5 +1,5 @@
 import { toEnglish, tr } from './i18n';
-import { drawCheckPath } from './check-path';
+import { checkPath } from './check-path';
 import { localizePage } from './i18n-dom';
 import { mountTopbar } from './topbar';
 import { mountMusic } from './custom/music';
@@ -142,6 +142,7 @@ function render() {
   const targets = new Set(selected ? game.moves({ square: selected, verbose: true }).map((m) => m.to) : []);
   const king = checkedKing();
   const attackers = checkers();
+  const path = king ? checkPath(attackers, king) : [];
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
 
   boardEl.replaceChildren();
@@ -159,6 +160,7 @@ function render() {
       if (targets.has(square)) cell.classList.add(piece ? 'capture' : 'target');
       if (square === king) cell.classList.add('check');
       if (attackers.includes(square)) cell.classList.add('checker');
+      if (path.includes(square)) cell.classList.add('check-path');
       if (piece) {
         const span = document.createElement('span');
         span.className = `piece ${piece.color === 'w' ? 'white' : 'black'}`;
@@ -172,8 +174,6 @@ function render() {
       if (square === focused) cell.focus();
     }
   }
-
-  if (king) drawCheckPath(boardEl, attackers, king, player === 'b');
 
   const rival = isOnline ? 'Your friend' : 'Bot';
   let status = resignedBy

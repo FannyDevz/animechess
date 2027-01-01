@@ -414,6 +414,7 @@ summary { cursor: pointer; }
 .dark { background: var(--dark); }
 .square:focus-visible { outline: 3px solid var(--ink); outline-offset: -3px; z-index: 1; }
 .last { box-shadow: inset 0 0 0 100px rgb(181 123 255 / 0.42); }
+.check-path { box-shadow: inset 0 0 0 100px rgb(255 60 90 / 0.5); }
 .selected { box-shadow: inset 0 0 0 4px var(--ink), inset 0 0 0 100px color-mix(in srgb, var(--accent) 62%, transparent); }
 .target::after { content: ''; position: absolute; width: 28%; aspect-ratio: 1; border-radius: 50%; background: rgb(7 10 28 / 0.62); }
 .capture::after { content: ''; position: absolute; inset: 2%; border: 5px solid #ff2f5f; border-radius: 50%; }
@@ -421,8 +422,6 @@ summary { cursor: pointer; }
 .zone { filter: brightness(0.75) sepia(0.6) hue-rotate(170deg); }
 .check { background: radial-gradient(circle, #ff9aae 0 28%, #ff4d6d 78%); animation: check-pulse 0.9s ease-in-out infinite alternate; }
 .checker { box-shadow: inset 0 0 0 4px #ff1744, inset 0 0 0 100px rgb(255 77 109 / 0.45); }
-.check-path { position: absolute; inset: 0; z-index: 2; width: 100%; height: 100%; pointer-events: none; fill: none; stroke: var(--ink); stroke-width: 0.17; stroke-linecap: round; stroke-linejoin: round; }
-.check-path path:nth-child(even) { stroke: #ff4d6d; stroke-width: 0.09; }
 #why { display: grid; gap: 5px; padding: 10px 14px 10px 30px; border: 1px solid #ff4d6d; border-radius: var(--r-sm); background: var(--surface); font-size: 0.92rem; line-height: 1.4; }
 #why[hidden] { display: none; }
 @keyframes check-pulse { from { box-shadow: inset 0 0 0 3px #ff1744; } to { box-shadow: inset 0 0 0 7px #ff1744; } }

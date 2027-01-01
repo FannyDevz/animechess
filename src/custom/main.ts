@@ -11,7 +11,7 @@ import { portrait, WALL_SVG } from './art';
 import { BOT_LEVELS } from './bot';
 import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
 import { banner, cutIn, cutInMs } from './cutin';
-import { drawCheckPath } from '../check-path';
+import { checkPath } from '../check-path';
 import { chooseDead, deadChoices } from './donors';
 import { rarityTag } from './rarity';
 import { bindTips, hideTip, tipFor } from './tip';
@@ -684,6 +684,7 @@ function render() {
   announceEnd();
   const checkers = state.winner && !mated() ? [] : threats(state, state.turn);
   const checked = checkers.length ? state.pieces.find((p) => p.type === 'k' && p.color === state.turn)!.square : undefined;
+  const path = checked ? checkPath(checkers.map((c) => c.piece.square), checked) : [];
   announceCheck(checkers);
   const targets = new Set(options().map(nextSquare));
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
@@ -706,6 +707,7 @@ function render() {
       if (lastSquares.includes(square)) cell.classList.add('last');
       if (square === checked) cell.classList.add('check');
       if (checkers.some((c) => c.piece.square === square)) cell.classList.add('checker');
+      if (path.includes(square)) cell.classList.add('check-path');
       // Terpaku: kalau bidak ini pindah dari garisnya, Raja termakan.
       if (!waiting() && pinnedSquares(state).includes(square)) cell.classList.add('pinned');
       if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
@@ -740,8 +742,6 @@ function render() {
       if (square === focused) cell.focus();
     }
   }
-
-  if (checked) drawCheckPath(boardEl, checkers.map((c) => c.piece.square), checked, flipped);
 
   byId('status').textContent = status();
   const reasons = state.winner ? why : checkers.map((c) => `${tr('Check by', 'Skak oleh')} ${threatText(c)}.`);
