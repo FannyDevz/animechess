@@ -9,10 +9,28 @@ export type { RoomState };
 
 export interface LobbyHandle {
   start(msg: { room: string; mode: Mode; hostColor: 'w' | 'b'; bans: string[] }): Promise<unknown>;
-  /** Tuan rumah mengabarkan ban list-nya ke tamu. */
-  announce(bans: string[]): void;
+  /** Mengganti kabar sendiri yang terlihat di lobi. */
+  announce(info: LobbyInfo): void;
   leave(): void;
 }
+
+/** Kabar tiap orang di lobi: tuan rumah membagikan pengaturannya, tamu tanda siapnya. */
+export interface LobbyInfo { bans?: unknown; color?: unknown; variant?: unknown; /** Pengaturan tuan rumah yang disetujui tamu (lihat settingsKey di menu.ts); kosong = belum siap. */ ready?: string }
+
+export interface LobbyPeers {
+  host: boolean;
+  guest: boolean;
+  /** Tanda siap tamu, belum dicocokkan dengan pengaturan tuan rumah. */
+  ready?: string;
+  /** Kursi tamu sudah ditempati orang lain. */
+  full: boolean;
+  /** Pengaturan tuan rumah, belum diperiksa. */
+  settings?: LobbyInfo;
+}
+
+/** Kursi tamu: penghuninya tetap selama masih ada, selain itu tamu pertama yang datang. */
+export const pickSeat = (current: string | null, guests: readonly string[]): string | null =>
+  current && guests.includes(current) ? current : guests[0] ?? null;
 
 const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
@@ -84,33 +102,44 @@ function createOnline(url: string, key: string) {
     moveCustom: (id: string, move: Action) => call({ action: 'move', id, token: tokenFor(id), move }),
 
     /**
-     * Lobi sebelum ruangan dibuat: tuan rumah dan tamu saling melihat lewat presence,
-     * lalu tuan rumah mengirim nomor ruangan setelah memilih sisi.
+     * Lobi sebelum ruangan dibuat: tuan rumah dan tamu saling melihat lewat presence. Tamu menandai dirinya siap,
+     * lalu tuan rumah membuat ruangan dan mengirim nomornya.
      */
     lobby(
       code: string,
       role: 'host' | 'guest',
-      bans: string[],
-      on: { onPeers(peers: { host: boolean; guest: boolean }, bans: unknown): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b'; bans?: unknown }): void },
+      info: LobbyInfo,
+      on: { onPeers(peers: LobbyPeers): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b'; bans?: unknown }): void },
     ): LobbyHandle {
       let joined = false;
-      const channel = client.channel(`lobby:${code}`, { config: { presence: { key: crypto.randomUUID() }, broadcast: { self: false } } });
+      let seat: string | null = null; // tamu yang menempati kursi; tuan rumah yang menentukan
+      const me = crypto.randomUUID();
+      const channel = client.channel(`lobby:${code}`, { config: { presence: { key: me }, broadcast: { self: false } } });
+      const track = () => void (joined && channel.track({ role, seat, ...info }));
       channel
         .on('presence', { event: 'sync' }, () => {
-          const peers = Object.values(channel.presenceState<{ role: string; bans?: unknown }>()).flat();
-          const host = peers.find((p) => p.role === 'host');
-          on.onPeers({ host: !!host, guest: peers.some((p) => p.role === 'guest') }, host?.bans);
+          const state = channel.presenceState<{ role: string; seat?: string | null } & LobbyInfo>();
+          const host = Object.values(state).flat().find((p) => p.role === 'host');
+          if (role === 'host') {
+            const next = pickSeat(seat, Object.keys(state).filter((k) => state[k][0]?.role === 'guest'));
+            if (next !== seat) {
+              seat = next;
+              track();
+            }
+          } else seat = host?.seat ?? null;
+          const guest = seat ? state[seat]?.at(-1) : undefined;
+          on.onPeers({ host: !!host, guest: !!guest, ready: guest?.ready, full: role === 'guest' && !!seat && seat !== me, settings: host });
         })
         .on('broadcast', { event: 'start' }, ({ payload }) => on.onStart(payload))
         .subscribe((status) => {
           joined = status === 'SUBSCRIBED';
-          if (joined) void channel.track({ role, bans });
+          track();
         });
       return {
         start: (msg) => channel.send({ type: 'broadcast', event: 'start', payload: msg }),
         announce(next) {
-          bans = next;
-          if (joined) void channel.track({ role, bans });
+          info = next;
+          track();
         },
         leave: () => void client.removeChannel(channel),
       };

@@ -1,10 +1,18 @@
 import { describe, expect, it } from 'vitest';
 import { handle, type Row } from '../supabase/functions/game/logic';
 import { memoryStore } from '../scripts/memory-store';
+import { pickSeat } from './online';
 
 const A = '11111111-1111-4111-8111-111111111111';
 const B = '22222222-2222-4222-8222-222222222222';
 const C = '33333333-3333-4333-8333-333333333333';
+
+it('kursi lobi: tamu pertama bertahan sampai ia pergi', () => {
+  expect(pickSeat(null, [])).toBeNull();
+  expect(pickSeat(null, ['a', 'b'])).toBe('a');
+  expect(pickSeat('b', ['a', 'b'])).toBe('b');
+  expect(pickSeat('b', ['a'])).toBe('a');
+});
 
 async function room() {
   const store = memoryStore();

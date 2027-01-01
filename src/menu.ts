@@ -5,10 +5,11 @@ import { home, stage } from './home';
 import { rarityTag } from './custom/rarity';
 import { bindTips, hideTip, tipFor } from './custom/tip';
 import { mountTopbar } from './topbar';
-import { banLimit, bansFrom, characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType, uniformLineup, type Variant } from './custom/characters';
+import { banLimit, bansFrom, characterOf, heroOf, ROLE_NAME, ROSTER, ROSTER_KINGS, ROSTER_PAWNS, shownAs, SLOT_FILES, type Hero, type Lineup, type PieceType, type SlotType, uniformLineup, variantFrom, type Variant } from './custom/characters';
 import { kingSheetOf, passiveName, sheetOf, type Sheet } from './custom/rules/describe';
 import { LEVELS } from './levels';
-import { online, type LobbyHandle } from './online';
+import { online, type LobbyHandle, type LobbyInfo, type LobbyPeers } from './online';
+import { playUi } from './custom/ui-sound';
 import { activeBans, loadPrefs, savePick, savePrefs, type Opponent } from './prefs';
 import { applyTheme } from './theme';
 import './style.css';
@@ -313,18 +314,52 @@ interface Lobby {
   role: 'host' | 'guest';
   code: string;
   mode: Mode;
-  peers: { host: boolean; guest: boolean };
+  peers: LobbyPeers;
   handle?: LobbyHandle;
   starting: boolean;
   error: string;
-  /** Ban list tuan rumah (dipakai tamu). */
+  /** Tanda siap milik tamu di layar ini. */
+  ready: boolean;
+  /** Pengaturan tuan rumah (dipakai tamu). */
   bans: string[];
+  variant: Variant;
+  hostColor: Color;
 }
 let lobby: Lobby | null = null;
 
 const gameUrl = (id: string, mode: Mode) => `/${mode}.html?room=${id}`;
 const inviteLink = (l: Lobby) => `${location.origin}/?lobby=${l.code}&mode=${l.mode}`;
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** Kode lobi tuan rumah tetap sama setelah halaman dimuat ulang, supaya link yang sudah dikirim tetap berlaku. */
+function hostCode(mode: Mode): string {
+  const saved = sessionStorage.getItem(`lobby:${mode}`);
+  const code = saved ?? Math.random().toString(36).slice(2, 10).padEnd(8, '0');
+  sessionStorage.setItem(`lobby:${mode}`, code);
+  return code;
+}
+
+/** Yang dibagikan layar ini ke lobi. */
+function lobbyInfo(l: Lobby): LobbyInfo {
+  if (l.role === 'guest') return { ready: l.ready ? settingsKey({ bans: l.bans, color: l.hostColor, variant: l.variant }) : '' };
+  const prefs = loadPrefs();
+  return { bans: activeBans(prefs), color: prefs.color, variant: prefs.variant };
+}
+
+const settingsKey = (s: LobbyInfo) => JSON.stringify([bansFrom(s.bans), s.color === 'b' ? 'b' : 'w', variantFrom(s.variant)]);
+
+/** Untuk tuan rumah: teman siap dengan pengaturan yang sekarang, bukan yang lama. */
+const friendReady = (l: Lobby) => l.peers.guest && l.peers.ready === settingsKey(lobbyInfo(l));
+
+/** Kabar untuk tuan rumah: bunyi, dan judul tab kalau ia sedang membuka halaman lain. */
+function notify(text: string) {
+  playUi('start');
+  if (document.hidden) document.title = `● ${text}`;
+}
+const PAGE_TITLE = tr('Anime Chess', 'Catur Anime');
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden) document.title = PAGE_TITLE;
+});
 
 function enterLobby(route: string) {
   leaveLobby();
@@ -334,24 +369,41 @@ function enterLobby(route: string) {
   if (!host && !guest) return;
   const mine: Lobby = {
     role: host ? 'host' : 'guest',
-    code: host ? Math.random().toString(36).slice(2, 10).padEnd(8, '0') : a,
+    code: host ? hostCode(a) : a,
     mode: (host ? a : b) as Mode,
-    peers: { host: host, guest: !host },
+    peers: { host: host, guest: !host, full: false },
+    ready: false,
+    variant: 'free',
+    hostColor: 'w',
     starting: false,
     error: '',
     bans: [],
   };
   lobby = mine;
   if (!online) return;
-  mine.handle = online.lobby(mine.code, mine.role, host ? activeBans(loadPrefs()) : [], {
-    onPeers(peers, bans) {
+  mine.handle = online.lobby(mine.code, mine.role, lobbyInfo(mine), {
+    onPeers(peers) {
+      const was = { guest: mine.peers.guest, ready: mine.role === 'host' && friendReady(mine) };
       mine.peers = peers;
-      mine.bans = bansFrom(bans);
+      if (mine.role === 'host') {
+        if (peers.guest && !was.guest) notify(tr('Your friend joined!', 'Teman sudah bergabung!'));
+        else if (friendReady(mine) && !was.ready) notify(tr('Your friend is ready!', 'Teman sudah siap!'));
+      } else if (peers.settings) {
+        const agreed = lobbyInfo(mine).ready;
+        mine.bans = bansFrom(peers.settings.bans);
+        mine.variant = variantFrom(peers.settings.variant);
+        mine.hostColor = peers.settings.color === 'b' ? 'b' : 'w';
+        // Aturan berubah setelah tamu siap: ia harus melihat dan menyetujuinya lagi.
+        if (mine.ready && agreed !== settingsKey(peers.settings)) {
+          setReady(mine, false);
+          mine.error = tr('The host changed the settings. Check them, then press Ready again.', 'Tuan rumah mengubah pengaturan. Periksa, lalu tekan Siap lagi.');
+        }
+      }
       if (lobby === mine) render();
     },
     // Hanya tamu yang menerima ini: tuan rumah sudah membuat ruangannya.
     onStart(msg) {
-      if (mine.role !== 'guest' || lobby !== mine || !UUID.test(String(msg.room)) || (msg.mode !== 'normal' && msg.mode !== 'custom')) return;
+      if (mine.role !== 'guest' || lobby !== mine || mine.peers.full || !UUID.test(String(msg.room)) || (msg.mode !== 'normal' && msg.mode !== 'custom')) return;
       const prefs = loadPrefs(bansFrom(msg.bans));
       const guestColor: Color = msg.hostColor === 'w' ? 'b' : 'w';
       // Susunan yang dipilih di lobi ikut ke ruangan, apa pun warna yang didapat.
@@ -360,6 +412,12 @@ function enterLobby(route: string) {
       location.assign(gameUrl(msg.room, msg.mode));
     },
   });
+}
+
+function setReady(l: Lobby, ready: boolean) {
+  l.ready = ready;
+  l.error = '';
+  l.handle?.announce(lobbyInfo(l));
 }
 
 function leaveLobby() {
@@ -380,8 +438,8 @@ function lobbyView() {
       ? `<p class="subtitle">${tr('Your heroes, from Queen to Pawn', 'Karakter Anda, dari Ratu sampai Pion')}</p>
          ${l.role === 'host'
            ? `<div class="setup">${variantPicker(prefs.variant)}${banPicker()}</div>`
-           : `<p class="subtitle">${tr('The host picks the variant. In "One per piece type", the hero of your first piece of each type is used.', 'Tuan rumah yang memilih varian. Di "Satu per jenis", yang dipakai karakter bidak pertama tiap jenis.')}</p>${bans.length ? `<p class="subtitle">${tr(`The host banned ${bans.length} heroes.`, `Tuan rumah melarang ${bans.length} karakter.`)}</p>` : ''}`}
-         ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : 'free', bans, l.role === 'host' && prefs.banOn && banning)}`
+           : `${bans.length ? `<p class="subtitle">${tr(`The host banned ${bans.length} heroes.`, `Tuan rumah melarang ${bans.length} karakter.`)}</p>` : ''}`}
+         ${picker(prefs.lineups[team], prefs.heroes[team], l.role === 'host' ? prefs.variant : l.variant, bans, l.role === 'host' && prefs.banOn && banning)}`
       : '';
   const colors = (['w', 'b'] as const)
     .map((c) => `<button type="button" data-color="${c}" aria-pressed="${c === prefs.color}">${c === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam')}</button>`)
@@ -395,25 +453,33 @@ function lobbyView() {
        ${heroes}`;
   } else if (l.role === 'host') {
     body = `<p role="status"><strong>${tr('Your friend joined!', 'Teman sudah bergabung!')}</strong></p>
+       <p class="subtitle">${friendReady(l) ? tr('Everyone is ready. You can start the game.', 'Semua sudah siap. Permainan bisa dimulai.') : tr('The game can start once your friend presses Ready.', 'Permainan bisa dimulai setelah teman menekan Siap.')}</p>
        <p class="subtitle">${tr('Your side', 'Sisi Anda')}</p>
        <div class="segmented">${colors}</div>
-       <button type="button" class="button primary" data-start="1" ${l.starting ? 'disabled' : ''}>${l.starting ? tr('Starting…', 'Memulai…') : tr('Start game', 'Mulai permainan')}</button>
+       <button type="button" class="button primary" data-start="1" ${l.starting || !friendReady(l) ? 'disabled' : ''}>${l.starting ? tr('Starting…', 'Memulai…') : friendReady(l) ? tr('Start game', 'Mulai permainan') : tr('Waiting for Ready', 'Menunggu teman siap')}</button>
        ${heroes}`;
   } else {
-    body = l.peers.host
-      ? `<p role="status" class="waiting">${tr('Connected. Waiting for the host to pick sides…', 'Tersambung. Menunggu tuan rumah memilih sisi…')}</p>${heroes}`
+    const variants: Record<Variant, string> = { basic: tr('Normal chess', 'Catur biasa'), role: tr('One per piece type', 'Satu per jenis'), free: tr('Every piece', 'Bebas per bidak') };
+    const rules = [l.hostColor === 'w' ? tr('You play Black', 'Anda Hitam') : tr('You play White', 'Anda Putih'), ...(l.mode === 'custom' ? [`${tr('Variant', 'Varian')}: ${variants[l.variant]}`] : [])].join(' · ');
+    body = l.peers.full
+      ? `<p role="status">${tr('This room already has two players. Ask the host for a new link.', 'Room ini sudah berisi dua pemain. Minta link baru ke tuan rumah.')}</p>`
+      : l.peers.host
+      ? `<p role="status" class="${l.ready ? 'waiting' : ''}">${l.ready ? tr('You are ready. Waiting for the host to start', 'Anda sudah siap. Menunggu tuan rumah memulai') : tr('Connected. Press Ready when you are done.', 'Tersambung. Tekan Siap kalau sudah selesai.')}</p>
+         <p class="subtitle">${rules}</p>
+         <button type="button" class="button${l.ready ? '' : ' primary'}" data-ready="1" aria-pressed="${l.ready}">${l.ready ? tr('Cancel ready', 'Batal siap') : tr('Ready', 'Siap')}</button>${heroes}`
       : `<p role="status" class="waiting">${tr('Looking for the host…', 'Mencari tuan rumah…')}</p>`;
   }
-  const seat = (here: boolean, name: string) => `<span class="${here ? 'here' : ''}">${name}<small>${here ? tr('In the lobby', 'Sudah di lobi') : tr('Not here yet', 'Belum datang')}</small></span>`;
+  const seat = (here: boolean, name: string, host: boolean, ready: boolean) => `<span class="${here ? 'here' : ''}${here && ready ? ' ready' : ''}">${name}<small>${
+    !here ? tr('Not here yet', 'Belum datang') : host ? tr('Room master', 'Pemilik room') : ready ? tr('✓ Ready', '✓ Siap') : tr('Joined, not ready yet', 'Sudah masuk, belum siap')}</small></span>`;
   const you = tr('You', 'Anda');
   const friend = tr('Your friend', 'Teman');
-  const seats = `<div class="panel-seats">${l.role === 'host' ? seat(true, you) + seat(l.peers.guest, friend) : seat(l.peers.host, friend) + seat(true, you)}</div>`;
-  return `${head}<section class="panel">${seats}${body}</section><p role="alert">${l.error}</p>`;
+  const seats = `<div class="panel-seats">${l.role === 'host' ? seat(true, you, true, false) + seat(l.peers.guest, friend, false, friendReady(l)) : seat(l.peers.host, friend, true, false) + seat(true, you, false, l.ready)}</div>`;
+  return `${head}<section class="panel">${l.peers.full ? '' : seats}${body}</section><p role="alert">${l.error}</p>`;
 }
 
 async function startLobbyGame() {
   const l = lobby;
-  if (!l?.handle || l.starting || !online) return;
+  if (!l?.handle || l.starting || !friendReady(l) || !online) return;
   l.starting = true;
   l.error = '';
   render();
@@ -423,6 +489,7 @@ async function startLobbyGame() {
     const state = await online.create(color, l.mode);
     savePrefs({ opponent: 'friend' });
     await l.handle.start({ room: state.id, mode: l.mode, hostColor: color, bans: activeBans(prefs) });
+    sessionStorage.removeItem(`lobby:${l.mode}`); // permainan berikutnya memakai link baru
     location.assign(gameUrl(state.id, l.mode));
   } catch (e) {
     l.error = (e as Error).message;
@@ -477,6 +544,7 @@ app.addEventListener('click', (event) => {
     return play(data.play);
   }
   if (data.start) return void startLobbyGame();
+  if (data.ready && lobby) setReady(lobby, !lobby.ready);
   if (data.copy) {
     const input = app.querySelector<HTMLInputElement>('#invite')!;
     input.select();
@@ -497,7 +565,6 @@ app.addEventListener('click', (event) => {
     const { bans } = loadPrefs();
     savePrefs({ bans: bans.includes(data.ban) ? bans.filter((id) => id !== data.ban) : bansFrom([...bans, data.ban]) });
   }
-  if (lobby?.role === 'host' && (data.banOn || data.ban)) lobby.handle?.announce(activeBans(loadPrefs()));
   if (data.team) {
     team = data.team as Color;
     slots = { p: 'all', n: 'all', b: 'all', r: 'all' };
@@ -513,6 +580,9 @@ app.addEventListener('click', (event) => {
     const [type, id] = data.choose.split(':');
     savePick(team, type as PieceType, id, isSlotType(type as PieceType) ? slots[type as SlotType] : 'all');
   }
+  if (lobby?.role === 'host' && (data.banOn || data.ban || data.color || data.variant)) lobby.handle?.announce(lobbyInfo(lobby));
+  // Susunan diubah setelah siap: tandai belum siap lagi.
+  if (lobby?.ready && data.choose) setReady(lobby, false);
   render();
   // Gambar ulang menghapus fokus; kembalikan ke tombol yang sama untuk pengguna keyboard.
   const [key] = Object.keys(data);
@@ -529,7 +599,7 @@ window.addEventListener('hashchange', () => {
 applyTheme();
 mountTopbar();
 document.documentElement.lang = lang;
-document.title = tr('Anime Chess', 'Catur Anime');
+document.title = PAGE_TITLE;
 // Link undangan lama mengarah ke "/?room=...".
 const query = new URLSearchParams(location.search);
 if (query.has('room')) location.replace(`/normal.html${location.search}`);
