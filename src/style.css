@@ -424,6 +424,12 @@ summary { cursor: pointer; }
 .checker { box-shadow: inset 0 0 0 4px #ff1744, inset 0 0 0 100px rgb(255 77 109 / 0.45); }
 #why { display: grid; gap: 5px; padding: 10px 14px 10px 30px; border: 1px solid #ff4d6d; border-radius: var(--r-sm); background: var(--surface); font-size: 0.92rem; line-height: 1.4; }
 #why[hidden] { display: none; }
+/* Saat skak: bidak yang bisa menolong diberi cincin kuning (warna "siap"), sisanya diredupkan. */
+.can::before { content: ''; position: absolute; inset: 1px; z-index: 1; border: 4px solid #ffd12e; border-radius: 50%; box-shadow: 0 0 0 2px var(--ink); pointer-events: none; animation: king-ready 1.2s ease-in-out infinite; }
+.idle > :is(.portrait, .piece) { opacity: 0.45; filter: grayscale(0.7); }
+#rescue { display: grid; gap: 6px; }
+#rescue[hidden] { display: none; }
+#rescue button { min-height: 44px; padding: 8px 12px; border-color: #ffd12e; font-size: 0.92rem; text-align: left; }
 @keyframes check-pulse { from { box-shadow: inset 0 0 0 3px #ff1744; } to { box-shadow: inset 0 0 0 7px #ff1744; } }
 .piece { font-size: calc(var(--board) / 8 * 0.8); line-height: 1; font-family: 'Segoe UI Symbol', 'Apple Symbols', 'Noto Sans Symbols2', serif; }
 .white { color: #fff; text-shadow: -1.5px 0 var(--ink), 1.5px 0 var(--ink), 0 -1.5px var(--ink), 0 1.5px var(--ink); }
@@ -627,7 +633,7 @@ main.catalog .tests button[aria-pressed='true'] { background: var(--text); color
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .band, .check, .waiting::after, dialog.confirm, .player-bar.spent meter, .king-bar.ready .king-meter i { animation: none; }
+  .band, .check, .can::before, .waiting::after, dialog.confirm, .player-bar.spent meter, .king-bar.ready .king-meter i { animation: none; }
   .waiting::after { content: '...'; }
   .energy-pop { animation-name: passive-fade; }
   .passive-proc { animation-name: passive-fade; }

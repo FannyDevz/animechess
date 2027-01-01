@@ -143,6 +143,8 @@ function render() {
   const king = checkedKing();
   const attackers = checkers();
   const path = king ? checkPath(attackers, king) : [];
+  // Saat skak, hanya bidak ini yang bisa menyelamatkan Raja.
+  const rescuers = king && game.turn() === player && !resignedBy && !game.isGameOver() ? new Set(game.moves({ verbose: true }).map((m) => m.from)) : null;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
 
   boardEl.replaceChildren();
@@ -161,6 +163,7 @@ function render() {
       if (square === king) cell.classList.add('check');
       if (attackers.includes(square)) cell.classList.add('checker');
       if (path.includes(square)) cell.classList.add('check-path');
+      if (rescuers && piece?.color === player) cell.classList.add(rescuers.has(square) ? 'can' : 'idle');
       if (piece) {
         const span = document.createElement('span');
         span.className = `piece ${piece.color === 'w' ? 'white' : 'black'}`;
@@ -183,6 +186,7 @@ function render() {
     const by = attackers.map((s) => `${NAMES[game.get(s)!.type]} ${s}`).join(' + ');
     if (game.isCheckmate()) status += ` ${tr('Mated by', 'Skakmat oleh')} ${by}.`;
     else status = status.replace(tr('Check!', 'Skak!'), `${tr('Check by', 'Skak oleh')} ${by}!`);
+    if (rescuers) status += ` ${selected && !rescuers.has(selected) ? tr('That piece cannot save the King. Pick a glowing one.', 'Bidak itu tidak bisa menyelamatkan Raja. Pilih yang menyala.') : tr('Pick a glowing piece.', 'Pilih bidak yang menyala.')}`;
   }
   byId('resign').hidden = Boolean(resignedBy) || game.isGameOver() || (isOnline && !room?.opponentJoined);
   byId('undo').hidden = byId('redo').hidden = isOnline;

@@ -12,6 +12,7 @@ import { BOT_LEVELS } from './bot';
 import { chooseDialog, confirmNewGame, confirmResign } from '../confirm';
 import { banner, cutIn, cutInMs } from './cutin';
 import { checkPath } from '../check-path';
+import { choicesOf, type Choice } from './rescue';
 import { chooseDead, deadChoices } from './donors';
 import { rarityTag } from './rarity';
 import { bindTips, hideTip, tipFor } from './tip';
@@ -434,6 +435,9 @@ function status(): string {
   if (botTurn()) return tr('Bot is thinking…', 'Bot sedang berpikir…');
   if (isOnline && state.turn !== myColor()) return tr("Friend's turn.", 'Giliran teman.');
   if (state.bonus) return tr('Extra move: pick an empty square, or skip.', 'Gerak tambahan: pilih petak kosong, atau lewati.');
+  const stuck = stuckText();
+  if (stuck) return stuck;
+  if (rescues.length) return tr('Your King is in check! Pick a glowing piece.', 'Raja terskak! Pilih bidak yang menyala.');
   return vsBot() || isOnline ? tr('Your turn.', 'Giliran Anda.') : tr(`${COLOR_NAME[state.turn]}'s turn.`, `Giliran ${COLOR_NAME[state.turn]}.`);
 }
 
@@ -580,6 +584,53 @@ function announceEnd() {
   else afterFx(1400, () => from === round && banner('mate', mated() ? 'CHECKMATE!' : 'VICTORY', mated() ? `${who} · ${bannerNames(threats(state, state.turn))}` : who, side));
 }
 
+/** Yang bisa menyelamatkan Raja; hanya diisi saat pemain di layar ini sedang diskak. */
+let rescues: Choice[] = [];
+
+function choiceText({ from, use, to }: Choice): string {
+  const piece = pieceAt(state, from)!;
+  const how = use === 'move' ? `${tr('move to', 'gerak ke')} ${to.join(', ')}`
+    : use === 'passive' ? tr('use its passive', 'pakai pasifnya')
+    : `${tr('use', 'pakai')} ${use === 'skill' ? skillName(piece) : attackName(piece, use)}`;
+  return `${labelOf(piece)}: ${how}`;
+}
+
+/** Daftar jalan keluar dari skak; mengetuk satu baris langsung memilih bidak dan jurusnya. */
+function rescueList() {
+  const box = byId('rescue');
+  box.hidden = !rescues.length;
+  box.replaceChildren(
+    Object.assign(document.createElement('strong'), { textContent: tr('Ways to save your King', 'Cara menyelamatkan Raja') }),
+    ...rescues.map((choice) => {
+      const button = Object.assign(document.createElement('button'), { type: 'button', textContent: choiceText(choice) });
+      button.addEventListener('click', () => {
+        select(choice.from);
+        usingSkill = choice.use !== 'move' && choice.use !== 'passive';
+        armedTier = typeof choice.use === 'number' ? choice.use : null;
+        render();
+        boardEl.querySelector<HTMLElement>(`[data-square="${choice.from}"]`)?.focus({ preventScroll: true });
+        showBoard();
+        void pickFallen();
+      });
+      return button;
+    }),
+  );
+}
+
+/** Kenapa bidak terpilih tidak punya petak tujuan; kosong kalau bisa bergerak. */
+function stuckText(): string {
+  const piece = selected ? pieceAt(state, selected) : undefined;
+  if (!piece) return '';
+  const actions = actionsFor(state, piece.square);
+  const name = labelOf(piece);
+  if (actions.some((a) => a.kind === 'move' && !tierOf(a))) return '';
+  if (actions.length) return tr(`${name} cannot move, but its skill can be used.`, `${name} tidak bisa bergerak, tetapi jurusnya bisa dipakai.`);
+  if (piece.frozen) return tr(`${name} is frozen.`, `${name} sedang beku.`);
+  if (rescues.length) return tr(`${name} cannot save the King. Pick a glowing piece.`, `${name} tidak bisa menyelamatkan Raja. Pilih bidak yang menyala.`);
+  if (pinnedSquares(state).includes(piece.square)) return tr(`${name} is pinned: moving it exposes the King.`, `${name} terpaku: kalau pindah, Raja termakan.`);
+  return tr(`${name} has no move right now.`, `${name} belum punya langkah.`);
+}
+
 let checkShown = ''; // skak yang sudah diumumkan
 
 /** Penyerang untuk pita, yang selalu berbahasa Inggris. */
@@ -685,6 +736,7 @@ function render() {
   const checkers = state.winner && !mated() ? [] : threats(state, state.turn);
   const checked = checkers.length ? state.pieces.find((p) => p.type === 'k' && p.color === state.turn)!.square : undefined;
   const path = checked ? checkPath(checkers.map((c) => c.piece.square), checked) : [];
+  rescues = checkers.length && !state.winner && !waiting() ? choicesOf(state) : [];
   announceCheck(checkers);
   const targets = new Set(options().map(nextSquare));
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
@@ -708,6 +760,7 @@ function render() {
       if (square === checked) cell.classList.add('check');
       if (checkers.some((c) => c.piece.square === square)) cell.classList.add('checker');
       if (path.includes(square)) cell.classList.add('check-path');
+      if (rescues.length && piece?.color === state.turn && !piece.wall) cell.classList.add(rescues.some((c) => c.from === square) ? 'can' : 'idle');
       // Terpaku: kalau bidak ini pindah dari garisnya, Raja termakan.
       if (!waiting() && pinnedSquares(state).includes(square)) cell.classList.add('pinned');
       if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
@@ -747,6 +800,7 @@ function render() {
   const reasons = state.winner ? why : checkers.map((c) => `${tr('Check by', 'Skak oleh')} ${threatText(c)}.`);
   byId('why').hidden = !reasons.length;
   byId('why').replaceChildren(...reasons.map((text) => Object.assign(document.createElement('li'), { textContent: text })));
+  rescueList();
   kingBar();
   byId('pass').hidden = !(state.bonus || state.sage?.before) || !!state.winner || waiting();
   for (const [id, stack] of [['undo', undos], ['redo', redos]] as const) {
