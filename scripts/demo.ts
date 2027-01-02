@@ -3,8 +3,10 @@
 // Akun baru yang masuk (Google atau email) langsung diberi riwayat dan teman juga.
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { WebSocket } from 'ws';
+import { Chess } from 'chess.js';
 import { createAccounts, type MemoryTables } from '../server/accounts.ts';
 import { createGameServer } from '../server/app.ts';
+import { advance, legalActions, newGame } from '../src/custom/engine.ts';
 import type { Mode } from '../supabase/functions/game/logic.ts';
 import { memoryStore } from './memory-store.ts';
 
@@ -90,14 +92,35 @@ const players = await Promise.all(NAMES.map(async (name, i) => {
 const [me, ...others] = players;
 const friends = others.slice(0, 12);
 
+/** Permainan acak yang sah, supaya riwayatnya bisa diputar ulang. */
+function sample(mode: Mode): { moves: string[]; winner?: 'w' | 'b' | 'draw' } {
+  const length = 10 + Math.floor(random() * 40);
+  if (mode === 'normal') {
+    const game = new Chess();
+    while (!game.isGameOver() && game.history().length < length) game.move(pick(game.moves()));
+    return { moves: game.history(), winner: game.isCheckmate() ? (game.turn() === 'w' ? 'b' : 'w') : game.isGameOver() ? 'draw' : undefined };
+  }
+  const moves: string[] = [];
+  let state = newGame();
+  while (!state.winner && moves.length < length) {
+    const action = pick(legalActions(state));
+    moves.push(JSON.stringify(action));
+    state = advance(state, action);
+  }
+  return { moves, winner: state.winner ?? undefined };
+}
+const samples = { normal: Array.from({ length: 12 }, () => sample('normal')), custom: Array.from({ length: 12 }, () => sample('custom')) };
+
 type Player = Pick<(typeof players)[number], 'id' | 'name' | 'skill'>;
 async function played(mode: Mode, white: Player, black: Player | null, at: number, rated: boolean) {
   const edge = 0.5 + (white.skill - (black?.skill ?? 0.5)) * 0.8;
   const roll = random();
-  const winner = roll < 0.08 ? 'draw' : random() < edge ? 'w' : 'b';
+  const { moves, winner: onBoard } = pick(samples[mode]);
+  const winner = onBoard ?? (roll < 0.08 ? 'draw' : random() < edge ? 'w' : 'b');
   const game = {
-    mode, white_hero: null, black_hero: null, white_hash: null, black_hash: null, moves: ['e2e4', 'e7e5'], at,
-    winner, ended_by: winner === 'draw' ? 'draw' : pick(['mate', 'mate', 'resign', 'time', 'left'] as const), rated: rated && !!black,
+    mode, white_hero: null, black_hero: null, white_hash: 'contoh-w', black_hash: 'contoh-b', moves, at,
+    winner, ended_by: onBoard === 'draw' || winner === 'draw' ? 'draw' : onBoard ? 'mate' : pick(['resign', 'resign', 'time', 'left'] as const), rated: rated && !!black,
+    white_elo: await store.ratingOf(white.id, mode), black_elo: black && (await store.ratingOf(black.id, mode)),
     white_user: white.id, white_name: white.name, black_user: black?.id ?? null, black_name: black?.name ?? null,
   } as unknown as Parameters<typeof store.create>[0];
   await store.settle((await store.create(game)).id);

@@ -11,7 +11,7 @@ const SHOW_MS = 1800;
 let timer = 0;
 
 /** `me` kosong untuk dua pemain di satu layar. Nama dan wajah diambil dari bilah pemain. */
-export function showResult(winner: Side | 'draw' | null, me: Side | null) {
+export function showResult(winner: Side | 'draw' | null, me: Side | null, online = false) {
   const box = document.getElementById('result') as HTMLDialogElement;
   const status = document.getElementById('status')!;
   const reason = status.textContent;
@@ -50,8 +50,8 @@ export function showResult(winner: Side | 'draw' | null, me: Side | null) {
   versus.append(seat(left), vs, seat(left === 'w' ? 'b' : 'w'));
   const again = document.createElement('button');
   again.type = 'button';
-  again.className = 'button primary big';
-  again.textContent = tr('Play again', 'Main lagi');
+  again.className = online ? 'button' : 'button primary big';
+  again.textContent = online ? tr('New opponent', 'Lawan lain') : tr('Play again', 'Main lagi');
   again.addEventListener('click', () => document.getElementById('new-game')!.click());
   const home = document.createElement('a');
   home.className = 'button cancel';
@@ -70,7 +70,11 @@ export function showResult(winner: Side | 'draw' | null, me: Side | null) {
   const more = document.createElement('div');
   more.className = 'result-more';
   more.append(look, home);
-  box.replaceChildren(title, why, versus, again, more);
+  // Teks dan keadaan tombolnya diisi match.ts; kliknya diteruskan ke tombol yang sama di samping papan.
+  const rematch = Object.assign(document.createElement('button'), { type: 'button', className: 'button primary big rematch' });
+  rematch.addEventListener('click', () => document.querySelector<HTMLButtonElement>('aside .rematch')!.click());
+  const note = Object.assign(document.createElement('p'), { id: 'rematch-note', role: 'status' });
+  box.replaceChildren(title, why, versus, ...(online ? [note, rematch] : []), again, more);
   // Pita akhir dan efek jurus diputar sampai habis; paling lama 8 detik.
   const latest = performance.now() + 8000;
   const open = () => {

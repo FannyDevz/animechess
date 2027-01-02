@@ -45,6 +45,7 @@ export function errorText(error: unknown): string {
     FRIEND_NOT_FOUND: tr('No player has that name. Check the spelling.', 'Tidak ada pemain dengan nama itu. Periksa ejaannya.'),
     FRIEND_SELF: tr('That is your own name.', 'Itu nama Anda sendiri.'),
     FRIEND_FULL: tr('One of you has too many friends or open requests.', 'Salah satu dari kalian sudah punya terlalu banyak teman atau permintaan.'),
+    FRIEND_BLOCKED: tr('You blocked this player. Unblock them first.', 'Anda memblokir pemain ini. Buka blokirnya dulu.'),
     FRIEND_AWAY: tr('Your friend just left or is in a game. Try again later.', 'Teman Anda baru saja pergi atau sedang bermain. Coba lagi nanti.'),
     SESSION_EXPIRED: tr('For safety, sign out, sign in again, then delete your account.', 'Demi keamanan, keluar dan masuk lagi, lalu hapus akun.'),
   };

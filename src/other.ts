@@ -49,6 +49,10 @@ const CHANGES: [date: string, title: string, items: string[]][] = [
     tr('Sign in with Google, pick your display name, and keep your games.', 'Masuk dengan Google, pilih nama tampil, dan simpan riwayat permainan.'),
     tr('Ranked games with separate ratings for Normal and Anime, plus a clock.', 'Permainan peringkat dengan nilai terpisah untuk Normal dan Anime, lengkap dengan jam.'),
     tr('Find an opponent, add friends, and join a room with a code.', 'Cari lawan, tambah teman, dan masuk room lewat kode.'),
+    tr('Offer a draw, ask for a rematch, and send short emotes in online games.', 'Tawarkan seri, ajak tanding ulang, dan kirim emote singkat di permainan online.'),
+    tr('Block or report a player.', 'Blokir atau laporkan pemain.'),
+    tr('Replay your past games move by move.', 'Putar ulang permainan lama Anda langkah demi langkah.'),
+    tr('A short tutorial for Anime mode.', 'Tutorial singkat untuk mode Anime.'),
     tr('Skills are now buttons under the board that say what they do and why they can or cannot be used.', 'Jurus kini berupa tombol di bawah papan, dengan penjelasan dan alasan bisa atau belum bisa dipakai.'),
     tr('Changing the language or reloading no longer throws away a game against the computer.', 'Ganti bahasa atau memuat ulang halaman tidak lagi membuang permainan lawan komputer.'),
   ]],
@@ -91,6 +95,7 @@ export const privacy = () => textPage(tr('Privacy', 'Privasi'), tr('What the gam
   [tr('When you sign in', 'Saat Anda masuk akun'), [
     tr('We store your email address, display name, friends, games, and ratings.', 'Kami menyimpan alamat email, nama tampil, daftar teman, permainan, dan nilai Anda.'),
     tr('With Google, we also store the Google account ID and sign-in tokens, but not your real name or photo.', 'Kalau lewat Google, ID akun Google dan token masuknya ikut disimpan, tetapi tidak nama asli atau foto Anda.'),
+    tr('We also store who you block and the reports you send. The other player is not told.', 'Pemain yang Anda blokir dan laporan yang Anda kirim ikut disimpan. Pemain itu tidak diberi tahu.'),
     tr('Each sign-in records an IP address and browser type, used for security.', 'Tiap kali masuk, alamat IP dan jenis browser dicatat untuk keamanan.'),
   ]],
   [tr('What others can see', 'Yang terlihat orang lain'), [

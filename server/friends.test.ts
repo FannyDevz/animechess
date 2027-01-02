@@ -63,12 +63,12 @@ describe.each([['memori', undefined], ...(database ? [['PostgreSQL', database] a
   it('meminta, menerima, saling meminta, menolak, dan menghapus', async () => {
     const [ana, budi, caca] = [await person('Ana'), await person('Budi'), await person('Caca')];
     expect((await ana.act('add', budi.name.toLowerCase())).status).toBe(200);
-    expect(await ana.list()).toEqual({ friends: [], incoming: [], outgoing: [budi.name] });
-    expect(await budi.list()).toEqual({ friends: [], incoming: [ana.name], outgoing: [] });
+    expect(await ana.list()).toEqual({ friends: [], incoming: [], outgoing: [budi.name], blocked: [] });
+    expect(await budi.list()).toEqual({ friends: [], incoming: [ana.name], outgoing: [], blocked: [] });
     await ana.act('add', budi.name); // mengulang tidak menerima sendiri
     expect((await ana.list()).friends).toEqual([]);
     await budi.act('add', ana.name);
-    expect(await ana.list()).toEqual({ friends: [{ name: budi.name, status: 'offline' }], incoming: [], outgoing: [] });
+    expect(await ana.list()).toEqual({ friends: [{ name: budi.name, status: 'offline' }], incoming: [], outgoing: [], blocked: [] });
     await Promise.all([ana.act('add', caca.name), caca.act('add', ana.name)]);
     expect((await ana.list()).friends).toHaveLength(2);
     await budi.act('remove', ana.name);
@@ -110,11 +110,49 @@ describe.each([['memori', undefined], ...(database ? [['PostgreSQL', database] a
     await vi.waitFor(async () => expect(await status()).toBe('offline'));
   });
 
+  it('memblokir memutus pertemanan, menahan permintaan diam-diam, dan bisa dibuka lagi', async () => {
+    const [ana, budi] = [await person('Ana'), await person('Budi')];
+    await ana.act('add', budi.name);
+    await budi.act('add', ana.name);
+    expect((await ana.act('block', budi.name)).status).toBe(200);
+    expect(await ana.list()).toEqual({ friends: [], incoming: [], outgoing: [], blocked: [budi.name] });
+    expect(await budi.list()).toEqual({ friends: [], incoming: [], outgoing: [], blocked: [] });
+    expect((await budi.act('add', ana.name)).status).toBe(200);
+    expect((await ana.list()).incoming).toEqual([]);
+    expect((await ana.act('add', budi.name)).body.code).toBe('FRIEND_BLOCKED');
+    await budi.act('unblock', ana.name); // bukan pemilik blokirnya
+    expect((await ana.list()).blocked).toEqual([budi.name]);
+    await ana.act('unblock', budi.name);
+    await budi.act('add', ana.name);
+    expect((await ana.list()).incoming).toEqual([budi.name]);
+  });
+
+  it('laporan: hanya alasan yang dikenal, dan dibatasi per hari', async () => {
+    const [ana, budi] = [await person('Ana'), await person('Budi')];
+    expect((await ana.act('report', budi.name, { reason: '<b>' })).status).toBe(400);
+    for (let i = 0; i < 10; i++) expect((await ana.act('report', budi.name, { reason: 'cheat', room: i ? 'rusak' : crypto.randomUUID() })).status).toBe(200);
+    expect((await ana.act('report', budi.name, { reason: 'cheat' })).status).toBe(429);
+  });
+
+  it('putar ulang hanya untuk pemain permainan itu, setelah selesai', async () => {
+    const [ana, budi, caca] = [await person('Ana'), await person('Budi'), await person('Caca')];
+    const tokens = [crypto.randomUUID(), crypto.randomUUID()];
+    const { id } = (await ana.send('/game', { action: 'create', color: 'b', token: tokens[0] })).body;
+    await budi.send('/game', { action: 'join', id, token: tokens[1] });
+    await budi.send('/game', { action: 'move', id, token: tokens[1], from: 'e2', to: 'e4' });
+    expect((await ana.send(`/replay/${id}`)).status).toBe(404);
+    await ana.send('/game', { action: 'resign', id, token: tokens[0] });
+    expect((await ana.send(`/replay/${id}`)).body).toMatchObject({ color: 'b', moves: ['e4'], ended: { winner: 'w', by: 'resign' } });
+    expect(JSON.stringify((await budi.send(`/replay/${id}`)).body)).not.toMatch(/hash|user/);
+    expect((await caca.send(`/replay/${id}`)).status).toBe(404);
+    expect((await ana.send('/replay/rusak')).status).toBe(404);
+  });
+
   it('akun yang dihapus hilang dari daftar teman', async () => {
     const [ana, budi] = [await person('Ana'), await person('Budi')];
     await ana.act('add', budi.name);
     await budi.act('add', ana.name);
     await ana.send('/auth/delete-user', {});
-    expect(await budi.list()).toEqual({ friends: [], incoming: [], outgoing: [] });
+    expect(await budi.list()).toEqual({ friends: [], incoming: [], outgoing: [], blocked: [] });
   });
 });

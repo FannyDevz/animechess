@@ -68,6 +68,12 @@ Untuk mencoba dua pemain di satu komputer, buka link undangan di jendela privat 
 - Pemain ditambahkan lewat nama tampil, yang unik tanpa membedakan huruf besar. Paling banyak 200 teman dan permintaan per pemain (`MAX_LINKS` di `server/friends.ts`).
 - Status online dan ajakan main lewat WebSocket `/live`. Ajakan hanya sampai kalau teman sedang membuka halaman selain permainan.
 
+Pemain bisa diblokir (tidak bertemu lagi, emote dan permintaannya tidak sampai) dan dilaporkan. Laporan hanya disimpan, belum ada halaman untuk melihatnya; baca langsung di database:
+
+```sql
+SELECT created_at, reporter, target, reason, game_id FROM reports ORDER BY created_at DESC;
+```
+
 ### Cari lawan
 
 - Pemain dipasangkan kalau mode, jam (`QUEUE_CLOCKS` di `src/clocks.ts`), dan jenis permainannya (Santai atau Peringkat) sama. Mode Anime selalu memakai varian bebas per bidak, tanpa ban list.

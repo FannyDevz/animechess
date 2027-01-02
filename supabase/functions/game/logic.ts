@@ -49,15 +49,24 @@ export interface Row {
   rated?: boolean | null;
   white_delta?: number | null;
   black_delta?: number | null;
+  /** Pemain yang menawarkan seri dan belum dijawab. */
+  draw_offer?: Seat | null;
+  /** Jumlah langkah saat seri terakhir ditawarkan. */
+  draw_ply?: number | null;
+  /** Pemain yang mengajak tanding ulang, dan ruangan barunya setelah disetujui. */
+  rematch?: Seat | null;
+  next_id?: string | null;
 }
 
 export interface Player { id: string; name: string }
 
 /** Permainan berperingkat antara dua orang yang sama, per 24 jam; mencegah menaikkan peringkat dengan akun sendiri. */
 export const MAX_PAIR_GAMES = 5;
+/** Langkah (kedua pihak dihitung) sebelum seri boleh ditawarkan lagi, supaya lawan tidak terus diganggu. */
+export const DRAW_WAIT = 10;
 
 export interface Store {
-  create(room: Omit<Row, 'id' | 'moves' | 'resigned' | 'version'>): Promise<Row>;
+  create(room: Omit<Row, 'id' | 'moves' | 'resigned' | 'version'> & { id?: string }): Promise<Row>;
   get(id: string): Promise<Row | null>;
   /** Hanya menyimpan kalau version masih sama; null berarti keduluan permintaan lain. */
   update(id: string, version: number, patch: Partial<Row>): Promise<Row | null>;
@@ -87,6 +96,11 @@ export interface RoomState {
   players?: Record<Seat, { name: string; rating: number; delta: number | null } | null>;
   /** Sisa waktu saat jawaban ini dibuat; tidak ada kalau ruangannya tanpa jam. */
   clock?: { w: number; b: number; running: Seat | null };
+  /** Tawaran seri yang belum dijawab, dan jumlah langkah saat tawaran berikutnya boleh dikirim. */
+  draw?: { offer: Seat | null; from: number };
+  rematch?: Seat | null;
+  /** Ruangan tanding ulang; tokennya sama dengan ruangan ini. */
+  next?: string | null;
   version: number;
 }
 
@@ -95,6 +109,8 @@ export interface Context {
   now: number;
   /** Benar kalau pemain itu sudah cukup lama terputus. */
   away(id: string, seat: Seat): boolean;
+  /** Benar kalau halaman permainannya sedang terbuka. */
+  here?(id: string, seat: Seat): boolean;
   /** Akun yang mengirim perintah ini. */
   user?: Player | null;
 }
@@ -169,10 +185,13 @@ const playersOf = (row: Row): RoomState['players'] => ({
   b: row.black_name ? { name: row.black_name, rating: row.black_elo ?? 0, delta: row.black_delta ?? null } : null,
 });
 
-const ok = (row: Row, color: Seat, changed: boolean, now: number): Result => ({
-  status: 200,
-  changed,
-  body: {
+const drawFrom = (row: Row) => (row.draw_ply == null ? 2 : row.draw_ply + DRAW_WAIT);
+
+const ok = (row: Row, color: Seat, changed: boolean, now: number): Result => ({ status: 200, changed, body: viewOf(row, color, now) });
+
+/** Ruangan seperti yang dilihat salah satu pemainnya; token tidak pernah ikut. */
+export function viewOf(row: Row, color: Seat, now: number): RoomState {
+  return {
     id: row.id,
     color,
     mode: row.mode,
@@ -188,9 +207,12 @@ const ok = (row: Row, color: Seat, changed: boolean, now: number): Result => ({
     ...(row.clock && {
       clock: { w: Math.max(0, timeLeft(row, 'w', now)), b: Math.max(0, timeLeft(row, 'b', now)), running: row.turn_at ? (row.turn ?? null) : null },
     }),
+    draw: { offer: row.draw_offer ?? null, from: drawFrom(row) },
+    rematch: row.rematch ?? null,
+    next: row.next_id ?? null,
     version: row.version,
-  },
-});
+  };
+}
 
 const HEROES: Hero[] = ['penyihir', 'bangkit', 'waktu'];
 
@@ -263,6 +285,29 @@ function isOver(row: Row): boolean {
   return game.isGameOver();
 }
 
+/** Permainan baru dengan pemain, susunan, dan pengaturan yang sama; warnanya ditukar. */
+async function openRematch(store: Store, row: Row, id: string, now: number) {
+  const { mode } = row;
+  const white = row.black_user ? { id: row.black_user, name: row.black_name! } : null;
+  const black = row.white_user ? { id: row.white_user, name: row.white_name! } : null;
+  const base = row.clock ? clockMs(row.clock).base : 0;
+  await store.create({
+    id,
+    mode,
+    variant: row.variant,
+    white_hero: row.black_hero,
+    black_hero: row.white_hero,
+    white_lineup: row.black_lineup,
+    black_lineup: row.white_lineup,
+    white_hash: row.black_hash,
+    black_hash: row.white_hash,
+    ...(await seatPlayer(store, 'w', mode, white)),
+    ...(await seatPlayer(store, 'b', mode, black)),
+    rated: !!row.rated && !!white && !!black && ((await store.pairGames?.(white.id, black.id)) ?? 0) < MAX_PAIR_GAMES,
+    ...(row.clock && { clock: row.clock, white_ms: base, black_ms: base, turn: 'w' as const, turn_at: now }),
+  });
+}
+
 export async function hashToken(token: string): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
   return Array.from(new Uint8Array(digest), (b) => b.toString(16).padStart(2, '0')).join('');
@@ -271,7 +316,7 @@ export async function hashToken(token: string): Promise<string> {
 const seatOf = (row: Row, hash: string): Seat | null =>
   row.white_hash === hash ? 'w' : row.black_hash === hash ? 'b' : null;
 
-export async function handle(input: unknown, store: Store, { now, away, user }: Context = { now: Date.now(), away: () => false }): Promise<Result> {
+export async function handle(input: unknown, store: Store, { now, away, here = () => true, user }: Context = { now: Date.now(), away: () => false }): Promise<Result> {
   const body = (input ?? {}) as Record<string, unknown>;
   const { action, token, id } = body;
   // Token dibuat di browser, jadi permintaan yang diulang tidak mengambil kursi kedua.
@@ -339,7 +384,33 @@ export async function handle(input: unknown, store: Store, { now, away, user }: 
     return stored ? ok(stored, seat, true, now) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
   }
 
+  if (action === 'draw' || action === 'decline') {
+    if (!row.white_hash || !row.black_hash) return fail(409, 'Menunggu teman bergabung.');
+    if (endingOf(row) || isOver(row)) return fail(409, 'Permainan sudah selesai.');
+    const offered = row.draw_offer === other(seat);
+    if (row.draw_offer === seat || (action === 'decline' && !offered)) return ok(row, seat, false, now);
+    if (!offered && row.moves.length < drawFrom(row)) return fail(409, 'Belum bisa menawarkan seri.');
+    const stored = await save(store, row, action === 'decline' ? { draw_offer: null }
+      : offered ? { draw_offer: null, ...finish(row, { winner: 'draw', by: 'draw' }, now) }
+      : { draw_offer: seat, draw_ply: row.moves.length });
+    return stored ? ok(stored, seat, true, now) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
+  }
+
+  if (action === 'rematch') {
+    if (!row.white_hash || !row.black_hash || !(endingOf(row) || isOver(row))) return fail(409, 'Permainan belum selesai.');
+    if (row.next_id || row.rematch === seat) return ok(row, seat, false, now);
+    if (!here(id, other(seat))) return fail(409, 'Lawan sudah pergi.');
+    // Nomornya dicatat lebih dulu, supaya dua persetujuan bersamaan tidak membuat dua permainan.
+    const next = row.rematch ? crypto.randomUUID() : null;
+    const stored = await save(store, row, next ? { next_id: next } : { rematch: seat });
+    if (!stored) return fail(409, 'Ruangan baru saja berubah, coba lagi.');
+    if (next) await openRematch(store, stored, next, now);
+    return ok(stored, seat, true, now);
+  }
+
   if (action === 'move') {
+    // Melangkah berarti menolak tawaran seri lawan.
+    const answer = row.draw_offer === other(seat) ? { draw_offer: null } : {};
     if (!row.white_hash || !row.black_hash) return fail(409, 'Menunggu teman bergabung.');
     if (endingOf(row)) return fail(409, 'Permainan sudah selesai.');
     if (row.mode === 'custom') {
@@ -347,6 +418,7 @@ export async function handle(input: unknown, store: Store, { now, away, user }: 
       if ('error' in result) return fail(result.status, result.error);
       const stored = await save(store, row, {
         moves: result.moves,
+        ...answer,
         ...(result.winner ? finish(row, { winner: result.winner, by: result.winner === 'draw' ? 'draw' : 'mate' }, now) : pressClock(row, seat, result.turn, now)),
       });
       return stored ? ok(stored, seat, true, now) : fail(409, 'Langkah keduluan, coba lagi.');
@@ -366,6 +438,7 @@ export async function handle(input: unknown, store: Store, { now, away, user }: 
     }
     const saved = await save(store, row, {
       moves: game.history(),
+      ...answer,
       ...(game.isGameOver() ? finish(row, game.isCheckmate() ? { winner: seat, by: 'mate' } : { winner: 'draw', by: 'draw' }, now) : pressClock(row, seat, other(seat), now)),
     });
     return saved ? ok(saved, seat, true, now) : fail(409, 'Langkah keduluan, coba lagi.');

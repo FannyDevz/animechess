@@ -119,7 +119,7 @@ describe.each(stores)('server online (%s)', (_name, open) => {
     localStorage.setItem('setup', JSON.stringify({ clock: '3+2' }));
     const room = await online.create('w');
     let seen: Away | undefined;
-    const stopAna = online.watch(room.id, () => {}, () => false, (msg) => (seen = msg));
+    const stopAna = online.watch(room.id, () => {}, () => false, { away: (msg) => (seen = msg) });
     await vi.waitFor(() => expect(seen).toMatchObject({ w: null, b: expect.any(Number), limit: 300 }));
     await new Promise((ok) => setTimeout(ok, 350)); // menunggu teman tidak dihitung
     const watchAsBudi = () => {
@@ -141,6 +141,30 @@ describe.each(stores)('server online (%s)', (_name, open) => {
     await new Promise((ok) => setTimeout(ok, 320));
     expect((await online.claim(room.id)).ended).toEqual({ winner: 'w', by: 'left' });
     stopAna();
+  });
+
+  it('emote: sampai ke lawan saja, dibatasi, dan penonton tidak bisa mengirim', async () => {
+    const room = await online.create('w');
+    const got = { ana: vi.fn(), budi: vi.fn() };
+    let ready: Away | undefined;
+    const sit = (who: 'ana' | 'budi') => online.watch(room.id, () => {}, () => false, { emote: got[who], away: (msg) => (ready = msg) });
+    const anaLine = sit('ana');
+    await vi.waitFor(() => expect(ready).toMatchObject({ w: null }));
+    as(budi);
+    await online.join(room.id);
+    const budiLine = sit('budi');
+    await vi.waitFor(() => expect(ready).toMatchObject({ w: null, b: null }));
+    as(browser());
+    const guest = online.watch(room.id, () => {}, () => false);
+    await new Promise((ok) => setTimeout(ok, 100));
+    guest.emote(1);
+    anaLine.emote(2);
+    anaLine.emote(3); // terlalu cepat
+    await vi.waitFor(() => expect(got.budi).toHaveBeenCalled());
+    await new Promise((ok) => setTimeout(ok, 100));
+    expect(got.budi.mock.calls).toEqual([['w', 2]]);
+    expect(got.ana).not.toHaveBeenCalled();
+    for (const stop of [anaLine, budiLine, guest]) stop();
   });
 
   it('masukan rusak, terlalu besar, atau alamat salah ditolak dengan rapi', async () => {

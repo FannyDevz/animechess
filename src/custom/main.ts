@@ -6,8 +6,9 @@ import { localizePage, wasReloaded } from '../i18n-dom';
 import { hideLoader } from '../loader';
 import { mountTopbar } from '../topbar';
 import { mountMusic } from './music';
+import { mountReplay } from '../replay';
 import { isEnded, showResult } from '../result';
-import { createMatch, endedText, ratingNote, seatNote } from '../match';
+import { createMatch, endedText, nameSeats, ratingNote, seatNote } from '../match';
 import { online, type RoomState } from '../online';
 import { activeBans, loadPrefs } from '../prefs';
 import '../style.css';
@@ -22,8 +23,9 @@ import { rarityTag } from './rarity';
 import { bindTips, hideTip, howToRead, tipFor } from './tip';
 import { playFx } from './fx';
 import { playSkillSfx } from './clips';
+import { mountTutorial } from './tutorial';
 import { ROSTER, characterOf, shownAs, type PieceType, heroOf, randomLineup } from './characters';
-import { actionsFor, apply, area, explainMate, threats, pinnedSquares, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State, type Threat } from './engine';
+import { actionsFor, advance, apply, area, explainMate, threats, pinnedSquares, attackOptions, attackerOf, confusedMove, formOf, ownForm, kingCooldown, kingRuleOf, legalActions, hasPassive, senses, MAX_ENERGY, newGame, nextAttack, pieceAt, type Action, type Color, type Piece, type State, type Threat } from './engine';
 import { kingSheetOf, passiveName, sheetOf } from './rules/describe';
 
 const GLYPHS: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -50,17 +52,20 @@ let worker: Worker | null = null;
 let botError = '';
 
 const invited = new URLSearchParams(location.search).get('room');
-const isOnline = Boolean(invited) || prefs.opponent === 'friend';
+const replayId = new URLSearchParams(location.search).get('replay');
+const teaching = new URLSearchParams(location.search).has('belajar');
+const isOnline = !teaching && (Boolean(invited || replayId) || prefs.opponent === 'friend');
 let room: RoomState | null = null;
-let sending = false; // aksi sedang dikirim ke server
+let sending = Boolean(replayId); // aksi sedang dikirim ke server; saat putar ulang papannya selalu terkunci
 let played: string[] = []; // aksi yang sudah ada di papan, sama bentuknya dengan di server
 let roomError = '';
+let line: ReturnType<NonNullable<typeof online>['watch']> | null = null;
 
-const vsBot = () => !isOnline && prefs.opponent !== 'local';
+const vsBot = () => !isOnline && !teaching && prefs.opponent !== 'local';
 const myColor = (): Color => room?.color ?? prefs.color;
 const botTurn = () => vsBot() && !state.winner && state.turn !== prefs.color;
 /** Benar kalau pemain di layar ini belum boleh menjalankan bidak. */
-const waiting = () => botTurn() || (isOnline && (!room?.opponentJoined || sending || state.turn !== myColor()));
+const waiting = () => botTurn() || (teaching && sending) || (isOnline && (!room?.opponentJoined || sending || state.turn !== myColor()));
 
 /** Aksi bidak terpilih yang cocok dengan mode (gerak/skill) dan petak yang sudah dipilih. */
 function options(): Action[] {
@@ -243,7 +248,36 @@ function run(action: Action) {
   render();
   if (!secret) animate(before, real, power, delay);
   if (room) void send(action);
-  else askBot();
+  else if (tutorial) {
+    sending = true;
+    render();
+    tutorial.acted(action, before, state);
+  } else askBot();
+}
+
+/** Menjalankan satu aksi tanpa pemain (putar ulang, balasan di tutorial) lengkap dengan efeknya. `end` dipanggil sebelum papan digambar. */
+function perform(action: Action, end?: () => void) {
+  const before = state;
+  const real = confusedMove(state, action);
+  const power = powerOf(real);
+  const delay = announce(real);
+  record(action);
+  end?.();
+  render();
+  animate(before, real, power, delay);
+}
+
+/** Papan dari posisi tertentu, tanpa sisa permainan sebelumnya. */
+function startFrom(next: State) {
+  document.querySelectorAll('.fx, .cutin, .energy-pop').forEach((el) => el.remove());
+  fxUntil = 0;
+  state = next;
+  [played, log, lastSquares, why] = [[], [], [], []];
+  early = null;
+  checkShown = '';
+  shownEnergy = {};
+  inspected = null;
+  select(null);
 }
 
 /** Tingkat serangan yang dipakai aksi ini (0–2), atau -1 untuk gerak biasa. */
@@ -410,7 +444,8 @@ function askBot() {
 
 /** Siapa yang melangkah, untuk bilah pemain; kosong kalau permainan tidak berjalan. */
 function turnNote(): string {
-  if (state.winner || botError || (isOnline && !room?.opponentJoined)) return '';
+  if (teaching) return sending ? '' : tr('Your turn.', 'Giliran Anda.');
+  if (replayId || state.winner || botError || (isOnline && !room?.opponentJoined)) return '';
   if (!vsBot() && !isOnline) return tr(`${COLOR_NAME[state.turn]}'s turn.`, `Giliran ${COLOR_NAME[state.turn]}.`);
   return turnText(state.turn, myColor(), isOnline ? 'friend' : 'bot');
 }
@@ -422,6 +457,7 @@ function status(): string {
     if (!room) return tr('Connecting…', 'Menyambungkan…');
     if (!room.opponentJoined) return tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
   }
+  if (replayId && !state.winner) return log.at(-1) ?? tr('Starting position', 'Posisi awal');
   if (early && early.by !== 'resign') return endedText(early, myColor());
   if (state.winner === 'draw') {
     return state.drawBy === 'repetition' ? tr('Draw: the same position appeared three times.', 'Seri: posisi yang sama muncul tiga kali.')
@@ -807,6 +843,7 @@ function render() {
       if (checkers.some((c) => c.piece.square === square)) cell.classList.add('checker');
       if (path.includes(square)) cell.classList.add('check-path');
       if (rescues.length && piece?.color === state.turn && !piece.wall) cell.classList.add(rescues.some((c) => c.from === square) ? 'can' : 'idle');
+      if (tutorial && !sending && !selected && tutorial.focus(square)) cell.classList.add('can');
       // Terpaku: kalau bidak ini pindah dari garisnya, Raja termakan.
       if (!waiting() && pinnedSquares(state).includes(square)) cell.classList.add('pinned');
       if (targets.has(square)) cell.classList.add(usingSkill && !armedCapture() ? 'aim' : piece ? 'capture' : 'target');
@@ -842,7 +879,7 @@ function render() {
     }
   }
 
-  byId('status').textContent = status() + ratingNote(room);
+  byId('status').textContent = status() + (replayId && !state.winner ? '' : ratingNote(room));
   showTurn(state.turn, turnNote());
   // "Giliran Anda" tidak perlu menemani kartu bidak di layar kecil.
   byId('status').classList.toggle('plain', !!selected && !usingSkill && !rescues.length && !state.bonus && !state.winner && !waiting() && !roomError && !botError);
@@ -856,10 +893,11 @@ function render() {
     byId(id).hidden = !vsBot();
     byId<HTMLButtonElement>(id).disabled = !stack.length;
   }
-  byId('resign').hidden = !!state.winner || (isOnline && !room?.opponentJoined);
-  byId('share').hidden = !room || room.opponentJoined;
+  byId('new-game').hidden = !!replayId || teaching;
+  byId('resign').hidden = !!replayId || teaching || !!state.winner || (isOnline && !room?.opponentJoined);
+  byId('share').hidden = !!replayId || !room || room.opponentJoined;
   if (room) byId<HTMLInputElement>('link').value = `${location.origin}${location.pathname}?room=${room.id}`;
-  if (isOnline) byId('summary').textContent = `${tr('Playing online', 'Main online')} · ${tr('You are', 'Anda')} ${COLOR_NAME[myColor()]}${room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : ''}`;
+  if (isOnline) byId('summary').textContent = `${replayId ? tr('Replay', 'Putar ulang') : tr('Playing online', 'Main online')} · ${tr('You are', 'Anda')} ${COLOR_NAME[myColor()]}${room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : ''}`;
   for (const color of ['w', 'b'] as const) {
     byId<HTMLMeterElement>(`energy-${color}`).value = state.energy[color];
     // Catur biasa tidak memakai energi.
@@ -888,7 +926,7 @@ function render() {
       : isOnline ? tr('(opponent)', '(lawan)')
       : '');
   }
-  showResult(state.winner ?? null, vsBot() || isOnline ? myColor() : null);
+  if (!replayId && !teaching) showResult(state.winner ?? null, vsBot() || isOnline ? myColor() : null, isOnline);
 
   const shown = inspected ? pieceAt(state, inspected) : undefined;
   byId('card').hidden = !shown;
@@ -930,7 +968,7 @@ let start: State; // papan di awal permainan
 const SAVED = 'game:custom';
 
 addEventListener('pagehide', () => {
-  if (isOnline || !played.length || isEnded()) return sessionStorage.removeItem(SAVED);
+  if (isOnline || teaching || !played.length || isEnded()) return sessionStorage.removeItem(SAVED);
   sessionStorage.setItem(SAVED, JSON.stringify({ setup: setupKey(), start, state, log, why, lastSquares, played }));
 });
 const setupKey = () => JSON.stringify([prefs.opponent, prefs.color, prefs.level, prefs.variant]);
@@ -1112,11 +1150,11 @@ function showRoom(next: RoomState) {
 /** Permainan yang diakhiri server: menyerah, waktu habis, atau lawan pergi. */
 function applyEnded({ ended }: RoomState) {
   // Pita pengumuman ditampilkan oleh render() lewat state.winner dan log.
-  if (!ended || ended.winner === 'draw' || state.winner) return;
+  if (!ended || state.winner) return;
   early = ended;
   state = { ...state, winner: ended.winner };
   const loser = COLOR_NAME[ended.winner === 'w' ? 'b' : 'w'];
-  log.push(ended.by === 'time' ? tr(`${loser} ran out of time.`, `Waktu ${loser} habis.`)
+  log.push(ended.winner === 'draw' ? endedText(ended, myColor()) : ended.by === 'time' ? tr(`${loser} ran out of time.`, `Waktu ${loser} habis.`)
     : ended.by === 'left' ? tr(`${loser} left the game.`, `${loser} meninggalkan permainan.`)
     : tr(`${loser} resigned.`, `${loser} menyerah.`));
 }
@@ -1132,7 +1170,7 @@ function settle(request: (id: string) => Promise<RoomState>) {
   );
 }
 
-const match = isOnline ? createMatch({ flag: () => void refresh(), claim: () => settle(online!.claim) }) : null;
+const match = isOnline && !replayId ? createMatch({ flag: () => void refresh(), settle, emote: (id) => line?.emote(id) }) : null;
 
 async function refresh() {
   if (!room || sending) return;
@@ -1164,6 +1202,43 @@ async function send(action: Action) {
   }
 }
 
+async function openReplay(id: string) {
+  try {
+    const game = await online!.replay(id);
+    room = game;
+    nameSeats(game);
+    const fresh = () => newGame({ ...game.heroes }, game.lineups, game.variant);
+    // Aturan jurus bisa berubah sejak permainan itu: putar sampai langkah terakhir yang masih sah.
+    const actions: Action[] = [];
+    let test = fresh();
+    try {
+      for (const saved of game.moves) {
+        test = advance(test, JSON.parse(saved) as Action);
+        actions.push(JSON.parse(saved) as Action);
+      }
+    } catch {
+      toast(tr('The skill rules changed after this game, so the rest cannot be replayed.', 'Aturan jurus sudah berubah sejak permainan ini, jadi sisanya tidak bisa diputar.'));
+    }
+    const finish = (n: number) => n === game.moves.length && applyEnded(game);
+    mountReplay(actions.length, (n, step) => {
+      if (step) {
+        document.querySelectorAll('.fx, .cutin').forEach((el) => el.remove());
+        fxUntil = 0;
+        perform(actions[n - 1], () => finish(n));
+        return Math.max(1500, fxUntil - performance.now());
+      }
+      startFrom(fresh());
+      actions.slice(0, n).forEach(record);
+      finish(n);
+      render();
+      return 1200;
+    });
+  } catch (e) {
+    roomError = (e as Error).message;
+    render();
+  }
+}
+
 async function connect() {
   try {
     const next = invited ? await online!.join(invited) : await online!.create(prefs.color, 'custom');
@@ -1172,7 +1247,7 @@ async function connect() {
     room = next;
     restart();
     showRoom(next);
-    online!.watch(next.id, () => void refresh(), () => !!state.winner, (msg) => match?.away(msg));
+    line = online!.watch(next.id, () => void refresh(), () => !!state.winner, match!);
   } catch (e) {
     roomError = (e as Error).message;
     render();
@@ -1212,6 +1287,16 @@ byId('summary').textContent = vsBot()
 localizePage();
 mountTopbar();
 mountMusic('custom');
-if (!resume()) restart();
-if (isOnline && online) void connect();
+const tutorial = teaching ? mountTutorial({
+  start(next) {
+    sending = false;
+    startFrom(next);
+    render();
+  },
+  reply: (action) => perform(action),
+}) : null;
+if (tutorial) tutorial.begin();
+else if (!resume()) restart();
+if (replayId && online) void openReplay(replayId);
+else if (isOnline && online) void connect();
 hideLoader();

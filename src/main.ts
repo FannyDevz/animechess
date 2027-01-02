@@ -11,9 +11,10 @@ import { confirmNewGame, confirmResign } from './confirm';
 import { banner } from './custom/cutin';
 import { createEngine } from './engine';
 import { LEVELS } from './levels';
-import { createMatch, endedText, ratingNote, seatNote } from './match';
+import { createMatch, endedText, nameSeats, ratingNote, seatNote } from './match';
 import { online, type RoomState } from './online';
 import { loadPrefs } from './prefs';
+import { mountReplay } from './replay';
 import { isEnded, showResult } from './result';
 import { showTurn, statusText, turnText } from './status';
 import { taken } from './taken';
@@ -37,7 +38,8 @@ const linkEl = byId<HTMLInputElement>('link');
 
 const prefs = loadPrefs();
 const invited = new URLSearchParams(location.search).get('room');
-const isOnline = Boolean(invited) || prefs.opponent === 'friend';
+const replayId = new URLSearchParams(location.search).get('replay');
+const isOnline = Boolean(invited || replayId) || prefs.opponent === 'friend';
 /** Dua pemain di satu layar: `player` mengikuti giliran, papan tetap dari sisi Putih. */
 const isLocal = !isOnline && prefs.opponent === 'local';
 const rivalKind = isOnline ? 'friend' : isLocal ? 'local' : 'bot';
@@ -53,8 +55,8 @@ let error = '';
 /** Selesai bukan lewat langkah: menyerah, waktu habis, atau lawan pergi. */
 let early: RoomState['ended'] = null;
 let room: RoomState | null = null;
-let stopWatching = () => {};
-let sending = false; // langkah sedang dikirim ke server
+let line: ReturnType<NonNullable<typeof online>['watch']> | null = null;
+let sending = Boolean(replayId); // langkah sedang dikirim ke server; saat putar ulang papannya selalu terkunci
 let redos: Move[][] = []; // langkah yang dibatalkan lewat Undo, per giliran pemain
 
 /** Undo/redo tidak ada di permainan online; setelah menyerah tidak bisa dibatalkan. */
@@ -121,7 +123,7 @@ const checkers = (): Square[] => {
   return king ? game.attackers(king, game.turn() === 'w' ? 'b' : 'w') : [];
 };
 
-const END_TITLE: Record<string, string> = { resign: 'RESIGNED', time: 'TIME OUT', left: 'OPPONENT LEFT' };
+const END_TITLE: Record<string, string> = { resign: 'RESIGNED', time: 'TIME OUT', left: 'OPPONENT LEFT', draw: 'DRAW' };
 
 /** Pita besar untuk skak, skakmat, dan seri. */
 function announceEvent() {
@@ -201,18 +203,21 @@ function render() {
     else status = status.replace(tr('Check!', 'Skak!'), `${tr('Check by', 'Skak oleh')} ${by}!`);
     if (rescuers) status += ` ${selected && !rescuers.has(selected) ? tr('That piece cannot save the King. Pick a glowing one.', 'Bidak itu tidak bisa menyelamatkan Raja. Pilih yang menyala.') : tr('Pick a glowing piece.', 'Pilih bidak yang menyala.')}`;
   }
-  byId('resign').hidden = Boolean(early) || game.isGameOver() || (isOnline && !room?.opponentJoined);
+  newGameEl.hidden = Boolean(replayId);
+  byId('resign').hidden = Boolean(replayId || early) || game.isGameOver() || (isOnline && !room?.opponentJoined);
   byId('undo').hidden = byId('redo').hidden = isOnline;
   byId<HTMLButtonElement>('undo').disabled = !canUndo();
   byId<HTMLButtonElement>('redo').disabled = !canRedo();
   if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
   else if (room && !room.opponentJoined) status = tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
-  statusEl.textContent = error || status + ratingNote(room);
-  const playing = !early && !game.isGameOver() && (!isOnline || !!room?.opponentJoined);
+  else if (replayId && !early && !game.isGameOver()) status = lastMove ? `${COLOR_NAME[game.turn() === 'w' ? 'b' : 'w']}: ${game.history().at(-1)}` : tr('Starting position', 'Posisi awal');
+  statusEl.textContent = error || status + (replayId && !early && !game.isGameOver() ? '' : ratingNote(room));
+  const playing = !replayId && !early && !game.isGameOver() && (!isOnline || !!room?.opponentJoined);
   showTurn(game.turn(), playing ? turnText(game.turn(), player, rivalKind) : '');
 
   const colorName = COLOR_NAME[isOnline ? player : prefs.color];
-  byId('summary').textContent = isOnline
+  byId('summary').textContent = replayId ? tr(`Replay · You were ${colorName}`, `Putar ulang · Anda ${colorName}`)
+    : isOnline
     ? tr(`Playing online · You are ${colorName}`, `Main online · Anda ${colorName}`) + (room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : '')
     : isLocal ? tr('2 players, 1 screen', '2 pemain 1 layar')
     : tr(`Bot level ${level.id} (${level.name}) · You are ${colorName}`, `Lawan bot level ${level.id} (${level.name}) · Anda ${colorName}`);
@@ -222,7 +227,7 @@ function render() {
     bar.classList.toggle('to-move', playing && game.turn() === color);
     byId(`who-${color}`).textContent = seatNote(room, color, isLocal ? '' : color === player ? tr('(you)', '(Anda)') : isOnline ? tr('(opponent)', '(lawan)') : '(bot)');
   }
-  showResult(early ? early.winner : game.isCheckmate() ? (game.turn() === 'w' ? 'b' : 'w') : game.isGameOver() ? 'draw' : null, isLocal ? null : player);
+  if (!replayId) showResult(early ? early.winner : game.isCheckmate() ? (game.turn() === 'w' ? 'b' : 'w') : game.isGameOver() ? 'draw' : null, isLocal ? null : player, isOnline);
   newGameEl.disabled = isOnline && !online;
   shareEl.hidden = !room || room.opponentJoined;
   document.querySelector<HTMLElement>('.credit')!.hidden = rivalKind !== 'bot';
@@ -373,8 +378,8 @@ function newGame() {
 const roomUrl = (id: string) => `${location.origin}${location.pathname}?room=${id}`;
 
 function leaveRoom() {
-  stopWatching();
-  stopWatching = () => {};
+  line?.();
+  line = null;
   room = null;
   match?.sync(null);
   sending = false;
@@ -386,10 +391,11 @@ function enterRoom(state: RoomState) {
   player = state.color;
   history.replaceState(null, '', roomUrl(state.id));
   showRoom(state);
-  stopWatching = online!.watch(state.id, () => void refresh(), () => !!early || game.isGameOver(), (msg) => match?.away(msg));
+  line = online!.watch(state.id, () => void refresh(), () => !!early || game.isGameOver(), match!);
 }
 
-const isEarly = (ended: RoomState['ended']) => !!ended && ['resign', 'time', 'left'].includes(ended.by);
+/** Seri tanpa posisi akhir di papan berarti disetujui kedua pemain. */
+const isEarly = (ended: RoomState['ended']) => !!ended && (['resign', 'time', 'left'].includes(ended.by) || (ended.by === 'draw' && !game.isGameOver()));
 
 /** Menyerah atau mengambil kemenangan: satu permintaan, lalu papan mengikuti jawaban server. */
 function settle(request: (id: string) => Promise<RoomState>) {
@@ -402,7 +408,7 @@ function settle(request: (id: string) => Promise<RoomState>) {
   );
 }
 
-const match = isOnline ? createMatch({ flag: () => void refresh(), claim: () => settle(online!.claim) }) : null;
+const match = isOnline && !replayId ? createMatch({ flag: () => void refresh(), settle, emote: (id) => line?.emote(id) }) : null;
 
 function showRoom(state: RoomState) {
   room = state;
@@ -474,6 +480,30 @@ async function openRoom(request: () => Promise<RoomState>) {
   }
 }
 
+async function openReplay(id: string) {
+  render();
+  try {
+    if (!online) return;
+    const state = await online.replay(id);
+    room = state;
+    player = state.color;
+    nameSeats(state);
+    mountReplay(state.moves.length, (n, step) => {
+      document.querySelector('.cutin')?.remove();
+      resetBoard();
+      announced = '';
+      for (const san of state.moves.slice(0, n)) lastMove = game.move(san);
+      heard = step ? n - 1 : n;
+      early = n === state.moves.length && isEarly(state.ended) ? state.ended : null;
+      render();
+      return 1200;
+    });
+  } catch (e) {
+    error = (e as Error).message;
+    render();
+  }
+}
+
 function createRoom() {
   if (online) void openRoom(() => online!.create(prefs.color));
 }
@@ -524,7 +554,8 @@ mountTopbar();
 mountMusic('normal');
 
 player = prefs.color;
-if (invited && online) void openRoom(() => online!.join(invited));
+if (replayId) void openReplay(replayId);
+else if (invited && online) void openRoom(() => online!.join(invited));
 else if (isOnline) render();
 else if (!resume()) newGame();
 hideLoader();

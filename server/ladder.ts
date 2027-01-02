@@ -16,7 +16,7 @@ export interface Standings {
   top: Standing[];
   /** Juga terisi sebelum permainan pertama (`games` 0) kalau nilai awalnya diimpor. */
   me: (Standing & { wins: number; losses: number; rank: number }) | null;
-  recent: { rival: string | null; result: 'win' | 'loss' | 'draw'; by: string; delta: number | null; at: number }[];
+  recent: { id: string; rival: string | null; result: 'win' | 'loss' | 'draw'; by: string; delta: number | null; at: number }[];
 }
 
 /** Bagian peringkat dari penyimpanan, di luar yang dipakai aturan ruangan. */

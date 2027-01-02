@@ -57,6 +57,22 @@ describe.each(stores)('peringkat (%s)', (_name, open) => {
     expect([await store.ratingOf!(budi.id, 'custom'), await store.ratingOf!(budi.id, 'normal')]).toEqual([1220, 1180]);
   });
 
+  it('tanding ulang tetap berperingkat, memakai nilai terbaru, sampai batas harian', async () => {
+    const [ana, budi] = [person('Ana'), person('Budi')];
+    const first = await play(ana, budi);
+    await first.open();
+    await first.go('b', 'resign');
+    await first.go('w', 'rematch');
+    const { next } = await first.go('b', 'rematch');
+    const row = (await store.get(next!))!;
+    expect(row).toMatchObject({ rated: true, clock: '3+2', white_ms: 180_000, turn: 'w', white_user: budi.id, white_elo: 1180, black_user: ana.id, black_elo: 1220 });
+    for (let i = 0; i < MAX_PAIR_GAMES - 2; i++) await play(ana, budi);
+    const last = await play(ana, budi);
+    await last.go('b', 'resign');
+    await last.go('b', 'rematch');
+    expect(await store.get((await last.go('w', 'rematch')).next!)).toMatchObject({ rated: false });
+  });
+
   it('tidak dihitung: tamu, lawan diri sendiri, tanpa jam, varian catur biasa, belum melangkah', async () => {
     const [ana, budi] = [person('Ana'), person('Budi')];
     expect((await play(ana, null)).joined.rated).toBe(false);

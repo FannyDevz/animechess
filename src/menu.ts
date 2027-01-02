@@ -92,6 +92,7 @@ function newGame() {
       ${online ? `<button type="button" data-sheet="code">${tr('Enter a room code', 'Masukkan kode room')}</button>` : ''}
       ${mode === 'custom' ? `<a class="button" href="#karakter/lokal">${tr('Two players, one screen', 'Dua pemain, satu layar')}</a>`
         : `<button type="button" class="button" data-opponent="local" data-mode="normal">${tr('Two players, one screen', 'Dua pemain, satu layar')}</button>`}
+      ${mode === 'custom' ? `<a class="button" href="/custom.html?belajar">${tr('Learn Anime mode', 'Belajar mode Anime')}</a>` : ''}
     </div>
     ${online ? `<div class="sticky"><button type="button" class="button primary big" data-seek="${mode}">${tr('Find an opponent', 'Cari lawan')}</button></div>` : ''}`;
 }

@@ -4,6 +4,7 @@ import { accountsAsked, accountsOn, escape, signedIn } from './account';
 import { lang, tr } from './i18n';
 import { MODE_NAME, type Mode } from './prefs';
 import { paged } from './pager';
+import { replayLink } from './replay';
 import { server } from './server-url';
 
 const PAGE = 10;
@@ -48,9 +49,10 @@ function past({ recent }: Standings): string {
       <td><b class="${g.result}">${RESULT[g.result]}</b><small>${g.result === 'draw' && g.by === 'draw' ? '' : ENDED[g.by] ?? ''}</small></td>
       <td class="who">${g.rival ? escape(g.rival) : tr('Guest', 'Tamu')}</td>
       <td class="num">${g.delta === null ? tr('casual', 'santai') : signed(g.delta)}</td>
-      <td class="num">${date.format(g.at)}</td></tr>`).join('');
+      <td class="num">${date.format(g.at)}</td>
+      <td>${replayLink(mode, g.id, g.rival ? escape(g.rival) : tr('Guest', 'Tamu'))}</td></tr>`).join('');
   return `<h3>${tr('Your last games', 'Permainan terakhir Anda')}</h3>
-    <table class="ranks"><thead><tr><th scope="col">${tr('Result', 'Hasil')}</th><th scope="col">${tr('Opponent', 'Lawan')}</th><th scope="col" class="num">${tr('Rating', 'Nilai')}</th><th scope="col" class="num">${tr('Date', 'Tanggal')}</th></tr></thead><tbody>${games}</tbody></table>${nav}`;
+    <table class="ranks"><thead><tr><th scope="col">${tr('Result', 'Hasil')}</th><th scope="col">${tr('Opponent', 'Lawan')}</th><th scope="col" class="num">${tr('Rating', 'Nilai')}</th><th scope="col" class="num">${tr('Date', 'Tanggal')}</th><th scope="col"><span class="only-read">${tr('Replay', 'Putar ulang')}</span></th></tr></thead><tbody>${games}</tbody></table>${nav}`;
 }
 
 function best({ top, me }: Standings): string {
@@ -104,7 +106,7 @@ function gamesHtml(limit: number): string {
   // Beranda hanya cuplikan; profil berhalaman.
   const { items, nav } = limit < PAGE ? { items: games.slice(0, limit), nav: '' } : paged('games', games, limit);
   if (!games.length) return `<p class="subtitle">${tr('No online games yet.', 'Belum ada permainan online.')}</p>`;
-  return `<ol class="past">${items.map((g) => `<li><span>${g.rival ? escape(g.rival) : tr('Guest', 'Tamu')}<small>${MODE_NAME[g.m]}, ${g.delta === null ? tr('casual', 'santai') : tr(`rating ${signed(g.delta)}`, `nilai ${signed(g.delta)}`)}</small></span><b class="${g.result}">${RESULT[g.result]}</b></li>`).join('')}</ol>${nav}`;
+  return `<ol class="past">${items.map((g) => `<li><span>${g.rival ? escape(g.rival) : tr('Guest', 'Tamu')}<small>${MODE_NAME[g.m]}, ${g.delta === null ? tr('casual', 'santai') : tr(`rating ${signed(g.delta)}`, `nilai ${signed(g.delta)}`)}</small></span><b class="${g.result}">${RESULT[g.result]}</b>${replayLink(g.m, g.id, g.rival ? escape(g.rival) : tr('Guest', 'Tamu'))}</li>`).join('')}</ol>${nav}`;
 }
 
 export const myRatings = () => `<div class="tiles" data-own="ratings">${ratingsHtml()}</div>`;

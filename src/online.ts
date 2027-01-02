@@ -53,6 +53,10 @@ const SERVER_TEXT: Record<string, string> = {
   'Menunggu teman bergabung.': 'Waiting for your friend to join.',
   'Permainan sudah selesai.': 'The game is over.',
   'Lawan masih tersambung.': 'Your opponent is still connected.',
+  'Belum bisa menawarkan seri.': 'You cannot offer a draw yet.',
+  'Permainan belum selesai.': 'The game is not over yet.',
+  'Permainan tidak ditemukan.': 'That game was not found. Sign in with the account that played it.',
+  'Lawan sudah pergi.': 'Your opponent has left.',
   'Bukan giliran Anda.': 'It is not your turn.',
   'Langkah tidak valid.': 'Invalid move.',
   'Langkah tidak sah.': 'Illegal move.',
@@ -104,8 +108,11 @@ export function connect(url: string, on: { open(): void; message(msg: Record<str
 export function createOnline(url: string) {
   const live = url.replace(/^http/, 'ws');
 
-  async function call(body: Record<string, unknown>): Promise<RoomState> {
-    const res = await fetch(`${url}/game`, { method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+  const call = (body: Record<string, unknown>) =>
+    ask('/game', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+
+  async function ask(path: string, init?: RequestInit): Promise<RoomState> {
+    const res = await fetch(url + path, { credentials: 'include', ...init }).catch(() => null);
     const data = await res?.json().catch(() => null);
     if (res?.ok && data) return data as RoomState;
     throw new Error(serverText(data?.error) ?? tr('Cannot reach the server.', 'Tidak bisa menghubungi server.'));
@@ -146,6 +153,16 @@ export function createOnline(url: string) {
 
     /** Mengambil kemenangan karena lawan sudah lama terputus. */
     claim: (id: string) => call({ action: 'claim', id, token: tokenFor(id) }),
+
+    /** Menawarkan seri, atau menerima tawaran lawan. */
+    draw: (id: string) => call({ action: 'draw', id, token: tokenFor(id) }),
+    decline: (id: string) => call({ action: 'decline', id, token: tokenFor(id) }),
+    /** Mengajak tanding ulang, atau menerima ajakan lawan. */
+    rematch: (id: string) => call({ action: 'rematch', id, token: tokenFor(id) }),
+    /** Kursi di ruangan tanding ulang memakai token yang sama. */
+    follow: (id: string, next: string) => localStorage.setItem(`room:${next}`, tokenFor(id)),
+    /** Permainan selesai milik akun ini, untuk diputar ulang. */
+    replay: (id: string) => ask(`/replay/${encodeURIComponent(id)}`),
 
     moveCustom: (id: string, move: Action) => call({ action: 'move', id, token: tokenFor(id), move }),
 
@@ -225,8 +242,8 @@ export function createOnline(url: string) {
       return () => line.close();
     },
 
-    /** Memanggil onChange saat ada kabar dari server, sampai `over()` benar. Mengembalikan fungsi untuk berhenti. */
-    watch(id: string, onChange: () => void, over: () => boolean, onAway?: (msg: Away) => void) {
+    /** Memanggil onChange saat ada kabar dari server, sampai `over()` benar. Mengembalikan fungsi untuk berhenti, yang juga bisa mengirim emote. */
+    watch(id: string, onChange: () => void, over: () => boolean, on: { away?(msg: Away): void; emote?(seat: 'w' | 'b', id: number): void } = {}) {
       let connected = false;
       let checked = Date.now();
       const check = () => {
@@ -240,17 +257,22 @@ export function createOnline(url: string) {
           line.send({ type: 'here', token: tokenFor(id) });
           onChange(); // kejar langkah yang terlewat saat tersambung ulang
         },
-        message: (msg) => (msg.type === 'away' ? onAway?.(msg as unknown as Away) : onChange()),
+        message(msg) {
+          if (msg.type === 'away') on.away?.(msg as unknown as Away);
+          else if (msg.type === 'emote') on.emote?.(msg.seat as 'w' | 'b', Number(msg.id));
+          else onChange();
+        },
         lost: () => void (connected = false),
       });
       // Cadangan: 8 detik saat WebSocket putus, selain itu 1 menit (kalau ada pesan hilang).
       const timer = setInterval(() => (!connected || Date.now() - checked >= 60_000) && check(), 8000);
       document.addEventListener('visibilitychange', check);
-      return () => {
+      const stop = () => {
         clearInterval(timer);
         document.removeEventListener('visibilitychange', check);
         line.close();
       };
+      return Object.assign(stop, { emote: (emote: number) => line.send({ type: 'emote', id: emote }) });
     },
   };
 }

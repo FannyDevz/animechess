@@ -25,6 +25,7 @@ function content() {
     ${soundSetting('music', tr('Music', 'Musik'))}
     ${soundSetting('sound', tr('Sound effects', 'Efek suara'))}
     ${soundSetting('board', tr('Moving board on the home page', 'Papan bergerak di beranda'))}
+    ${soundSetting('emote', tr('Emotes from opponents', 'Emote dari lawan'))}
     ${donateButton()}
     <p class="credit">${tr('Normal mode bot', 'Bot mode Normal')}: <a href="https://github.com/nmrugg/stockfish.js" target="_blank" rel="noopener">Stockfish.js</a> (<a href="/engine/Copying.txt" target="_blank">GPLv3</a>)</p>`;
 }

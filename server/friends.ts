@@ -1,8 +1,8 @@
 // Teman: permintaan, status online, dan ajakan main. Pemain saling dikenal lewat nama tampil, yang unik; id akun tidak pernah dikirim.
 import type { WebSocket } from 'ws';
-import type { Player } from '../supabase/functions/game/logic.ts';
+import { UUID, type Player } from '../supabase/functions/game/logic.ts';
 import type { Accounts } from './accounts.ts';
-import type { FriendList, FriendStore, Link, Status } from './friend-types.ts';
+import { REASONS, type FriendList, type FriendStore, type Link, type Reason, type Status } from './friend-types.ts';
 import { limiter } from './limit.ts';
 
 export const MAX_LINKS = 200;
@@ -16,6 +16,7 @@ export function createFriends(store: FriendStore, accounts: Accounts, graceMs = 
   const live = new Map<string, { sockets: Map<WebSocket, Status>; status: Status }>();
   const mayAsk = limiter(30, 3_600_000);
   const mayInvite = limiter(30, 600_000);
+  const mayReport = limiter(10, 86_400_000);
 
   const tell = (user: string, msg: object, only?: Status) => {
     let sent = false;
@@ -53,30 +54,47 @@ export function createFriends(store: FriendStore, accounts: Accounts, graceMs = 
     },
 
     async list(me: Player): Promise<FriendList> {
-      const links = await store.links(me.id);
-      const names = await accounts.namesOf(links.map((l) => l.id));
+      const [links, blocks] = await Promise.all([store.links(me.id), store.blocksOf(me.id)]);
+      const blocked = blocks.filter((b) => b.mine);
+      const names = await accounts.namesOf([...links, ...blocked].map((l) => l.id));
       const of = (link: Link) => links.filter((l) => l.link === link && names.has(l.id)).map(({ id }) => ({ id, name: names.get(id)! })).sort((a, b) => a.name.localeCompare(b.name));
       return {
         friends: of('friend').map(({ id, name }) => ({ name, status: live.get(id)?.status ?? 'offline' })),
         incoming: of('incoming').map((p) => p.name),
         outgoing: of('outgoing').map((p) => p.name),
+        blocked: blocked.flatMap(({ id }) => names.get(id) ?? []).sort((a, b) => a.localeCompare(b)),
       };
     },
 
     async act(input: unknown, me: Player): Promise<Reply> {
-      const { action, name, code, mode } = (input ?? {}) as Record<string, unknown>;
+      const { action, name, code, mode, reason, room } = (input ?? {}) as Record<string, unknown>;
       if (action === 'add' && !mayAsk(me.id)) return fail(429, '');
       const other = typeof name === 'string' ? await accounts.findByName(name) : null;
       if (!other) return fail(404, 'FRIEND_NOT_FOUND');
       if (other === me.id) return fail(400, 'FRIEND_SELF');
-      const links = await store.links(me.id);
+      if (action === 'report') {
+        if (!REASONS.includes(reason as Reason)) return fail(400, '');
+        if (!mayReport(me.id)) return fail(429, '');
+        await store.report({ reporter: me.id, target: other, reason: reason as Reason, game: typeof room === 'string' && UUID.test(room) ? room : null });
+        return { status: 200, body: { ok: true } };
+      }
+      const [links, blocks] = await Promise.all([store.links(me.id), store.blocksOf(me.id)]);
       const link = links.find((l) => l.id === other)?.link;
 
       if (action === 'add') {
+        const wall = blocks.filter((b) => b.id === other);
+        if (wall.some((b) => b.mine)) return fail(409, 'FRIEND_BLOCKED');
+        if (wall.length) return { status: 200, body: { ok: true } }; // yang diblokir tidak diberi tahu
         if (link === 'friend' || link === 'outgoing') return { status: 200, body: { ok: true } };
         // Batas berlaku untuk kedua pihak, supaya orang lain tidak bisa membanjiri satu pemain.
         if (!link && (links.length >= MAX_LINKS || (await store.links(other)).length >= MAX_LINKS)) return fail(409, 'FRIEND_FULL');
         await store.befriend(me.id, other);
+      } else if (action === 'block') {
+        if (blocks.filter((b) => b.mine).length >= MAX_LINKS) return fail(409, 'FRIEND_FULL');
+        await store.block(me.id, other);
+        await store.unfriend(me.id, other);
+      } else if (action === 'unblock') {
+        await store.unblock(me.id, other);
       } else if (action === 'remove') {
         await store.unfriend(me.id, other);
       } else if (action === 'invite') {

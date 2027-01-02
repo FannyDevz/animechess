@@ -25,8 +25,28 @@ const loader = {
     .replace('<body>', '<body><div id="loader" role="status" aria-label="Loading"><img src="/logo.png" alt="" width="96" height="96" /><i></i></div>'),
 };
 
+const SITE = 'https://anichess.fanny.dev';
+const INVITE = ['You are invited to a chess game', 'Open the link to take your seat. No account needed.'];
+/** Kartu yang tampil saat link dibagikan. Link room memakai kalimat undangan. */
+const CARDS: Record<string, string[]> = {
+  '/normal.html': INVITE,
+  '/custom.html': INVITE,
+  '/katalog.html': ['Anime Chess heroes', 'Read and try the skills of every hero.'],
+};
+const shareCard = {
+  name: 'share-card',
+  transformIndexHtml(html: string, { path }: { path: string }) {
+    const [title, text] = CARDS[path] ?? ['Anime Chess', 'Play normal chess, or a mode where every piece has its own skill. Against the computer, a friend, or players online.'];
+    const tags = { 'og:type': 'website', 'og:site_name': 'Anime Chess', 'og:title': title, 'og:description': text, 'og:url': SITE + path.replace('index.html', ''), 'og:image': `${SITE}/share.jpg`, 'og:image:width': '1200', 'og:image:height': '630', 'og:image:alt': 'Anime Chess logo next to a chess board' };
+    return html.replace('</head>', `<meta name="description" content="${text}" />
+    ${Object.entries(tags).map(([name, content]) => `<meta property="${name}" content="${content}" />`).join('\n    ')}
+    <meta name="twitter:card" content="summary_large_image" />
+  </head>`);
+  },
+};
+
 export default defineConfig({
-  plugins: [loader],
+  plugins: [loader, shareCard],
   // Lewat alamat yang sama dengan halamannya, supaya cookie akun terkirim dan HP di jaringan yang sama ikut bisa.
   server: { https, proxy: { '/server': { target: 'http://127.0.0.1:54321', ws: true } } },
   preview: { https },

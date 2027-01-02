@@ -68,6 +68,79 @@ describe('ruangan online', () => {
   });
 });
 
+describe('tawaran seri', () => {
+  const open = async () => {
+    const game = await room();
+    await game.send(B, 'join');
+    const moves = [['e2', 'e4'], ['e7', 'e5'], ['g1', 'f3'], ['b8', 'c6'], ['f3', 'g1'], ['c6', 'b8']];
+    let n = 0;
+    const go = async (count: number) => {
+      for (; count--; n++) {
+        const [from, to] = moves[n < 2 ? n : 2 + ((n - 2) % 4)];
+        expect((await game.send(n % 2 ? B : A, 'move', { from, to })).status).toBe(200);
+      }
+    };
+    return { ...game, go };
+  };
+
+  it('ditawarkan lalu diterima: seri; orang luar dan permainan selesai ditolak', async () => {
+    const { send, go } = await open();
+    expect((await send(A, 'draw')).status).toBe(409); // belum ada langkah
+    await go(2);
+    expect((await send(C, 'draw')).status).toBe(403);
+    expect((await send(A, 'draw')).body).toMatchObject({ draw: { offer: 'w' }, ended: null });
+    expect((await send(A, 'draw')).body).toMatchObject({ draw: { offer: 'w' }, ended: null }); // menawar dua kali tidak menerima sendiri
+    expect((await send(B, 'draw')).body).toMatchObject({ ended: { winner: 'draw', by: 'draw' } });
+    expect((await send(A, 'draw')).status).toBe(409);
+  });
+
+  it('ditolak lewat tombol atau langkah lawan, lalu ada jeda sebelum menawar lagi', async () => {
+    const { send, go } = await open();
+    await go(2);
+    await send(B, 'draw');
+    expect((await send(B, 'decline')).body).toMatchObject({ draw: { offer: 'b' } }); // tawaran sendiri tidak bisa ditolak
+    await go(1);
+    expect((await send(B, 'get')).body).toMatchObject({ draw: { offer: null, from: 12 } });
+    expect((await send(B, 'draw')).status).toBe(409);
+    expect((await send(A, 'draw')).status).toBe(409);
+    await send(A, 'decline');
+    await go(3); // posisi belum berulang tiga kali
+    expect((await send(A, 'draw')).status).toBe(409);
+  });
+});
+
+describe('tanding ulang', () => {
+  it('butuh persetujuan dua pihak; warna ditukar dan token lama tetap berlaku', async () => {
+    const { store, send } = await room();
+    await send(B, 'join');
+    expect((await send(A, 'rematch')).status).toBe(409); // belum selesai
+    await send(A, 'resign');
+    expect((await send(C, 'rematch')).status).toBe(403);
+    expect((await send(A, 'rematch')).body).toMatchObject({ rematch: 'w', next: null });
+    expect((await send(A, 'rematch')).body).toMatchObject({ next: null });
+    const accepted = await send(B, 'rematch');
+    const next = (accepted.body as { next: string }).next;
+    expect((await send(A, 'rematch')).body).toMatchObject({ next });
+    const of = (token: string) => handle({ action: 'get', id: next, token }, store);
+    expect((await of(A)).body).toMatchObject({ color: 'b', opponentJoined: true, moves: [], ended: null });
+    expect((await of(B)).body).toMatchObject({ color: 'w' });
+    expect((await of(C)).status).toBe(403);
+  });
+
+  it('dua persetujuan bersamaan hanya membuat satu permainan, dan lawan yang pergi tidak diajak', async () => {
+    const { store, id, send } = await room();
+    await send(B, 'join');
+    await send(B, 'resign');
+    const gone = await handle({ action: 'rematch', id, token: A }, store, { now: Date.now(), away: () => false, here: () => false });
+    expect(gone.status).toBe(409);
+    await send(A, 'rematch');
+    const both = await Promise.all([send(B, 'rematch'), send(B, 'rematch')]);
+    const { next } = (await send(A, 'get')).body as { next: string };
+    expect(next).toEqual(expect.any(String));
+    for (const r of both) if (r.status === 200) expect(r.body).toMatchObject({ next });
+  });
+});
+
 describe('ruangan online Custom', () => {
   async function custom() {
     const store = memoryStore();

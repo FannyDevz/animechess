@@ -11,7 +11,7 @@ export interface Seeker {
   user: string | null;
   token: string;
   since: number;
-  /** Akun yang sudah mencapai batas permainan peringkat hari ini dengan pemain ini. */
+  /** Akun yang tidak boleh jadi lawan: saling blokir, atau sudah mencapai batas permainan peringkat hari ini. */
   avoid: Set<string>;
 }
 
@@ -24,7 +24,7 @@ export function findPair<T extends Seeker>(line: readonly T[], now: number): [T,
     const gap = (b: T) => (a.rated ? Math.abs(a.rating - b.rating) : 0);
     const fits = line.slice(i + 1).filter((b) =>
       a.mode === b.mode && a.clock === b.clock && a.rated === b.rated && a.token !== b.token &&
-      !(a.user && a.user === b.user) && !(b.user && a.avoid.has(b.user)) && gap(b) <= maxGap(now - a.since));
+      !(a.user && a.user === b.user) && !(b.user && a.avoid.has(b.user)) && !(a.user && b.avoid.has(a.user)) && gap(b) <= maxGap(now - a.since));
     if (fits.length) return [a, fits.reduce((best, b) => (gap(b) < gap(best) ? b : best))];
   }
   return null;

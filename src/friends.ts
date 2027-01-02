@@ -1,7 +1,7 @@
 // Teman: daftar, permintaan, status online, dan ajakan main yang muncul di halaman mana pun selain permainan.
-import type { FriendList } from '../server/friend-types';
+import type { FriendList, Reason } from '../server/friend-types';
 import { accountsOn, call, errorText, escape, showRequests, signedIn, wasSignedIn } from './account';
-import { closeX, confirmDialog } from './confirm';
+import { chooseDialog, closeX, confirmDialog } from './confirm';
 import { playUi } from './custom/ui-sound';
 import { tr } from './i18n';
 import { connect, type Line } from './online';
@@ -36,7 +36,7 @@ export function paint() {
     }
     const focused = (document.activeElement as HTMLElement | null)?.closest<HTMLElement>('[data-friend]')?.dataset;
     const turned = (active as HTMLElement | null)?.dataset.turn && box.contains(active);
-    box.innerHTML = box.dataset.friends === 'invite' ? inviteHtml() : box.dataset.friends === 'requests' ? requestsHtml() : box.dataset.friends === 'sent' ? sentHtml() : listHtml();
+    box.innerHTML = box.dataset.friends === 'invite' ? inviteHtml() : box.dataset.friends === 'requests' ? requestsHtml() : box.dataset.friends === 'sent' ? sentHtml() : box.dataset.friends === 'blocked' ? blockedHtml() : listHtml();
     if (turned) box.querySelector<HTMLElement>('.pager button:not(:disabled)')?.focus({ preventScroll: true });
     if (focused && box.contains(document.activeElement) === false) {
       [...box.querySelectorAll<HTMLElement>('[data-friend]')].find((b) => b.dataset.friend === focused.friend && b.dataset.name === focused.name)?.focus();
@@ -98,6 +98,28 @@ function showInvite(from: string, code: string, mode: Mode) {
 
 const act = (action: string, name: string, more: object = {}) => call('/friends', { action, name, ...more });
 
+/** Melaporkan atau memblokir lawan; null kalau dibatalkan. `room`: permainan tempat kejadiannya. */
+export async function playerMenu(name: string, room: string): Promise<{ blocked: boolean; text: string } | null> {
+  const choice = await chooseDialog(name, tr('What do you want to do?', 'Apa yang ingin Anda lakukan?'), [
+    { value: 'report' as const, label: tr('Report', 'Laporkan'), detail: tr('Tell us what this player did wrong.', 'Beri tahu kami apa yang salah dari pemain ini.') },
+    { value: 'block' as const, label: tr('Block', 'Blokir'), detail: tr('You will not be paired again, and they cannot send you friend requests. Unblock on the Friends page.', 'Kalian tidak dipertemukan lagi, dan ia tidak bisa meminta berteman. Buka blokir di halaman Teman.') },
+  ]);
+  if (!choice) return null;
+  const reason = choice === 'report' && (await chooseDialog<Reason>(tr(`Report ${name}`, `Laporkan ${name}`), tr('Pick the closest reason.', 'Pilih alasan yang paling cocok.'), [
+    { value: 'cheat', label: tr('Cheating', 'Curang'), detail: tr('Uses a chess engine or help from someone else.', 'Memakai mesin catur atau bantuan orang lain.') },
+    { value: 'quit', label: tr('Stalling', 'Mengulur waktu'), detail: tr('Stops moving or leaves on purpose.', 'Sengaja diam atau meninggalkan permainan.') },
+    { value: 'name', label: tr('Offensive name', 'Nama tidak pantas'), detail: tr('Insults others or pretends to be someone.', 'Menghina atau menyamar sebagai orang lain.') },
+    { value: 'rude', label: tr('Annoying emotes', 'Emote mengganggu'), detail: tr('Sends emotes over and over.', 'Mengirim emote terus-menerus.') },
+  ]));
+  if (choice === 'report' && !reason) return null;
+  try {
+    await act(choice, name, { reason, room });
+    return choice === 'block' ? { blocked: true, text: tr(`${name} is blocked.`, `${name} diblokir.`) } : { blocked: false, text: tr('Report sent. Thank you.', 'Laporan terkirim. Terima kasih.') };
+  } catch (e) {
+    return { blocked: false, text: errorText(e) };
+  }
+}
+
 /** Mengirim ajakan ke room ini; mengembalikan kabar untuk ditampilkan. */
 export const invite = (name: string, code: string, mode: Mode): Promise<{ ok: boolean; text: string }> =>
   act('invite', name, { code, mode }).then(
@@ -120,7 +142,7 @@ function section(key: string, title: string, rows: string[], count = '') {
 
 function requestsHtml(): string {
   if (!list) return '';
-  return section('incoming', tr('Friend requests', 'Permintaan teman'), list.incoming.map((n) => row(n, '', button('add', n, tr('Accept', 'Terima'), 'primary') + button('remove', n, tr('Decline', 'Tolak')))));
+  return section('incoming', tr('Friend requests', 'Permintaan teman'), list.incoming.map((n) => row(n, '', button('add', n, tr('Accept', 'Terima'), 'primary') + button('remove', n, tr('Decline', 'Tolak')) + button('block', n, tr('Block', 'Blokir')))));
 }
 
 function listHtml(): string {
@@ -136,6 +158,10 @@ function listHtml(): string {
 
 function sentHtml(): string {
   return !list ? '' : section('outgoing', tr('Sent requests', 'Permintaan terkirim'), list.outgoing.map((n) => row(n, tr('Waiting for an answer', 'Menunggu jawaban'), button('remove', n, tr('Cancel', 'Batal'), 'cancel'))));
+}
+
+function blockedHtml(): string {
+  return !list ? '' : section('blocked', tr('Blocked players', 'Pemain diblokir'), list.blocked.map((n) => row(n, '', button('unblock', n, tr('Unblock', 'Buka blokir')))));
 }
 
 /** Menyaring daftar teman selagi nama diketik. */
@@ -174,6 +200,7 @@ export function friendsView(): string {
     <div data-friends="list">${listHtml()}</div>
     </div>
     <div data-friends="sent">${sentHtml()}</div>
+    <div data-friends="blocked">${blockedHtml()}</div>
     </div>`;
 }
 

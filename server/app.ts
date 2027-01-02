@@ -1,7 +1,7 @@
 // Server online: satu alamat HTTP untuk perintah ruangan, satu WebSocket untuk kabar langkah dan lobi.
 import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
-import { closeOverdue, handle, hashToken, MAX_PAIR_GAMES, UUID, type Mode, type Player, type Seat, type Store } from '../supabase/functions/game/logic.ts';
+import { closeOverdue, handle, hashToken, MAX_PAIR_GAMES, UUID, viewOf, type Mode, type Player, type Seat, type Store } from '../supabase/functions/game/logic.ts';
 import type { Accounts } from './accounts.ts';
 import { QUEUE_CLOCKS } from '../src/clocks.ts';
 import { findPair, type Seeker } from './queue.ts';
@@ -18,6 +18,7 @@ const CORS = {
 };
 const MAX_BODY = 16_384;
 const MAX_LOBBY = 8;
+const EMOTE_MS = 1500;
 const WS_PATH = /^\/(game|lobby|queue|live)\/([a-z0-9-]{6,36})$/;
 
 async function readBody(req: IncomingMessage): Promise<unknown> {
@@ -66,6 +67,8 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
   /** Yang sedang membuka tiap ruangan, dan sejak kapan tiap pemain tidak terlihat. */
   const rooms = new Map<string, { sockets: Map<WebSocket, Seat | null>; gone: Partial<Record<Seat, number>> }>();
   const away = (id: string, seat: Seat) => Date.now() - (rooms.get(id)?.gone[seat] ?? Infinity) >= awayMs;
+
+  const here = (id: string, seat: Seat) => [...(rooms.get(id)?.sockets.values() ?? [])].includes(seat);
 
   /** Pesannya hanya "ada perubahan"; pemain lalu mengambil data lewat POST /game. */
   function tellChanged(id: string) {
@@ -122,6 +125,18 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
         return send(500, { error: 'Server bermasalah.' });
       }
     }
+    const replay = /^\/replay\/([^/]+)$/.exec(path)?.[1];
+    if (req.method === 'GET' && replay && accounts) {
+      if (!mayCall(ip)) return send(429, { error: 'Terlalu banyak permintaan. Tunggu sebentar.' });
+      try {
+        const [user, row] = await Promise.all([accounts.userOf(req), UUID.test(replay) ? store.get(replay) : null]);
+        const seat = !user || !row?.winner ? null : row.white_user === user.id ? 'w' : row.black_user === user.id ? 'b' : null;
+        return seat ? send(200, viewOf(row!, seat, Date.now())) : send(404, { error: 'Permainan tidak ditemukan.' });
+      } catch (e) {
+        console.error(e);
+        return send(500, { error: 'Server bermasalah.' });
+      }
+    }
     if ((req.method === 'POST' || req.method === 'GET') && path === '/friends' && accounts && friends) {
       // GET tanpa Origin wajar untuk alamat yang sama; perintah selalu membawanya.
       if (!known && (origin || req.method === 'POST')) return send(403, { code: 'FORBIDDEN' });
@@ -158,7 +173,7 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
       const action = (body as { action?: unknown } | null)?.action;
       if (action === 'create' && !mayCreate(ip)) return send(429, { error: 'Terlalu banyak permintaan. Tunggu sebentar.' });
       const user = accounts && (action === 'create' || action === 'join') ? await accounts.userOf(req) : null;
-      const result = await handle(body, store, { now: Date.now(), away, user });
+      const result = await handle(body, store, { now: Date.now(), away, here, user });
       if (result.status === 200 && result.changed) {
         tellChanged(result.body.id);
         // Tamu baru masuk: waktu menunggunya tidak dihitung sebagai terputus.
@@ -180,9 +195,20 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
     rooms.set(id, room);
     room.sockets.set(ws, null);
     // Pemain memperkenalkan diri sekali dengan token kursinya.
-    ws.once('message', async (data) => {
+    let spoke = 0;
+    let introduced = false;
+    ws.on('message', async (data) => {
       try {
-        const { token } = JSON.parse(String(data)) as { token?: unknown };
+        const { type, token, id: emote } = JSON.parse(String(data)) as { type?: unknown; token?: unknown; id?: unknown };
+        const known = room.sockets.get(ws);
+        if (type === 'emote') {
+          if (!known || !Number.isInteger(emote) || Date.now() - spoke < EMOTE_MS) return;
+          spoke = Date.now();
+          for (const other of room.sockets.keys()) if (other !== ws) other.send(JSON.stringify({ type: 'emote', seat: known, id: emote }));
+          return;
+        }
+        if (introduced) return;
+        introduced = true;
         const [hash, row] = await Promise.all([hashToken(String(token)), store.get(id)]);
         const seat = row?.white_hash === hash ? 'w' : row?.black_hash === hash ? 'b' : null;
         if (!seat || !room.sockets.has(ws)) return;
@@ -311,7 +337,8 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
         const player = await playerOf(req);
         if (rated === true && !player) return refuse('Masuk akun dulu untuk bermain peringkat.');
         const rating = rated === true ? await store.ratingOf!(player!.id, mode) : 0;
-        wait({ ws, player, setup: { heroes, lineup }, mode, clock: clock as string, rated: rated === true, rating, user: player?.id ?? null, token, since: Date.now(), avoid: new Set() });
+        const blocks = player ? await store.blocksOf(player.id) : [];
+        wait({ ws, player, setup: { heroes, lineup }, mode, clock: clock as string, rated: rated === true, rating, user: player?.id ?? null, token, since: Date.now(), avoid: new Set(blocks.map((b) => b.id)) });
         pairUp();
       } catch (e) {
         console.error(e);

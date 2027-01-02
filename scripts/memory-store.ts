@@ -1,4 +1,4 @@
-import type { FriendStore } from '../server/friend-types.ts';
+import type { FriendStore, Report } from '../server/friend-types.ts';
 import { eloDelta, START_RATING, TOP, type Ladder } from '../server/ladder.ts';
 import type { Mode, Row, Store } from '../supabase/functions/game/logic.ts';
 
@@ -9,6 +9,8 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
   const rows = new Map<string, Row & { at: number }>();
   const ratings: Rating[] = [];
   let friends: { asker: string; target: string; accepted: boolean }[] = [];
+  let blocks: { owner: string; target: string }[] = [];
+  let reports: Report[] = [];
   const chesscom = new Map<number, string>(); // akun chess.com → pemain
   const find = (user: string, mode: Mode) => ratings.find((r) => r.user === user && r.mode === mode);
   const copy = (row: Row & { at: number }): Row => {
@@ -66,7 +68,7 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
         me: mine ? { name: mine.name, rating: mine.rating, games: mine.games, wins: mine.wins, losses: mine.losses, rank: list.filter((r) => r.rating > mine.rating).length + 1 } : null,
         recent: [...rows.values()].filter((g) => user && g.mode === mode && g.winner && (g.white_user === user || g.black_user === user)).sort((a, b) => b.at - a.at).slice(0, 100).map((g) => {
           const white = g.white_user === user;
-          return { rival: (white ? g.black_name : g.white_name) ?? null, result: g.winner === 'draw' ? 'draw' : (g.winner === 'w') === white ? 'win' : 'loss', by: g.ended_by!, delta: (white ? g.white_delta : g.black_delta) ?? null, at: g.at };
+          return { id: g.id, rival: (white ? g.black_name : g.white_name) ?? null, result: g.winner === 'draw' ? 'draw' : (g.winner === 'w') === white ? 'win' : 'loss', by: g.ended_by!, delta: (white ? g.white_delta : g.black_delta) ?? null, at: g.at };
         }),
       };
     },
@@ -90,11 +92,24 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
     async unfriend(a, b) {
       friends = friends.filter((f) => !(f.asker === a && f.target === b) && !(f.asker === b && f.target === a));
     },
+    blocksOf: async (user) =>
+      blocks.filter((b) => b.owner === user || b.target === user).map((b) => ({ id: b.owner === user ? b.target : b.owner, mine: b.owner === user })),
+    async block(owner, target) {
+      if (!blocks.some((b) => b.owner === owner && b.target === target)) blocks.push({ owner, target });
+    },
+    async unblock(owner, target) {
+      blocks = blocks.filter((b) => b.owner !== owner || b.target !== target);
+    },
+    async report(report) {
+      reports.push(report);
+    },
     async rename(user, name) {
       for (const r of ratings) if (r.user === user) r.name = name;
     },
     async forget(user) {
       friends = friends.filter((f) => f.asker !== user && f.target !== user);
+      blocks = blocks.filter((b) => b.owner !== user && b.target !== user);
+      reports = reports.filter((r) => r.reporter !== user && r.target !== user);
       for (const [id, owner] of chesscom) if (owner === user) chesscom.delete(id);
       for (const g of rows.values()) {
         if (g.white_user !== user && g.black_user !== user) continue;

@@ -88,6 +88,15 @@ it('pasangan yang sudah mencapai batas harian tidak dipertemukan lagi', async ()
   await e.match();
 });
 
+it('pemain yang saling blokir tidak dipertemukan, siapa pun yang memblokir', async () => {
+  await store.block('fifi', 'gani');
+  const [f, g] = [seek({ user: 'fifi' }), seek({ user: 'gani' })];
+  await quiet();
+  expect(f.got.mock.calls.length + g.got.mock.calls.length).toBe(0);
+  const h = seek({ user: 'hani' });
+  await h.match();
+});
+
 it('batal mencari keluar dari antrean; isian rusak ditolak', async () => {
   const gone = seek();
   await quiet();

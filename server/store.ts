@@ -35,7 +35,11 @@ alter table games
   add column if not exists black_elo integer,
   add column if not exists rated boolean not null default false,
   add column if not exists white_delta integer,
-  add column if not exists black_delta integer;
+  add column if not exists black_delta integer,
+  add column if not exists draw_offer text check (draw_offer in ('w', 'b')),
+  add column if not exists draw_ply integer,
+  add column if not exists rematch text check (rematch in ('w', 'b')),
+  add column if not exists next_id uuid;
 create index if not exists games_white_user on games (white_user, created_at) where white_user is not null;
 create index if not exists games_black_user on games (black_user, created_at) where black_user is not null;
 create index if not exists games_running on games (turn_at) where turn_at is not null;
@@ -64,10 +68,25 @@ create table if not exists friends (
 );
 create unique index if not exists friends_pair on friends (least(asker, target), greatest(asker, target));
 create index if not exists friends_target on friends (target);
+create table if not exists blocks (
+  owner text not null,
+  target text not null,
+  created_at timestamptz not null default now(),
+  primary key (owner, target)
+);
+create index if not exists blocks_target on blocks (target);
+create table if not exists reports (
+  id bigint generated always as identity primary key,
+  reporter text not null,
+  target text not null,
+  reason text not null,
+  game_id uuid,
+  created_at timestamptz not null default now()
+);
 create index if not exists ratings_top on ratings (mode, rating desc)`;
 
 const COLUMNS = 'id, mode, moves, white_hash, black_hash, white_hero, black_hero, white_lineup, black_lineup, variant, resigned, version, clock, white_ms, black_ms, turn, turn_at, winner, ended_by, ' +
-  'white_user, black_user, white_name, black_name, white_elo, black_elo, rated, white_delta, black_delta';
+  'white_user, black_user, white_name, black_name, white_elo, black_elo, rated, white_delta, black_delta, draw_offer, draw_ply, rematch, next_id';
 
 export async function pgStore(connectionString: string): Promise<Store & Ladder & FriendStore & { close(): Promise<void> }> {
   const db = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
@@ -141,7 +160,7 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
         `select name, rating, games, wins, losses, (select count(*)::int + 1 from ratings o where o.mode = r.mode and o.games > 0 and o.rating > r.rating) as rank
          from ratings r where user_id = $1 and mode = $2`, [user, mode]);
       const recent = db.query(
-        `select case when white_user = $1 then black_name else white_name end as rival,
+        `select id, case when white_user = $1 then black_name else white_name end as rival,
            case when winner = 'draw' then 'draw' when (winner = 'w') = (white_user = $1) then 'win' else 'loss' end as result,
            ended_by as by, case when white_user = $1 then white_delta else black_delta end as delta, (extract(epoch from created_at) * 1000)::float8 as at
          from games where (white_user = $1 or black_user = $1) and mode = $2 and winner is not null order by created_at desc limit 100`, [user, mode]);
@@ -177,6 +196,19 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
     async unfriend(a, b) {
       await db.query('delete from friends where (asker = $1 and target = $2) or (asker = $2 and target = $1)', [a, b]);
     },
+    async blocksOf(user) {
+      const { rows } = await db.query('select case when owner = $1 then target else owner end as id, owner = $1 as mine from blocks where owner = $1 or target = $1', [user]);
+      return rows as { id: string; mine: boolean }[];
+    },
+    async block(owner, target) {
+      await db.query('insert into blocks (owner, target) values ($1, $2) on conflict do nothing', [owner, target]);
+    },
+    async unblock(owner, target) {
+      await db.query('delete from blocks where owner = $1 and target = $2', [owner, target]);
+    },
+    async report({ reporter, target, reason, game }) {
+      await db.query('insert into reports (reporter, target, reason, game_id) values ($1, $2, $3, $4)', [reporter, target, reason, game]);
+    },
     async rename(user, name) {
       await db.query('update ratings set name = $2 where user_id = $1', [user, name]);
     },
@@ -187,6 +219,8 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
       await db.query('delete from ratings where user_id = $1', [user]);
       await db.query('delete from chesscom where user_id = $1', [user]);
       await db.query('delete from friends where asker = $1 or target = $1', [user]);
+      await db.query('delete from blocks where owner = $1 or target = $1', [user]);
+      await db.query('delete from reports where reporter = $1 or target = $1', [user]);
     },
     async overdue(now) {
       const { rows } = await db.query(
