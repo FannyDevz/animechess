@@ -80,6 +80,15 @@ function notice(className: string, ...buttons: HTMLElement[]) {
   return { box, say: (message: string) => void (text.textContent !== message && (text.textContent = message)) };
 }
 
+/** Menggambar jam satu pemain di bilahnya. */
+export function paintClock(seat: Seat, left: number, running: boolean) {
+  const el = document.getElementById(`clock-${seat}`)!;
+  el.hidden = false;
+  el.textContent = clockText(left);
+  el.classList.toggle('running', running);
+  el.classList.toggle('low', running && left < 20_000);
+}
+
 /** `flag`: waktu di layar habis, tanyakan hasilnya ke server. `settle`: kirim perintah, lalu papan mengikuti jawabannya. */
 export function createMatch(on: { flag(): void; settle(request: (id: string) => Promise<RoomState>): void; emote(id: number): void }) {
   let room: RoomState | null = null;
@@ -170,14 +179,13 @@ export function createMatch(on: { flag(): void; settle(request: (id: string) => 
     const now = Date.now();
     nameSeats(room);
     for (const seat of SEATS) {
-      const el = document.getElementById(`clock-${seat}`)!;
-      el.hidden = !room?.clock;
-      if (!room?.clock) continue;
+      if (!room?.clock) {
+        document.getElementById(`clock-${seat}`)!.hidden = true;
+        continue;
+      }
       const running = room.clock.running === seat;
       const left = room.clock[seat] - (running ? now - synced : 0);
-      el.textContent = clockText(left);
-      el.classList.toggle('running', running);
-      el.classList.toggle('low', running && left < 20_000);
+      paintClock(seat, left, running);
       if (running && left <= 0 && now - asked > 2000) {
         asked = now;
         on.flag();

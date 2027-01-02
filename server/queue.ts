@@ -15,6 +15,9 @@ export interface Seeker {
   avoid: Set<string>;
 }
 
+/** Level bot (1 sampai 5) yang sepadan dengan nilai pemain. Nilai awal 1200 mendapat level Sedang. */
+export const botLevel = (rating: number) => 1 + [900, 1100, 1400, 1700].filter((limit) => rating >= limit).length;
+
 /** Selisih nilai yang masih diterima: 100 di awal, melebar 15 per detik, dan bebas setelah satu menit. */
 export const maxGap = (waitedMs: number) => (waitedMs >= 60_000 ? Infinity : 100 + (waitedMs / 1000) * 15);
 

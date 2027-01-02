@@ -91,7 +91,7 @@ export interface RosterKing {
 
 export const ROSTER_PAWNS: RosterPawn[] = [
   {
-    id: 'naruto', piece: 'p', name: 'Naruto Uzumaki', anime: 'Naruto', role: 'attacker',
+    id: 'naruto', piece: 'p', name: 'Naruto Uzumaki', anime: 'NRT', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Rasengan — capture the target.', 'Rasengan — tangkap target.'),
@@ -112,7 +112,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'tanjiro', piece: 'p', name: 'Tanjiro Kamado', anime: 'Demon Slayer', role: 'attacker',
+    id: 'tanjiro', piece: 'p', name: 'Tanjiro Kamado', anime: 'DSL', role: 'attacker',
     movement: tr('May also capture sideways (left/right).', 'Boleh menangkap ke samping kiri/kanan (selain serong depan).'),
     attacks: [
       tr('Water Surface — capture the target.', 'Water Surface — tangkap target.'),
@@ -133,7 +133,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'deku', piece: 'p', name: 'Izuku Midoriya', anime: 'My Hero Academia', role: 'attacker',
+    id: 'deku', piece: 'p', name: 'Izuku Midoriya', anime: 'MHA', role: 'attacker',
     movement: tr('Full Cowl: may advance 2 squares when not capturing.', 'Full Cowl: boleh maju 2 petak jika tidak menangkap.'),
     attacks: [
       tr('Full Cowl — capture the target.', 'Full Cowl — tangkap target.'),
@@ -154,7 +154,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'anya', piece: 'p', name: 'Anya Forger', anime: 'Spy x Family', role: 'support',
+    id: 'anya', piece: 'p', name: 'Anya Forger', anime: 'SXF', role: 'support',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Little Kick — capture the target.', 'Tendangan Kecil — tangkap target.'),
@@ -175,7 +175,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'gon', piece: 'p', name: 'Gon Freecss', anime: 'Hunter x Hunter', role: 'attacker',
+    id: 'gon', piece: 'p', name: 'Gon Freecss', anime: 'HXH', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Fishing Rod — capture the target.', 'Fishing Rod — tangkap target.'),
@@ -196,7 +196,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'yuji', piece: 'p', name: 'Yuji Itadori', anime: 'Jujutsu Kaisen', role: 'attacker',
+    id: 'yuji', piece: 'p', name: 'Yuji Itadori', anime: 'JJK', role: 'attacker',
     movement: tr('Standard Pawn; may also move 1 square sideways.', 'Standar Pion; boleh bergerak 1 petak ke samping.'),
     attacks: [
       tr('Divergent Fist — capture the target.', 'Divergent Fist — tangkap target.'),
@@ -217,7 +217,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'ichigo', piece: 'p', name: 'Ichigo Kurosaki', anime: 'Bleach', role: 'attacker',
+    id: 'ichigo', piece: 'p', name: 'Ichigo Kurosaki', anime: 'BLC', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Zangetsu — capture the target.', 'Zangetsu — tangkap target.'),
@@ -238,7 +238,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'asta', piece: 'p', name: 'Asta', anime: 'Black Clover', role: 'attacker',
+    id: 'asta', piece: 'p', name: 'Asta', anime: 'BCV', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Demon-Slayer Sword — capture the target.', 'Demon-Slayer Sword — tangkap target.'),
@@ -259,7 +259,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'denji', piece: 'p', name: 'Denji', anime: 'Chainsaw Man', role: 'attacker',
+    id: 'denji', piece: 'p', name: 'Denji', anime: 'CSM', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Rev Rev — capture the target.', 'Rev Rev — tangkap target.'),
@@ -280,7 +280,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'natsu', piece: 'p', name: 'Natsu Dragneel', anime: 'Fairy Tail', role: 'attacker',
+    id: 'natsu', piece: 'p', name: 'Natsu Dragneel', anime: 'FTL', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Fire Dragon\'s Fist — capture the target.', 'Tinju Naga Api — tangkap target.'),
@@ -301,7 +301,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'armin', piece: 'p', name: 'Armin Arlert', anime: 'Attack on Titan', role: 'controller',
+    id: 'armin', piece: 'p', name: 'Armin Arlert', anime: 'AOT', role: 'controller',
     movement: tr('May step back 1 square (without capturing).', 'Boleh mundur 1 petak (bukan menangkap).'),
     attacks: [
       tr('ODM Gear — capture the target.', 'ODM Gear — tangkap target.'),
@@ -322,7 +322,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'zenitsu', piece: 'p', name: 'Zenitsu Agatsuma', anime: 'Demon Slayer', role: 'assassin',
+    id: 'zenitsu', piece: 'p', name: 'Zenitsu Agatsuma', anime: 'DSL', role: 'assassin',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Nichirin Blade — capture the target.', 'Pedang Nichirin — tangkap target.'),
@@ -343,7 +343,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'lee', piece: 'p', name: 'Rock Lee', anime: 'Naruto', role: 'attacker',
+    id: 'lee', piece: 'p', name: 'Rock Lee', anime: 'NRT', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Konoha Senpu — capture the target.', 'Konoha Senpū — tangkap target.'),
@@ -364,7 +364,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'gohan', piece: 'p', name: 'Son Gohan', anime: 'Dragon Ball', role: 'shooter',
+    id: 'gohan', piece: 'p', name: 'Son Gohan', anime: 'DBL', role: 'shooter',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Ki Punch — capture the target.', 'Ki Punch — tangkap target.'),
@@ -385,7 +385,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'kirito', piece: 'p', name: 'Kirito', anime: 'Sword Art Online', role: 'attacker',
+    id: 'kirito', piece: 'p', name: 'Kirito', anime: 'SAO', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Vorpal Strike — capture the target.', 'Vorpal Strike — tangkap target.'),
@@ -406,7 +406,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'nezuko', piece: 'p', name: 'Nezuko Kamado', anime: 'Demon Slayer', role: 'support',
+    id: 'nezuko', piece: 'p', name: 'Nezuko Kamado', anime: 'DSL', role: 'support',
     movement: tr('Small-Big: may move 1 square in any direction (without capturing).', 'Kecil-Besar: boleh bergerak 1 petak segala arah (tanpa menangkap).'),
     attacks: [
       tr('Demon Kick — capture the target.', 'Tendangan Iblis — tangkap target.'),
@@ -427,7 +427,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'sakura', piece: 'p', name: 'Sakura Haruno', anime: 'Naruto', role: 'support',
+    id: 'sakura', piece: 'p', name: 'Sakura Haruno', anime: 'NRT', role: 'support',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Shannaro! — capture the target.', 'Shannaro! — tangkap target.'),
@@ -448,7 +448,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'rem', piece: 'p', name: 'Rem', anime: 'Re:Zero', role: 'defender',
+    id: 'rem', piece: 'p', name: 'Rem', anime: 'RZR', role: 'defender',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Morning Star — capture the target.', 'Morning Star — tangkap target.'),
@@ -469,7 +469,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'yor', piece: 'p', name: 'Yor Forger', anime: 'Spy x Family', role: 'assassin',
+    id: 'yor', piece: 'p', name: 'Yor Forger', anime: 'SXF', role: 'assassin',
     movement: tr('May also capture diagonally backward.', 'Boleh menangkap diagonal mundur juga.'),
     attacks: [
       tr('Stiletto Stab — capture the target.', 'Tusukan Stiletto — tangkap target.'),
@@ -490,7 +490,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'hinata', piece: 'p', name: 'Hinata Hyūga', anime: 'Naruto', role: 'controller',
+    id: 'hinata', piece: 'p', name: 'Hinata Hyūga', anime: 'NRT', role: 'controller',
     movement: tr('Byakugan: may capture up to 2 squares straight ahead (sees through).', 'Byakugan: boleh menangkap ke depan sejauh 2 petak (melihat tembus).'),
     attacks: [
       tr('Juken — capture the target.', 'Jūken — tangkap target.'),
@@ -511,7 +511,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'megumi', piece: 'p', name: 'Megumi Fushiguro', anime: 'Jujutsu Kaisen', role: 'controller',
+    id: 'megumi', piece: 'p', name: 'Megumi Fushiguro', anime: 'JJK', role: 'controller',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Divine Dogs — capture the target.', 'Divine Dogs — tangkap target.'),
@@ -532,7 +532,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'usopp', piece: 'p', name: 'Usopp', anime: 'One Piece', role: 'shooter',
+    id: 'usopp', piece: 'p', name: 'Usopp', anime: 'OPC', role: 'shooter',
     movement: tr('May step back 1 square (run away).', 'Boleh mundur 1 petak (kabur).'),
     attacks: [
       tr('Usopp Hammer — capture the target.', 'Usopp Hammer — tangkap target.'),
@@ -553,7 +553,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'inosuke', piece: 'p', name: 'Inosuke Hashibira', anime: 'Demon Slayer', role: 'attacker',
+    id: 'inosuke', piece: 'p', name: 'Inosuke Hashibira', anime: 'DSL', role: 'attacker',
     movement: tr('May move 1 square sideways/diagonally forward (never backward).', 'Boleh bergerak 1 petak ke samping/serong (bebas, tidak bisa mundur).'),
     attacks: [
       tr('First Fang — capture the target.', 'Taring Pertama — tangkap target.'),
@@ -574,7 +574,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'bakugo', piece: 'p', name: 'Katsuki Bakugo', anime: 'My Hero Academia', role: 'attacker',
+    id: 'bakugo', piece: 'p', name: 'Katsuki Bakugo', anime: 'MHA', role: 'attacker',
     movement: tr('May blast forward 2 squares (cannot capture while doing so).', 'Boleh maju 2 petak dengan ledakan (tidak bisa menangkap saat itu).'),
     attacks: [
       tr('Explosion — capture the target.', 'Ledakan — tangkap target.'),
@@ -595,7 +595,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'todoroki', piece: 'p', name: 'Shoto Todoroki', anime: 'My Hero Academia', role: 'controller',
+    id: 'todoroki', piece: 'p', name: 'Shoto Todoroki', anime: 'MHA', role: 'controller',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Frost Step — capture the target.', 'Langkah Beku — tangkap target.'),
@@ -616,7 +616,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'chopper', piece: 'p', name: 'Tony Tony Chopper', anime: 'One Piece', role: 'support',
+    id: 'chopper', piece: 'p', name: 'Tony Tony Chopper', anime: 'OPC', role: 'support',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Heavy Point — capture the target.', 'Heavy Point — tangkap target.'),
@@ -637,7 +637,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'mob', piece: 'p', name: 'Shigeo Kageyama (Mob)', anime: 'Mob Psycho 100', role: 'controller',
+    id: 'mob', piece: 'p', name: 'Shigeo Kageyama (Mob)', anime: 'MOB', role: 'controller',
     movement: tr('May move 1 square in any direction without capturing.', 'Boleh bergerak 1 petak segala arah tanpa menangkap.'),
     attacks: [
       tr('Psychic Touch — capture the target.', 'Sentuhan Psikis — tangkap target.'),
@@ -658,7 +658,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'yuno', piece: 'p', name: 'Yuno Grinberryall', anime: 'Black Clover', role: 'shooter',
+    id: 'yuno', piece: 'p', name: 'Yuno Grinberryall', anime: 'BCV', role: 'shooter',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Wind Blade — capture the target.', 'Bilah Angin — tangkap target.'),
@@ -679,7 +679,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'mash', piece: 'p', name: 'Mash Burnedead', anime: 'Mashle', role: 'attacker',
+    id: 'mash', piece: 'p', name: 'Mash Burnedead', anime: 'MSH', role: 'attacker',
     movement: tr('May move 1 square sideways.', 'Boleh bergerak 1 petak ke samping.'),
     attacks: [
       tr('Plain Punch — capture the target.', 'Pukulan Biasa — tangkap target.'),
@@ -700,7 +700,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
     },
   },
   {
-    id: 'kaneki', piece: 'p', name: 'Ken Kaneki', anime: 'Tokyo Ghoul', role: 'attacker',
+    id: 'kaneki', piece: 'p', name: 'Ken Kaneki', anime: 'TKG', role: 'attacker',
     movement: tr('Standard Pawn.', 'Standar Pion.'),
     attacks: [
       tr('Kagune — capture the target.', 'Kagune — tangkap target.'),
@@ -724,7 +724,7 @@ export const ROSTER_PAWNS: RosterPawn[] = [
 
 export const ROSTER_KNIGHTS: RosterHero[] = [
   {
-    id: 'levi', piece: 'n', name: 'Levi Ackerman', anime: 'Attack on Titan', role: 'assassin',
+    id: 'levi', piece: 'n', name: 'Levi Ackerman', anime: 'AOT', role: 'assassin',
     movement: tr('After capturing, may leap one more L without capturing.', 'Setelah menangkap, boleh lompat L sekali lagi tanpa menangkap.'),
     attacks: [
       tr('Reverse Grip — capture the target.', 'Reverse Grip — tangkap target.'),
@@ -734,7 +734,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Veteran: immune to the first Freeze and Push.', 'Veteran: kebal Beku dan Dorong pertama.'),
   },
   {
-    id: 'killua', piece: 'n', name: 'Killua Zoldyck', anime: 'Hunter x Hunter', role: 'assassin',
+    id: 'killua', piece: 'n', name: 'Killua Zoldyck', anime: 'HXH', role: 'assassin',
     movement: tr('May leap in an L or move 1 square in any direction.', 'Boleh lompat L atau 1 petak segala arah.'),
     attacks: [
       tr('Thunderbolt — capture the target.', 'Sambaran Petir — tangkap target.'),
@@ -744,7 +744,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Assassin Reflexes: Evade once per match.', 'Refleks Pembunuh: Mengelak 1× per pertandingan.'),
   },
   {
-    id: 'zoro', piece: 'n', name: 'Roronoa Zoro', anime: 'One Piece', role: 'attacker',
+    id: 'zoro', piece: 'n', name: 'Roronoa Zoro', anime: 'OPC', role: 'attacker',
     movement: tr('Standard Knight.', 'Standar Kuda.'),
     attacks: [
       tr('Oni Giri — capture the target.', 'Oni Giri — tangkap target.'),
@@ -754,7 +754,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Master Swordsman: survives 1 capture (a new scar).', 'Ahli Pedang: bertahan dari 1 tangkapan (bekas luka baru).'),
   },
   {
-    id: 'mikasa', piece: 'n', name: 'Mikasa Ackerman', anime: 'Attack on Titan', role: 'defender',
+    id: 'mikasa', piece: 'n', name: 'Mikasa Ackerman', anime: 'AOT', role: 'defender',
     movement: tr('May leap in an L, then 1 extra square straight.', 'Boleh lompat L lalu 1 petak lurus tambahan.'),
     attacks: [
       tr('Ackerman Rush — capture the target.', 'Ackerman Rush — tangkap target.'),
@@ -764,7 +764,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Ackerman: if an ally within L distance is captured, Mikasa may immediately capture the attacker (once every 3 turns).', 'Ackerman: jika sekutu di jarak L ditangkap, Mikasa boleh langsung membalas menangkap penyerang (1× per 3 giliran).'),
   },
   {
-    id: 'minato', piece: 'n', name: 'Minato Namikaze', anime: 'Naruto', role: 'assassin',
+    id: 'minato', piece: 'n', name: 'Minato Namikaze', anime: 'NRT', role: 'assassin',
     movement: tr('Standard Knight.', 'Standar Kuda.'),
     attacks: [
       tr('Rasengan — capture the target.', 'Rasengan — tangkap target.'),
@@ -774,7 +774,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Marked Kunai: the last 2 squares Minato left are marked; once per match he may teleport back to one of them.', 'Kunai Bertanda: 2 petak terakhir yang ditinggalkan Minato ditandai; 1× per pertandingan ia bisa teleport kembali ke salah satunya.'),
   },
   {
-    id: 'sanji', piece: 'n', name: 'Vinsmoke Sanji', anime: 'One Piece', role: 'attacker',
+    id: 'sanji', piece: 'n', name: 'Vinsmoke Sanji', anime: 'OPC', role: 'attacker',
     movement: tr('Sky Walk: may leap in an L or float 2 squares straight.', 'Sky Walk: boleh lompat L atau 2 petak lurus melayang.'),
     attacks: [
       tr('Collier Shoot — capture the target.', 'Collier Shoot — tangkap target.'),
@@ -784,7 +784,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Gentleman: cannot capture enemy female characters (Push only).', 'Gentleman: tidak bisa menangkap karakter wanita musuh (gunakan Dorong saja).'),
   },
   {
-    id: 'yoruichi', piece: 'n', name: 'Yoruichi Shihōin', anime: 'Bleach', role: 'assassin',
+    id: 'yoruichi', piece: 'n', name: 'Yoruichi Shihōin', anime: 'BLC', role: 'assassin',
     movement: tr('Flash Step: may leap in an L or move 3 squares straight.', 'Shunpo: boleh lompat L atau 3 petak lurus.'),
     attacks: [
       tr('Shunkō — capture the target.', 'Shunko — tangkap target.'),
@@ -794,7 +794,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Cat Form: once per match, tap Yoruichi again: cannot be targeted for 2 turns.', 'Wujud Kucing: 1× per pertandingan, ketuk Yoruichi lagi: tidak bisa diincar 2 giliran.'),
   },
   {
-    id: 'toji', piece: 'n', name: 'Toji Fushiguro', anime: 'Jujutsu Kaisen', role: 'assassin',
+    id: 'toji', piece: 'n', name: 'Toji Fushiguro', anime: 'JJK', role: 'assassin',
     movement: tr('Undetectable: may leap in an L or move 2 squares diagonally.', 'Tak terdeteksi: boleh lompat L atau 2 petak diagonal.'),
     attacks: [
       tr('Split Soul Katana — capture the target.', 'Katana Pembelah Jiwa — tangkap target.'),
@@ -804,7 +804,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Heavenly Restriction: immune to every enemy King Ability and curse effect.', 'Heavenly Restriction: kebal semua Kemampuan Raja musuh dan efek kutukan.'),
   },
   {
-    id: 'hisoka', piece: 'n', name: 'Hisoka Morow', anime: 'Hunter x Hunter', role: 'controller',
+    id: 'hisoka', piece: 'n', name: 'Hisoka Morow', anime: 'HXH', role: 'controller',
     movement: tr('May leap in an L, or pull himself to an ally linked by Bungee Gum.', 'Boleh lompat L; atau Tarik dirinya ke sekutu yang terhubung Bungee Gum.'),
     attacks: [
       tr('Rubber Snap — Shoot an enemy a Knight\'s jump away; 1 enemy next to it is Frozen 1 turn and pulled 1 square toward Hisoka.', 'Sentakan Karet — Tembak musuh sejarak lompatan Kuda; 1 musuh di sebelahnya Beku 1 giliran dan ditarik 1 petak ke arah Hisoka.'),
@@ -814,7 +814,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
     passive: tr('Magician: once per match, swaps places with any ally (tap Hisoka, then the ally).', 'Pesulap: 1× per pertandingan, tukar posisi dengan sekutu mana pun (ketuk Hisoka, lalu sekutunya).'),
   },
   {
-    id: 'shinobu', piece: 'n', name: 'Shinobu Kochō', anime: 'Demon Slayer', role: 'assassin',
+    id: 'shinobu', piece: 'n', name: 'Shinobu Kochō', anime: 'DSL', role: 'assassin',
     movement: tr('May leap in an L or move 1 square diagonally.', 'Boleh lompat L atau 1 petak diagonal.'),
     attacks: [
       tr('Poison Sting — Poison an enemy a Knight\'s jump away without capturing it.', 'Sengatan Racun — Racuni musuh sejarak lompatan Kuda tanpa menangkapnya.'),
@@ -827,7 +827,7 @@ export const ROSTER_KNIGHTS: RosterHero[] = [
 
 export const ROSTER_BISHOPS: RosterHero[] = [
   {
-    id: 'gojo', piece: 'b', name: 'Satoru Gojo', anime: 'Jujutsu Kaisen', role: 'controller',
+    id: 'gojo', piece: 'b', name: 'Satoru Gojo', anime: 'JJK', role: 'controller',
     movement: tr('May also move 1 square straight.', 'Boleh juga 1 petak lurus.'),
     attacks: [
       tr('Blue — Drag the target into a gravity core, then move to its square.', 'Blue — Seret target ke inti gravitasi, lalu pindah ke petaknya.'),
@@ -837,7 +837,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Infinity: the first capture aimed at Gojo is cancelled (6-turn cooldown).', 'Infinity: tangkapan pertama ke Gojo dibatalkan (cooldown 6 giliran).'),
   },
   {
-    id: 'frieren', piece: 'b', name: 'Frieren', anime: "Frieren: Beyond Journey's End", role: 'shooter',
+    id: 'frieren', piece: 'b', name: 'Frieren', anime: 'FRN', role: 'shooter',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Zoltraak — capture the target: the beam strikes first, then Frieren moves in.', 'Zoltraak — tangkap target: sinar menghantam dulu, lalu Frieren pindah.'),
@@ -847,7 +847,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Hidden Mana: the opponent sees Frieren as an ordinary Pawn until her first capture.', 'Mana Tersembunyi: lawan melihat Frieren sebagai Pion biasa sampai ia menangkap pertama kali.'),
   },
   {
-    id: 'rukia', piece: 'b', name: 'Rukia Kuchiki', anime: 'Bleach', role: 'controller',
+    id: 'rukia', piece: 'b', name: 'Rukia Kuchiki', anime: 'BLC', role: 'controller',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Sode no Shirayuki — capture the target.', 'Sode no Shirayuki — tangkap target.'),
@@ -857,7 +857,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Absolute Zero: an enemy next to Rukia that stays Frozen for 2 turns dies. Rukia is immune to Freeze.', 'Nol Mutlak: musuh di sebelah Rukia yang Beku selama 2 giliran mati. Rukia kebal Beku.'),
   },
   {
-    id: 'megumin', piece: 'b', name: 'Megumin', anime: 'KonoSuba', role: 'shooter',
+    id: 'megumin', piece: 'b', name: 'Megumin', anime: 'KNS', role: 'shooter',
     movement: tr('Standard Bishop; may also step 1 square straight (no capture).', 'Standar Gajah; boleh juga 1 petak lurus (tanpa menangkap).'),
     attacks: [
       tr('Staff Strike — capture the target.', 'Pukulan Tongkat — tangkap target.'),
@@ -867,7 +867,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('One Explosion a Day: Explosion can only be used every 5 turns.', 'Satu Ledakan Sehari: Explosion hanya bisa dipakai tiap 5 giliran.'),
   },
   {
-    id: 'itachi', piece: 'b', name: 'Itachi Uchiha', anime: 'Naruto', role: 'controller',
+    id: 'itachi', piece: 'b', name: 'Itachi Uchiha', anime: 'NRT', role: 'controller',
     movement: tr('Body Flicker: may also move 2 squares straight.', 'Shunshin: boleh juga 2 petak lurus.'),
     attacks: [
       tr('Great Fireball — Shoot diagonally 3 squares + Burn.', 'Katon Gōkakyū — Tembak diagonal 3 petak + Bakar.'),
@@ -877,7 +877,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Susanoo: survives 1 capture.', "Susano'o: bertahan dari 1 tangkapan."),
   },
   {
-    id: 'kakashi', piece: 'b', name: 'Kakashi Hatake', anime: 'Naruto', role: 'attacker',
+    id: 'kakashi', piece: 'b', name: 'Kakashi Hatake', anime: 'NRT', role: 'attacker',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Raikiri — capture the target.', 'Raikiri — tangkap target.'),
@@ -887,7 +887,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Sharingan: survives the first attack, and that attacker can never hit him again.', 'Sharingan: selamat dari serangan pertama, dan penyerang itu tidak bisa mengenainya lagi.'),
   },
   {
-    id: 'mustang', piece: 'b', name: 'Roy Mustang', anime: 'Fullmetal Alchemist', role: 'shooter',
+    id: 'mustang', piece: 'b', name: 'Roy Mustang', anime: 'FMA', role: 'shooter',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Ignite — capture the target.', 'Nyala Api — tangkap target.'),
@@ -897,7 +897,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Rain: immune to Burn, but his flames fail half the time against water users (Tanjiro).', 'Hujan: kebal Bakar, tapi apinya gagal separuh waktu melawan pengguna air (Tanjiro).'),
   },
   {
-    id: 'tatsumaki', piece: 'b', name: 'Tatsumaki', anime: 'One-Punch Man', role: 'controller',
+    id: 'tatsumaki', piece: 'b', name: 'Tatsumaki', anime: 'OPM', role: 'controller',
     movement: tr('Levitation: may pass over pieces on her diagonals.', 'Melayang: boleh melewati bidak di jalur diagonal.'),
     attacks: [
       tr('Throw — Push the target 3 squares; if it hits a piece, both die (not Kings).', 'Lempar — Dorong target 3 petak; jika menabrak bidak, keduanya mati (bukan Raja).'),
@@ -907,7 +907,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Psychic Barrier: immune to Shoot.', 'Perisai Psikis: kebal Tembak.'),
   },
   {
-    id: 'kurapika', piece: 'b', name: 'Kurapika', anime: 'Hunter x Hunter', role: 'controller',
+    id: 'kurapika', piece: 'b', name: 'Kurapika', anime: 'HXH', role: 'controller',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Twin Wooden Swords — capture the target.', 'Pedang Kayu Ganda — tangkap target.'),
@@ -917,7 +917,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
     passive: tr('Emperor Time: once every 6 turns, Kurapika may move like a Queen; immune to Mind Control.', 'Emperor Time: 1× per 6 giliran, Kurapika boleh memakai gerak Ratu; kebal Kontrol Pikiran.'),
   },
   {
-    id: 'robin', piece: 'b', name: 'Nico Robin', anime: 'One Piece', role: 'support',
+    id: 'robin', piece: 'b', name: 'Nico Robin', anime: 'OPC', role: 'support',
     movement: tr('Standard Bishop.', 'Standar Gajah.'),
     attacks: [
       tr('Clutch — capture the target.', 'Clutch — tangkap target.'),
@@ -930,7 +930,7 @@ export const ROSTER_BISHOPS: RosterHero[] = [
 
 export const ROSTER_ROOKS: RosterHero[] = [
   {
-    id: 'saitama', piece: 'r', name: 'Saitama', anime: 'One-Punch Man', role: 'attacker',
+    id: 'saitama', piece: 'r', name: 'Saitama', anime: 'OPM', role: 'attacker',
     movement: tr('Straight up to 4 squares; cannot be Pushed or Pulled.', 'Lurus maks 4 petak; tidak bisa diDorong atau diTarik.'),
     attacks: [
       tr('Normal Punch — capture the target.', 'Normal Punch — tangkap target.'),
@@ -940,7 +940,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Bored: never captures Pawns (too weak, he ignores them); immune to Push and Pull.', 'Bosan: tidak pernah menangkap Pion (terlalu lemah, diabaikan); kebal Dorong dan Tarik.'),
   },
   {
-    id: 'goku', piece: 'r', name: 'Son Goku', anime: 'Dragon Ball', role: 'attacker',
+    id: 'goku', piece: 'r', name: 'Son Goku', anime: 'DBL', role: 'attacker',
     movement: tr('Standard Rook.', 'Standar Benteng.'),
     attacks: [
       tr('Ki Blast — Shoot straight 3 squares.', 'Ki Blast — Tembak lurus 3 petak.'),
@@ -950,7 +950,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Saiyan: survives 1 attack.', 'Saiya: selamat dari 1 serangan.'),
   },
   {
-    id: 'eren', piece: 'r', name: 'Eren Yeager', anime: 'Attack on Titan', role: 'defender',
+    id: 'eren', piece: 'r', name: 'Eren Yeager', anime: 'AOT', role: 'defender',
     movement: tr('Straight up to 4 squares.', 'Lurus maks 4 petak.'),
     attacks: [
       tr('Survey Corps — capture the target.', 'Survey Corps — tangkap target.'),
@@ -960,7 +960,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Titan Regeneration: survives 1 capture every 6 turns.', 'Regenerasi Titan: bertahan dari 1 tangkapan tiap 6 giliran.'),
   },
   {
-    id: 'vegeta', piece: 'r', name: 'Vegeta', anime: 'Dragon Ball', role: 'shooter',
+    id: 'vegeta', piece: 'r', name: 'Vegeta', anime: 'DBL', role: 'shooter',
     movement: tr('Straight up to 4 squares.', 'Lurus maks 4 petak.'),
     attacks: [
       tr('Galick Gun — Shoot straight 4 squares.', 'Galick Gun — Tembak lurus 4 petak.'),
@@ -970,7 +970,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Saiyan Pride: when allied Goku captures, Vegeta gets a free step.', 'Harga Diri Saiyan: jika Goku sekutu menangkap, Vegeta dapat 1 langkah gratis.'),
   },
   {
-    id: 'allmight', piece: 'r', name: 'All Might', anime: 'My Hero Academia', role: 'defender',
+    id: 'allmight', piece: 'r', name: 'All Might', anime: 'MHA', role: 'defender',
     movement: tr('Standard Rook.', 'Standar Benteng.'),
     attacks: [
       tr('Texas Smash — capture the target.', 'Texas Smash — tangkap target.'),
@@ -980,7 +980,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Symbol of Peace: allies next to All Might are immune to Freeze.', 'Simbol Perdamaian: sekutu di sebelah All Might kebal Beku.'),
   },
   {
-    id: 'whitebeard', piece: 'r', name: 'Whitebeard', anime: 'One Piece', role: 'attacker',
+    id: 'whitebeard', piece: 'r', name: 'Whitebeard', anime: 'OPC', role: 'attacker',
     movement: tr('Straight up to 3 squares (slow but strong).', 'Lurus maks 3 petak (lambat tapi kuat).'),
     attacks: [
       tr('Quake — capture the target.', 'Gempa — tangkap target.'),
@@ -990,7 +990,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Father: if an ally dies next to him, Whitebeard cannot die for 2 turns.', 'Ayah: jika sekutu mati di sebelahnya, Whitebeard tidak bisa mati selama 2 giliran.'),
   },
   {
-    id: 'kenpachi', piece: 'r', name: 'Kenpachi Zaraki', anime: 'Bleach', role: 'attacker',
+    id: 'kenpachi', piece: 'r', name: 'Kenpachi Zaraki', anime: 'BLC', role: 'attacker',
     movement: tr('Straight up to 4 squares; can never move backward.', 'Lurus maks 4 petak; tidak bisa mundur.'),
     attacks: [
       tr('Wild Swing — capture the target.', 'Wild Swing — tangkap target.'),
@@ -1000,7 +1000,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Eyepatch: Attack 2 is locked until he survives an attack (he survives once).', 'Penutup Mata: Serangan 2 terkunci sampai ia selamat dari serangan (selamat 1×).'),
   },
   {
-    id: 'escanor', piece: 'r', name: 'Escanor', anime: 'The Seven Deadly Sins', role: 'attacker',
+    id: 'escanor', piece: 'r', name: 'Escanor', anime: 'SDS', role: 'attacker',
     movement: tr('Day/Night: up to 4 squares on odd turns; 1 square on even turns.', 'Siang/Malam: giliran ganjil maks 4 petak; giliran genap 1 petak.'),
     attacks: [
       tr('Sunshine — capture the target.', 'Sunshine — tangkap target.'),
@@ -1010,7 +1010,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Who Decided That?: immune to Mind Control.', 'Siapa yang Memutuskan?: kebal Kontrol Pikiran.'),
   },
   {
-    id: 'reiner', piece: 'r', name: 'Reiner Braun', anime: 'Attack on Titan', role: 'defender',
+    id: 'reiner', piece: 'r', name: 'Reiner Braun', anime: 'AOT', role: 'defender',
     movement: tr('Straight up to 3 squares; may ram (Push) pieces in his path.', 'Lurus maks 3 petak; boleh menabrak (Dorong) bidak di jalur.'),
     attacks: [
       tr('Vertical Maneuver — capture the target + Push 1 enemy behind it.', 'Vertical Maneuver — tangkap target + Dorong 1 musuh di belakangnya.'),
@@ -1020,7 +1020,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
     passive: tr('Armored: cannot be captured by Pawns.', 'Lapis Baja: tidak bisa ditangkap Pion.'),
   },
   {
-    id: 'guy', piece: 'r', name: 'Might Guy', anime: 'Naruto', role: 'attacker',
+    id: 'guy', piece: 'r', name: 'Might Guy', anime: 'NRT', role: 'attacker',
     movement: tr('Straight up to 4 squares.', 'Lurus maks 4 petak.'),
     attacks: [
       tr('Dynamic Entry — capture the target.', 'Dynamic Entry — tangkap target.'),
@@ -1033,7 +1033,7 @@ export const ROSTER_ROOKS: RosterHero[] = [
 
 export const ROSTER_QUEENS: RosterHero[] = [
   {
-    id: 'sasuke', piece: 'q', name: 'Sasuke Uchiha', anime: 'Naruto', role: 'attacker',
+    id: 'sasuke', piece: 'q', name: 'Sasuke Uchiha', anime: 'NRT', role: 'attacker',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Chidori — capture the target.', 'Chidori — tangkap target.'),
@@ -1043,7 +1043,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Sharingan: Evade once every 6 turns.', 'Sharingan: Mengelak 1× tiap 6 giliran.'),
   },
   {
-    id: 'subaru', piece: 'q', name: 'Natsuki Subaru', anime: 'Re:Zero', role: 'support',
+    id: 'subaru', piece: 'q', name: 'Natsuki Subaru', anime: 'RZR', role: 'support',
     movement: tr('Standard Queen (any direction, up to 3 squares).', 'Standar Ratu (segala arah, maks 3 petak).'),
     attacks: [
       tr('Guts — capture the target (no effect).', 'Guts — tangkap target (tanpa efek).'),
@@ -1053,7 +1053,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Return by Death: when Subaru is killed, the board goes back to just before the move that killed him. The opponent must choose a different move (killing moves are banned that turn). Once every 6 turns; energy already spent does not come back.', 'Return by Death: saat Subaru dibunuh, papan kembali ke kondisi tepat sebelum langkah yang membunuhnya. Lawan wajib memilih langkah lain (langkah pembunuh dilarang di giliran itu). 1× tiap 6 giliran; energi yang sudah dipakai tidak kembali.'),
   },
   {
-    id: 'luffy', piece: 'q', name: 'Monkey D. Luffy', anime: 'One Piece', role: 'attacker',
+    id: 'luffy', piece: 'q', name: 'Monkey D. Luffy', anime: 'OPC', role: 'attacker',
     movement: tr('Rubber: may stretch up to 5 squares straight (only to capture).', 'Karet: boleh melar sampai 5 petak lurus (hanya untuk menangkap).'),
     attacks: [
       tr('Gum-Gum Red Hawk — Shoot straight 3 squares; enemies next to the target catch fire.', 'Gomu Gomu no Red Hawk — Tembak lurus 3 petak; musuh di sebelah target terbakar.'),
@@ -1063,7 +1063,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Rubber Body: immune to straight Shots (lightning/bullets).', 'Tubuh Karet: kebal Tembak lurus (petir/peluru).'),
   },
   {
-    id: 'sukuna', piece: 'q', name: 'Ryomen Sukuna', anime: 'Jujutsu Kaisen', role: 'attacker',
+    id: 'sukuna', piece: 'q', name: 'Ryomen Sukuna', anime: 'JJK', role: 'attacker',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Dismantle — Shoot straight 4 squares.', 'Dismantle — Tembak lurus 4 petak.'),
@@ -1073,7 +1073,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('King of Curses: immune to Burn and Freeze.', 'Raja Kutukan: kebal Bakar dan Beku.'),
   },
   {
-    id: 'madara', piece: 'q', name: 'Madara Uchiha', anime: 'Naruto', role: 'controller',
+    id: 'madara', piece: 'q', name: 'Madara Uchiha', anime: 'NRT', role: 'controller',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Limbo — the shadow punches the target, then Madara moves to its square.', 'Limbo Hengoku — bayangan memukul target, lalu Madara pindah ke petaknya.'),
@@ -1083,7 +1083,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Rinnegan: immune to Illusion; once per match absorbs 1 Shot (cancelled).', 'Rinnegan: kebal Ilusi; 1× per pertandingan serap 1 Tembak (dibatalkan).'),
   },
   {
-    id: 'meliodas', piece: 'q', name: 'Meliodas', anime: 'The Seven Deadly Sins', role: 'defender',
+    id: 'meliodas', piece: 'q', name: 'Meliodas', anime: 'SDS', role: 'defender',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Sword Art — capture the target.', 'Sword Art — tangkap target.'),
@@ -1093,7 +1093,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Demon: survives 1 capture.', 'Iblis: bertahan dari 1 tangkapan.'),
   },
   {
-    id: 'anos', piece: 'q', name: 'Anos Voldigoad', anime: 'The Misfit of Demon King Academy', role: 'controller',
+    id: 'anos', piece: 'q', name: 'Anos Voldigoad', anime: 'MDA', role: 'controller',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Jio Graze — Shoot straight 4 squares.', 'Jio Graze — Tembak lurus 4 petak.'),
@@ -1103,7 +1103,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Death Destruction: if Anos dies, he returns on his home square after 4 turns (once).', 'Penghancuran Kematian: jika Anos mati, ia bangkit di petak awal setelah 4 giliran (1×).'),
   },
   {
-    id: 'makima', piece: 'q', name: 'Makima', anime: 'Chainsaw Man', role: 'controller',
+    id: 'makima', piece: 'q', name: 'Makima', anime: 'CSM', role: 'controller',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Bang — Shoot any enemy within 4 squares (line of sight).', 'Bang — Tembak musuh mana pun dalam 4 petak (garis pandang).'),
@@ -1113,7 +1113,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Government Contract: damage is redirected — the first capture aimed at Makima kills 1 allied Pawn instead.', 'Kontrak Pemerintah: kerusakan dialihkan — tangkapan pertama ke Makima membunuh 1 Pion sekutu sebagai gantinya.'),
   },
   {
-    id: 'erza', piece: 'q', name: 'Erza Scarlet', anime: 'Fairy Tail', role: 'defender',
+    id: 'erza', piece: 'q', name: 'Erza Scarlet', anime: 'FTL', role: 'defender',
     movement: tr('Requip: each turn choose — Queen move up to 3, or Knight move.', 'Requip: tiap giliran pilih — gerak Ratu maks 3, atau gerak Kuda.'),
     attacks: [
       tr('Sword — an ordinary slash: capture by moving.', 'Sword — tebasan biasa: tangkap sambil bergerak.'),
@@ -1123,7 +1123,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
     passive: tr('Adamantine Armor: every 5 turns, automatically shields herself or an adjacent ally.', 'Zirah Adamantin: tiap 5 giliran, otomatis memberi Perisai ke dirinya atau sekutu di sebelahnya.'),
   },
   {
-    id: 'gilgamesh', piece: 'q', name: 'Gilgamesh', anime: 'Fate/stay night', role: 'shooter',
+    id: 'gilgamesh', piece: 'q', name: 'Gilgamesh', anime: 'FSN', role: 'shooter',
     movement: tr('Standard Queen.', 'Standar Ratu.'),
     attacks: [
       tr('Gate of Babylon — Shoot 2 targets within 4 squares.', 'Gate of Babylon — Tembak 2 target dalam 4 petak.'),
@@ -1136,7 +1136,7 @@ export const ROSTER_QUEENS: RosterHero[] = [
 
 export const ROSTER_KINGS: RosterKing[] = [
   {
-    id: 'lelouch', piece: 'k', name: 'Lelouch Lamperouge', anime: 'Code Geass', role: 'commander',
+    id: 'lelouch', piece: 'k', name: 'Lelouch Lamperouge', anime: 'CGS', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Geass: Absolute Obedience',
@@ -1147,7 +1147,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Strategist: once per match, tap Lelouch again: the next ally that moves may move once more (no capture).', 'Ahli Strategi: 1× per pertandingan, ketuk Lelouch lagi: sekutu yang bergerak berikutnya boleh gerak sekali lagi (tanpa menangkap).'),
   },
   {
-    id: 'edward', piece: 'k', name: 'Edward Elric', anime: 'Fullmetal Alchemist', role: 'commander',
+    id: 'edward', piece: 'k', name: 'Edward Elric', anime: 'FMA', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: tr('Alchemic Transmutation', 'Transmutasi Alkimia'),
@@ -1158,7 +1158,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Equivalent Exchange: once per match, tap Edward then an allied Pawn: sacrifice it to revive an allied non-Pawn on its home square.', 'Pertukaran Setara: 1× per pertandingan, ketuk Edward lalu Pion sekutu: Pion dikorbankan untuk menghidupkan 1 sekutu non-Pion di petak asalnya.'),
   },
   {
-    id: 'yumeko', piece: 'k', name: 'Yumeko Jabami', anime: 'Kakegurui', role: 'commander',
+    id: 'yumeko', piece: 'k', name: 'Yumeko Jabami', anime: 'KKG', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: tr('Reckless Gamble', 'Gacha Taruhan Gila'),
@@ -1169,7 +1169,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Compulsive: on a 6 you may roll again (once).', 'Kompulsif: jika dadu 6, boleh lempar lagi (maks 1×).'),
   },
   {
-    id: 'johan', piece: 'k', name: 'Johan Liebert', anime: 'Monster', role: 'commander',
+    id: 'johan', piece: 'k', name: 'Johan Liebert', anime: 'MST', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: tr('The Nameless Monster', 'Monster Tanpa Nama'),
@@ -1180,7 +1180,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Whisper: enemies next to Johan cannot use Attack 3.', 'Bisikan: musuh di sebelah Johan tidak bisa memakai Serangan 3.'),
   },
   {
-    id: 'light', piece: 'k', name: 'Light Yagami', anime: 'Death Note', role: 'commander',
+    id: 'light', piece: 'k', name: 'Light Yagami', anime: 'DTN', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Death Note',
@@ -1191,7 +1191,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Perfect Mask: the opponent is only told “a name has been written”, not which one.', "Topeng Sempurna: lawan tidak diberi tahu saat Death Note dipakai; hanya diumumkan 'nama telah ditulis'."),
   },
   {
-    id: 'aizen', piece: 'k', name: 'Sōsuke Aizen', anime: 'Bleach', role: 'commander',
+    id: 'aizen', piece: 'k', name: 'Sōsuke Aizen', anime: 'BLC', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Kyōka Suigetsu',
@@ -1202,7 +1202,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Illusion: once per match, when Aizen is about to be captured, the capture is redirected to an adjacent ally (that ally dies).', 'Ilusi: 1× per pertandingan, saat Aizen akan ditangkap, tangkapan dialihkan ke sekutu di sebelahnya (sekutu itu yang mati).'),
   },
   {
-    id: 'dio', piece: 'k', name: 'Dio Brando', anime: "JoJo's Bizarre Adventure", role: 'commander',
+    id: 'dio', piece: 'k', name: 'Dio Brando', anime: 'JJB', role: 'commander',
     movement: tr('1 square in any direction, or 2 squares straight.', '1 petak segala arah, atau 2 petak lurus.'),
     ability: {
       name: 'The World (ZA WARUDO)',
@@ -1213,7 +1213,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Vampire: immune to Freeze; but if Burned, Dio cannot move for 2 turns (weak to sunlight).', 'Vampir: kebal Beku; tetapi jika terkena Bakar, Dio tidak bisa bergerak 2 giliran (lemah matahari).'),
   },
   {
-    id: 'ainz', piece: 'k', name: 'Ainz Ooal Gown', anime: 'Overlord', role: 'commander',
+    id: 'ainz', piece: 'k', name: 'Ainz Ooal Gown', anime: 'OVL', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Summon Undead',
@@ -1224,7 +1224,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Aura of Despair: enemy Pawns cannot step onto squares next to Ainz.', 'Aura Keputusasaan: Pion musuh tidak bisa masuk ke petak di sebelah Ainz.'),
   },
   {
-    id: 'rimuru', piece: 'k', name: 'Rimuru Tempest', anime: 'That Time I Got Reincarnated as a Slime', role: 'commander',
+    id: 'rimuru', piece: 'k', name: 'Rimuru Tempest', anime: 'SLM', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: 'Predator',
@@ -1235,7 +1235,7 @@ export const ROSTER_KINGS: RosterKing[] = [
     passive: tr('Great Sage: once per match, tap Rimuru again before moving; after that move you may undo it (tap Rimuru) or keep it (Skip).', 'Great Sage: 1× per pertandingan, ketuk Rimuru lagi sebelum melangkah; sesudah langkah itu boleh dibatalkan (ketuk Rimuru) atau dipertahankan (Lewati).'),
   },
   {
-    id: 'ayanokoji', piece: 'k', name: 'Kiyotaka Ayanokōji', anime: 'Classroom of the Elite', role: 'commander',
+    id: 'ayanokoji', piece: 'k', name: 'Kiyotaka Ayanokōji', anime: 'COE', role: 'commander',
     movement: tr('1 square in any direction.', '1 petak segala arah.'),
     ability: {
       name: tr('Perfect Plan', 'Rencana Sempurna'),
@@ -1294,8 +1294,8 @@ export interface Shown {
  * Bidak tanpa karakter roster (lawan online, Ratu dengan id jurus) tampil sebagai karakter pengganti.
  */
 export function shownAs(type: PieceType, hero: Hero, id: string, evolved = false): Shown {
-  if (id === 'deathknight') return { image: 'deathknight', name: 'Death Knight', anime: 'Overlord' };
-  if (id === 'wall') return { image: '', name: tr('Wall', 'Tembok'), anime: 'Fullmetal Alchemist' };
+  if (id === 'deathknight') return { image: 'deathknight', name: 'Death Knight', anime: 'OVL' };
+  if (id === 'wall') return { image: '', name: tr('Wall', 'Tembok'), anime: 'FMA' };
   const pawn = evolved ? ROSTER_PAWNS.find((c) => c.id === id) : undefined;
   if (pawn) return { image: pawn.evolution.id, name: pawn.evolution.name, anime: pawn.anime };
   const c = (ROSTER[type] as readonly (RosterHero | RosterKing)[]).find((c) => c.id === id) ??

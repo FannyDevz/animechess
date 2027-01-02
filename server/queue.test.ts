@@ -6,7 +6,7 @@ import { createOnline, type LobbyPeers } from '../src/online.ts';
 import { MAX_PAIR_GAMES } from '../supabase/functions/game/logic.ts';
 import type { Accounts } from './accounts.ts';
 import { createGameServer } from './app.ts';
-import { findPair, maxGap, type Seeker } from './queue.ts';
+import { botLevel, findPair, maxGap, type Seeker } from './queue.ts';
 
 const seeker = (token: string, more: Partial<Seeker> = {}): Seeker => ({ mode: 'normal', clock: '10+5', rated: false, rating: 0, user: null, token, since: 0, avoid: new Set(), ...more });
 const pair = (line: Seeker[], now = 0) => findPair(line, now)?.map((s) => s.token) ?? null;
@@ -27,11 +27,16 @@ it('peringkat: nilai terdekat, dan jaraknya melebar selama menunggu', () => {
   expect(pair([rated('a', 1200, { avoid: new Set(['b']) }), rated('b', 1200)], 99_000)).toBeNull();
 });
 
+it('level bot mengikuti nilai; nilai awal mendapat Sedang', () => {
+  expect([100, 899, 900, 1100, 1200, 1399, 1400, 1700, 2500].map(botLevel)).toEqual([1, 1, 2, 3, 3, 3, 4, 5, 5]);
+});
+
 const GAME = 'https://game.test';
 const store = memoryStore();
 // Akun tiruan: isi cookie adalah id pemain.
 const accounts = { allows: (o: string) => o === GAME, userOf: async (r: { headers: { cookie?: string } }) => (r.headers.cookie ? { id: r.headers.cookie, name: r.headers.cookie } : null) } as unknown as Accounts;
 const server = createGameServer(store, { accounts, pairMs: 50 });
+const impatient = createGameServer(store, { accounts, pairMs: 50, botMs: 400 });
 let url: string;
 const open: WebSocket[] = [];
 beforeAll(async () => {
@@ -39,7 +44,7 @@ beforeAll(async () => {
   url = `ws://127.0.0.1:${(server.http.address() as AddressInfo).port}/queue/`;
 });
 afterEach(() => open.splice(0).forEach((ws) => ws.terminate()));
-afterAll(() => new Promise((ok) => server.http.close(ok)));
+afterAll(() => Promise.all([server, impatient].map((s) => new Promise((ok) => s.http.close(ok)))));
 
 function seek(more: { user?: string; mode?: string; origin?: string; autoPong?: boolean; [k: string]: unknown } = {}) {
   const { user, mode = 'normal', origin = GAME, autoPong = true, ...body } = more;
@@ -95,6 +100,21 @@ it('pemain yang saling blokir tidak dipertemukan, siapa pun yang memblokir', asy
   expect(f.got.mock.calls.length + g.got.mock.calls.length).toBe(0);
   const h = seek({ user: 'hani' });
   await h.match();
+});
+
+it('lama tidak ketemu: diberi bot sesuai nilai di mode itu, tanpa membuat ruangan', async () => {
+  await new Promise<void>((ok) => impatient.http.listen(0, '127.0.0.1', ok));
+  const main = url;
+  url = `ws://127.0.0.1:${(impatient.http.address() as AddressInfo).port}/queue/`;
+  await store.startFrom({ id: 'juara', name: 'juara' }, 77, 1900);
+  const [guest, strong] = [seek(), seek({ user: 'juara', rated: true })];
+  const other = seek({ user: 'juara', mode: 'custom' });
+  url = main;
+  expect(await guest.match()).toEqual({ type: 'bot', level: 3 });
+  expect(await strong.match()).toEqual({ type: 'bot', level: 5 });
+  expect(await other.match()).toEqual({ type: 'bot', level: 3 });
+  await quiet();
+  expect(guest.got).toHaveBeenCalledTimes(1); // sudah keluar dari antrean
 });
 
 it('batal mencari keluar dari antrean; isian rusak ditolak', async () => {

@@ -305,6 +305,7 @@ a.setting { text-decoration: none; }
 .choices button[aria-pressed='true'] { border-color: var(--accent); background: var(--raised); box-shadow: inset 0 0 0 2px var(--accent); }
 .choices svg { width: 100%; max-width: 74px; }
 .choices span { font-size: 0.82rem; line-height: 1.2; }
+.choices .from { color: var(--muted); font-size: 0.75rem; line-height: 1; }
 .choices .banned { position: relative; }
 .choices .banned > :first-child { filter: grayscale(1); opacity: 0.45; }
 .choices .banned::after { content: 'BAN'; position: absolute; top: 34%; left: 50%; translate: -50% -50%; rotate: -14deg; padding: 0 8px; border: 3px solid var(--danger); border-radius: 6px; background: var(--ink); color: var(--danger); font-weight: 800; }

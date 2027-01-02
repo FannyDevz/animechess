@@ -223,7 +223,7 @@ export function createOnline(url: string) {
     },
 
     /** Mencari lawan sampai ketemu; setelah putus, mencari lagi dari awal. Mengembalikan fungsi untuk berhenti. */
-    seek(mode: Mode, clock: ClockId, rated: boolean, on: { found(room: string): void; failed(message: string): void; line(connected: boolean): void }) {
+    seek(mode: Mode, clock: ClockId, rated: boolean, on: { found(room: string): void; /** Tidak ada lawan: main dengan bot level ini. */ bot(level: number): void; failed(message: string): void; line(connected: boolean): void }) {
       const token = crypto.randomUUID();
       const { heroes, lineups } = loadPrefs([]);
       const line = connect(`${live}/queue/${mode}`, {
@@ -233,6 +233,7 @@ export function createOnline(url: string) {
         },
         message(msg) {
           line.close();
+          if (msg.type === 'bot') return on.bot(Number(msg.level));
           if (msg.type !== 'match') return on.failed(serverText(String(msg.error))!);
           localStorage.setItem(`room:${msg.room}`, token);
           on.found(String(msg.room));

@@ -1,6 +1,7 @@
 import { addStatus } from './status';
 import { showTurn, turnText } from '../status';
 import { toast } from '../toast';
+import { botMatch, foundBotText, gamePrefs, localClock } from '../bot-match';
 import { tr, toEnglish } from '../i18n';
 import { localizePage, wasReloaded } from '../i18n-dom';
 import { hideLoader } from '../loader';
@@ -8,9 +9,9 @@ import { mountTopbar } from '../topbar';
 import { mountMusic } from './music';
 import { mountReplay } from '../replay';
 import { isEnded, showResult } from '../result';
-import { createMatch, asAdmin, endedText, nameSeats, ratingNote, seatNote, watchedEnd } from '../match';
+import { createMatch, asAdmin, endedText, nameSeats, paintClock, ratingNote, seatNote, watchedEnd } from '../match';
 import { online, type RoomState } from '../online';
-import { activeBans, loadPrefs } from '../prefs';
+import { activeBans } from '../prefs';
 import '../style.css';
 import { portrait, WALL_SVG } from './art';
 import { BOT_LEVELS } from './bot';
@@ -33,7 +34,8 @@ const COLOR_NAME: Record<Color, string> = { w: tr('White', 'Putih'), b: tr('Blac
 
 const byId = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 const boardEl = byId('board');
-const prefs = loadPrefs();
+const prefs = gamePrefs();
+const clock = botMatch && localClock(botMatch.clock);
 
 let state: State;
 let selected: string | null = null;
@@ -207,7 +209,7 @@ let undos: ReturnType<typeof snapshot>[] = [];
 let redos: ReturnType<typeof snapshot>[] = [];
 
 function travel(from: typeof undos, to: typeof undos) {
-  const saved = from.pop();
+  const saved = clock ? undefined : from.pop(); // permainan berjam tidak bisa dibatalkan
   if (!saved) return;
   to.push(snapshot());
   // Buang jawaban bot yang masih berjalan, beserta sisa efek dan pita.
@@ -230,6 +232,7 @@ const undo = () => travel(undos, redos);
 const redo = () => travel(redos, undos);
 
 function run(action: Action) {
+  if (state.winner) return; // waktu habis selagi jendela pilihan terbuka
   const before = state;
   // Disimpan tiap aksi pemain, jadi Undo ikut membatalkan balasan bot sesudahnya.
   if (vsBot() && !botTurn()) {
@@ -881,6 +884,7 @@ function render() {
   }
 
   byId('status').textContent = status() + (replayId && !state.winner ? '' : ratingNote(room));
+  clock?.sync(state.winner ? null : state.turn);
   showTurn(state.turn, turnNote());
   // "Giliran Anda" tidak perlu menemani kartu bidak di layar kecil.
   byId('status').classList.toggle('plain', !!selected && !usingSkill && !rescues.length && !state.bonus && !state.winner && !waiting() && !roomError && !botError);
@@ -891,7 +895,7 @@ function render() {
   kingBar();
   byId('pass').hidden = !(state.bonus || state.sage?.before) || !!state.winner || waiting();
   for (const [id, stack] of [['undo', undos], ['redo', redos]] as const) {
-    byId(id).hidden = !vsBot();
+    byId(id).hidden = !vsBot() || !!clock;
     byId<HTMLButtonElement>(id).disabled = !stack.length;
   }
   byId('new-game').hidden = !!replayId || teaching;
@@ -970,7 +974,7 @@ const SAVED = 'game:custom';
 
 addEventListener('pagehide', () => {
   if (isOnline || teaching || !played.length || isEnded()) return sessionStorage.removeItem(SAVED);
-  sessionStorage.setItem(SAVED, JSON.stringify({ setup: setupKey(), start, state, log, why, lastSquares, played }));
+  sessionStorage.setItem(SAVED, JSON.stringify({ setup: setupKey(), clock: clock?.save(), start, state, log, why, lastSquares, played }));
 });
 const setupKey = () => JSON.stringify([prefs.opponent, prefs.color, prefs.level, prefs.variant]);
 
@@ -992,6 +996,7 @@ function resume(): boolean {
       ({ state, log, why, lastSquares, played } = saved);
       undos = [];
     }
+    clock?.reset(saved.clock);
     if (state.bonus && !botTurn()) select(legalActions(state).find((a) => a.kind === 'move')?.from ?? null);
     render();
     askBot();
@@ -1016,6 +1021,7 @@ function restart() {
     state = newGame({ w: heroOf(lineups.w.q), b: heroOf(lineups.b.q) }, lineups, prefs.variant);
   }
   start = state;
+  clock?.reset();
   why = [];
   played = [];
   undos = [];
@@ -1149,7 +1155,7 @@ function showRoom(next: RoomState) {
 }
 
 /** Permainan yang diakhiri server: menyerah, waktu habis, atau lawan pergi. */
-function applyEnded({ ended }: RoomState) {
+function applyEnded({ ended }: Pick<RoomState, 'ended'>) {
   // Pita pengumuman ditampilkan oleh render() lewat state.winner dan log.
   if (!ended || state.winner) return;
   early = ended;
@@ -1285,6 +1291,15 @@ const level = BOT_LEVELS.find((l) => l.id === prefs.level)!;
 byId('summary').textContent = vsBot()
   ? tr(`Bot level ${level.id} (${level.name}) · You are ${COLOR_NAME[prefs.color]}`, `Lawan bot level ${level.id} (${level.name}) · Anda ${COLOR_NAME[prefs.color]}`)
   : tr('2 players, 1 screen', '2 pemain 1 layar');
+if (clock) setInterval(() => {
+  for (const side of ['w', 'b'] as const) paintClock(side, clock.left(side), clock.running === side);
+  const late = clock.running;
+  if (!late || clock.left(late) > 0) return;
+  round++; // buang jawaban bot yang masih berjalan
+  select(null);
+  applyEnded({ ended: { winner: late === 'w' ? 'b' : 'w', by: 'time' } });
+  render();
+}, 200);
 localizePage();
 mountTopbar();
 mountMusic('custom');
@@ -1297,7 +1312,10 @@ const tutorial = teaching ? mountTutorial({
   reply: (action) => perform(action),
 }) : null;
 if (tutorial) tutorial.begin();
-else if (!resume()) restart();
+else if (!resume()) {
+  restart();
+  if (clock) toast(foundBotText(), 7000);
+}
 if (replayId && online) void openReplay(replayId);
 else if (isOnline && online) void connect();
 hideLoader();

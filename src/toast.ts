@@ -3,7 +3,7 @@ let box: HTMLElement | undefined;
 let timer = 0;
 
 /** Teks kosong langsung menutupnya. */
-export function toast(text: string) {
+export function toast(text: string, ms = 3500) {
   if (!box) {
     box = Object.assign(document.createElement('div'), { className: 'toast', role: 'status' });
     document.body.append(box);
@@ -15,5 +15,5 @@ export function toast(text: string) {
   const board = document.getElementById('board')!.getBoundingClientRect();
   box.style.left = `${board.left + board.width / 2}px`;
   box.style.maxWidth = `${board.width - 24}px`;
-  timer = window.setTimeout(() => box!.classList.remove('show'), 3500);
+  timer = window.setTimeout(() => box!.classList.remove('show'), ms);
 }

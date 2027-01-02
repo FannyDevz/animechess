@@ -19,7 +19,8 @@ import { changelog, other, privacy, showPromo, terms } from './other';
 import { openSettings } from './settings';
 import { turnPage } from './pager';
 import { joinRoute, makeCode } from './room-code';
-import { CLOCKS, QUEUE_CLOCKS, clockFrom, clockMs, type ClockId } from './clocks';
+import { botMatchUrl } from './bot-match';
+import { BOT_AFTER_MS, CLOCKS, QUEUE_CLOCKS, clockFrom, clockMs, type ClockId } from './clocks';
 import { playUi } from './custom/ui-sound';
 import { activeBans, loadPrefs, MODE_NAME, savePick, savePrefs, type Mode, type Opponent } from './prefs';
 import './style.css';
@@ -239,7 +240,7 @@ function choices(type: PieceType, lineup: Lineup, bans: readonly string[]) {
       const shown = shownAs(type, hero, id);
       const banned = bans.includes(id);
       return `<button type="button" data-choose="${type}:${id}" aria-pressed="${pressed(id)}" ${banned ? 'disabled' : ''} class="${banned ? 'banned' : ''}" aria-label="${shown.name} (${shown.anime})${banned ? `, ${tr('banned', 'dilarang')}` : ''}">
-        ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span>${rarityTag(id)}</button>`;
+        ${portrait(shown.image, team)}<span>${shown.name.split(',')[0]}</span><small class="from">${shown.anime}</small>${rarityTag(id)}</button>`;
     })
     .join('')}</div>`;
 }
@@ -676,11 +677,17 @@ function startSearch(mode: Mode) {
       render();
     }
   }, 1000);
-  mine.stop = online!.seek(mode, queueClock(), loadPrefs().rated && signedIn(), {
+  const clock = queueClock();
+  mine.stop = online!.seek(mode, clock, loadPrefs().rated && signedIn(), {
     found(room) {
       clearInterval(mine.timer);
       notify(tr('Opponent found!', 'Lawan ditemukan!'));
       location.assign(gameUrl(room, mode));
+    },
+    bot(level) {
+      clearInterval(mine.timer);
+      notify(tr('You are playing a bot', 'Anda melawan bot'));
+      location.assign(botMatchUrl(mode, { level, clock, color: Math.random() < 0.5 ? 'w' : 'b' }));
     },
     failed(message) {
       stopSearch();
@@ -690,6 +697,7 @@ function startSearch(mode: Mode) {
     line(connected) {
       if (mine.connected === connected) return;
       mine.connected = connected;
+      if (connected) mine.since = Date.now(); // server menghitung dari saat tersambung
       render();
     },
   });
@@ -720,7 +728,7 @@ function searchView(mode: Mode) {
     <p class="searching" id="waited" role="timer" aria-label="${tr('Time spent searching', 'Lama mencari')}">${waitedText(waited)}</p>
     <p class="subtitle">${MODE_NAME[mode]}. ${clockLabel(queueClock())}. ${loadPrefs().rated && signedIn() ? tr('Ranked', 'Peringkat') : tr('Casual', 'Santai')}.</p>
     <p class="bubble">${waited >= SLOW_MS
-      ? tr('Nobody is free right now. Keep waiting, or cancel and play the computer or a friend.', 'Belum ada lawan yang cocok. Tunggu terus, atau batalkan lalu main lawan komputer atau teman.')
+      ? tr(`Nobody is free right now. After ${BOT_AFTER_MS / 60_000} minutes you will play a bot near your rating. That game does not change your rating.`, `Belum ada lawan yang cocok. Setelah ${BOT_AFTER_MS / 60_000} menit Anda melawan bot yang sepadan dengan nilai Anda. Nilai peringkat tidak berubah.`)
       : tips[Math.floor(search.since / 1000) % tips.length]}</p>
     <a class="button cancel" href="#main">${tr('Cancel', 'Batal')}</a>`;
 }

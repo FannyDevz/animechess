@@ -5,13 +5,13 @@ import { closeOverdue, handle, hashToken, MAX_PAIR_GAMES, UUID, viewOf, type Mod
 import type { Accounts } from './accounts.ts';
 import { createAdmin } from './admin.ts';
 import type { AdminStore } from './admin-types.ts';
-import { QUEUE_CLOCKS } from '../src/clocks.ts';
-import { findPair, type Seeker } from './queue.ts';
+import { BOT_AFTER_MS, QUEUE_CLOCKS } from '../src/clocks.ts';
+import { botLevel, findPair, type Seeker } from './queue.ts';
 import { importRating } from './chesscom.ts';
 import type { FriendStore, Status } from './friend-types.ts';
 import { createFriends } from './friends.ts';
 import { limiter } from './limit.ts';
-import type { Ladder } from './ladder.ts';
+import { START_RATING, type Ladder } from './ladder.ts';
 
 const CORS = {
   'Access-Control-Allow-Headers': 'content-type',
@@ -49,6 +49,8 @@ interface Options {
   sweepMs?: number;
   /** Jarak pemeriksaan antrean; selisih nilai yang diterima melebar selama menunggu. */
   pairMs?: number;
+  /** Setelah menunggu selama ini, pemain diberi lawan bot. */
+  botMs?: number;
   /** Jalur depan semua alamat, misalnya /server; kosong di hosting. */
   /** Jeda sebelum pemain yang terputus terlihat offline oleh temannya. */
   graceMs?: number;
@@ -60,7 +62,7 @@ interface Options {
   limits?: { calls: number; creates: number; sockets: number };
 }
 
-export function createGameServer(store: Store & Ladder & FriendStore & AdminStore, { beatMs = 25_000, awayMs = 60_000, sweepMs = 30_000, pairMs = 2000, graceMs, get = fetch, base = '', accounts = null, limits = { calls: 600, creates: 40, sockets: 200 } }: Options = {}) {
+export function createGameServer(store: Store & Ladder & FriendStore & AdminStore, { beatMs = 25_000, awayMs = 60_000, sweepMs = 30_000, pairMs = 2000, botMs = BOT_AFTER_MS, graceMs, get = fetch, base = '', accounts = null, limits = { calls: 600, creates: 40, sockets: 200 } }: Options = {}) {
   const mayCall = limiter(limits.calls, 60_000);
   const mayCreate = limiter(limits.creates, 600_000);
   const friends = accounts && createFriends(store, accounts, graceMs);
@@ -341,6 +343,10 @@ export function createGameServer(store: Store & Ladder & FriendStore & AdminStor
         for (const { ws } of [a, b]) ws.send(JSON.stringify({ type: 'error', error: 'Server bermasalah.' }));
       });
     }
+    // Permainannya berjalan di browser pemain; server hanya memilih levelnya.
+    const late = line.filter((w) => Date.now() - w.since >= botMs);
+    line = line.filter((w) => !late.includes(w));
+    for (const { ws, rating } of late) ws.send(JSON.stringify({ type: 'bot', level: botLevel(rating) }));
   }
 
   /** Cookie hanya dipercaya dari alamat game sendiri; situs lain juga bisa membuka WebSocket. */
@@ -358,7 +364,7 @@ export function createGameServer(store: Store & Ladder & FriendStore & AdminStor
         if (!QUEUE_CLOCKS.some((c) => c === clock)) return refuse('Perintah tidak dikenal.');
         const player = await playerOf(req);
         if (rated === true && !player) return refuse('Masuk akun dulu untuk bermain peringkat.');
-        const rating = rated === true ? await store.ratingOf!(player!.id, mode) : 0;
+        const rating = player ? await store.ratingOf!(player.id, mode) : START_RATING;
         const blocks = player ? await store.blocksOf(player.id) : [];
         wait({ ws, player, setup: { heroes, lineup }, mode, clock: clock as string, rated: rated === true, rating, user: player?.id ?? null, token, since: Date.now(), avoid: new Set(blocks.map((b) => b.id)) });
         pairUp();

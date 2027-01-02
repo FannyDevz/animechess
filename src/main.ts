@@ -7,17 +7,18 @@ import { mountMusic } from './custom/music';
 import { playMove } from './custom/move-sound';
 import { Chess, type Color, type Move, type PieceSymbol, type Square } from 'chess.js';
 import { chooseMove } from './bot';
+import { botMatch, foundBotText, gamePrefs, localClock } from './bot-match';
 import { confirmNewGame, confirmResign } from './confirm';
 import { banner } from './custom/cutin';
 import { createEngine } from './engine';
 import { LEVELS } from './levels';
-import { createMatch, asAdmin, endedText, nameSeats, ratingNote, seatNote, watchedEnd } from './match';
+import { createMatch, asAdmin, endedText, nameSeats, paintClock, ratingNote, seatNote, watchedEnd } from './match';
 import { online, type RoomState } from './online';
-import { loadPrefs } from './prefs';
 import { mountReplay } from './replay';
 import { isEnded, showResult } from './result';
 import { showTurn, statusText, turnText } from './status';
 import { taken } from './taken';
+import { toast } from './toast';
 import './style.css';
 
 const GLYPHS: Record<PieceSymbol, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -36,7 +37,8 @@ const newGameEl = byId<HTMLButtonElement>('new-game');
 const shareEl = byId('share');
 const linkEl = byId<HTMLInputElement>('link');
 
-const prefs = loadPrefs();
+const prefs = gamePrefs();
+const clock = botMatch && localClock(botMatch.clock);
 const invited = new URLSearchParams(location.search).get('room');
 const replayId = new URLSearchParams(location.search).get('replay');
 const isOnline = Boolean(invited || replayId) || prefs.opponent === 'friend';
@@ -59,8 +61,8 @@ let line: ReturnType<NonNullable<typeof online>['watch']> | null = null;
 let sending = Boolean(replayId); // langkah sedang dikirim ke server; saat putar ulang papannya selalu terkunci
 let redos: Move[][] = []; // langkah yang dibatalkan lewat Undo, per giliran pemain
 
-/** Undo/redo tidak ada di permainan online; setelah menyerah tidak bisa dibatalkan. */
-const canUndo = () => !isOnline && !early && game.history({ verbose: true }).some((m) => isLocal || m.color === player);
+/** Undo/redo tidak ada di permainan online dan permainan berjam; setelah menyerah tidak bisa dibatalkan. */
+const canUndo = () => !isOnline && !clock && !early && game.history({ verbose: true }).some((m) => isLocal || m.color === player);
 const canRedo = () => !isOnline && !early && redos.length > 0;
 
 /** Sesudah papan diubah oleh Undo/Redo. */
@@ -205,7 +207,7 @@ function render() {
   }
   newGameEl.hidden = Boolean(replayId);
   byId('resign').hidden = Boolean(replayId || early) || game.isGameOver() || (isOnline && !room?.opponentJoined);
-  byId('undo').hidden = byId('redo').hidden = isOnline;
+  byId('undo').hidden = byId('redo').hidden = isOnline || !!clock;
   byId<HTMLButtonElement>('undo').disabled = !canUndo();
   byId<HTMLButtonElement>('redo').disabled = !canRedo();
   if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
@@ -214,6 +216,7 @@ function render() {
   else if (asAdmin && room?.ended) status = watchedEnd(room);
   statusEl.textContent = error || status + (replayId && !early && !game.isGameOver() ? '' : ratingNote(room));
   const playing = !replayId && !early && !game.isGameOver() && (!isOnline || !!room?.opponentJoined);
+  clock?.sync(playing ? game.turn() : null);
   showTurn(game.turn(), playing ? turnText(game.turn(), player, rivalKind) : '');
 
   const colorName = COLOR_NAME[isOnline ? player : prefs.color];
@@ -350,15 +353,16 @@ function resetBoard() {
 const SAVED = 'game:normal';
 addEventListener('pagehide', () => {
   if (isOnline || !game.history().length || isEnded()) return sessionStorage.removeItem(SAVED);
-  sessionStorage.setItem(SAVED, JSON.stringify({ color: prefs.color, local: isLocal, level: prefs.level, moves: game.history() }));
+  sessionStorage.setItem(SAVED, JSON.stringify({ color: prefs.color, local: isLocal, level: prefs.level, clock: clock?.save(), moves: game.history() }));
 });
 function resume(): boolean {
   const text = wasReloaded() ? sessionStorage.getItem(SAVED) : null;
   if (!text) return false;
-  const saved = JSON.parse(text) as { color: Color; local?: boolean; level: number; moves: string[] };
+  const saved = JSON.parse(text) as { color: Color; local?: boolean; level: number; clock?: Record<Color, number>; moves: string[] };
   if (!!saved.local !== isLocal || saved.color !== prefs.color || saved.level !== prefs.level) return false;
   for (const san of saved.moves) lastMove = game.move(san);
   heard = saved.moves.length;
+  clock?.reset(saved.clock);
   render();
   void botTurn();
   return true;
@@ -369,6 +373,7 @@ function newGame() {
   if (room?.opponentJoined) return location.assign('/#vs/normal');
   if (isOnline) return void createRoom();
   resetBoard();
+  clock?.reset();
   player = prefs.color;
   render();
   void botTurn();
@@ -515,7 +520,7 @@ newGameEl.addEventListener('click', async () => {
   if (isEnded() || (await confirmNewGame(isOnline))) newGame();
 });
 const changeEl = byId<HTMLAnchorElement>('change');
-if (isLocal) changeEl.href = '/#vs/normal'; // bukan daftar level bot
+if (isLocal || clock) changeEl.href = '/#vs/normal'; // bukan daftar level bot
 changeEl.addEventListener('click', async (event) => {
   if (isEnded() || !game.history().length) return;
   event.preventDefault();
@@ -550,6 +555,18 @@ byId('copy').addEventListener('click', async () => {
   byId('copy').textContent = tr('Copied', 'Tersalin');
   setTimeout(() => (byId('copy').textContent = tr('Copy link', 'Salin link')), 1500);
 });
+if (clock) setInterval(() => {
+  for (const side of ['w', 'b'] as const) paintClock(side, clock.left(side), clock.running === side);
+  const late = clock.running;
+  if (!late || clock.left(late) > 0) return;
+  round++; // buang jawaban bot yang masih berjalan
+  const winner = late === 'w' ? 'b' : 'w';
+  const alone = game.board().flat().filter((p) => p?.color === winner).length === 1;
+  early = { winner: alone ? 'draw' : winner, by: 'time' };
+  selected = null;
+  promotionEl.close();
+  render();
+}, 200);
 localizePage();
 mountTopbar();
 mountMusic('normal');
@@ -558,5 +575,8 @@ player = prefs.color;
 if (replayId) void openReplay(replayId);
 else if (invited && online) void openRoom(() => online!.join(invited));
 else if (isOnline) render();
-else if (!resume()) newGame();
+else if (!resume()) {
+  newGame();
+  if (clock) toast(foundBotText(), 7000);
+}
 hideLoader();

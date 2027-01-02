@@ -48,6 +48,7 @@ const CHANGES: [date: string, title: string, items: string[]][] = [
   ['2027-01-02', tr('Accounts, ranking, and a new look', 'Akun, peringkat, dan tampilan baru'), [
     tr('Sign in with Google, pick your display name, and keep your games.', 'Masuk dengan Google, pilih nama tampil, dan simpan riwayat permainan.'),
     tr('Ranked games with separate ratings for Normal and Anime, plus a clock.', 'Permainan peringkat dengan nilai terpisah untuk Normal dan Anime, lengkap dengan jam.'),
+    tr('If nobody is found in 2 minutes, you play a bot near your rating. That game does not change your rating.', 'Kalau lawan tidak ditemukan dalam 2 menit, Anda melawan bot yang sepadan. Nilai peringkat tidak berubah.'),
     tr('Find an opponent, add friends, and join a room with a code.', 'Cari lawan, tambah teman, dan masuk room lewat kode.'),
     tr('Offer a draw, ask for a rematch, and send short emotes in online games.', 'Tawarkan seri, ajak tanding ulang, dan kirim emote singkat di permainan online.'),
     tr('Block or report a player.', 'Blokir atau laporkan pemain.'),
