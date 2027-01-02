@@ -1,4 +1,5 @@
 // "Cut-in" ala manga: panel berisi potret, label, nama jurus, dan nama karakter saat jurus pamungkas dipakai.
+import { FLAG } from '../confirm';
 import { toEnglish, tr } from '../i18n';
 import { HERO_COLOR, lookKey, poster } from './art';
 import { characterOf, type Hero, type PieceType } from './characters';
@@ -41,7 +42,7 @@ export function banner(tone: keyof typeof TONE, title: string, sub: string, side
   el.setAttribute('aria-hidden', 'true'); // status di panel sudah membacakannya
   const glyph = document.createElement('span');
   glyph.className = 'banner-glyph';
-  glyph.textContent = tone === 'draw' ? '⚖' : tone === 'resign' ? '🏳' : '♚';
+  glyph.innerHTML = tone === 'draw' ? '⚖' : tone === 'resign' ? FLAG : '♚';
   const text = document.createElement('div');
   text.className = 'banner-text';
   const strong = document.createElement('strong');

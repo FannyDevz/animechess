@@ -1,10 +1,17 @@
 // Aturan ruangan online. Tidak bergantung pada Supabase supaya bisa dites.
 import { Chess } from 'chess.js';
 import { DEFAULT_LINEUPS, heroOf, lineupFrom, variantFrom, type Hero, type Lineup, type Variant } from '../../../src/custom/characters.ts';
+import { clockFrom, clockMs, type ClockId } from '../../../src/clocks.ts';
 import { advance, apply, newGame, type Action, type State } from '../../../src/custom/engine.ts';
 
 export type Seat = 'w' | 'b';
 export type Mode = 'normal' | 'custom';
+
+/** Akhir permainan: mate termasuk Raja yang gugur di mode Anime. */
+export interface Ending {
+  winner: Seat | 'draw';
+  by: 'mate' | 'draw' | 'resign' | 'time' | 'left';
+}
 
 export interface Row {
   id: string;
@@ -20,13 +27,45 @@ export interface Row {
   white_hash: string | null;
   black_hash: string | null;
   version: number;
+  /** Jam catur; kosong di ruangan tanpa jam dan ruangan lama. */
+  clock?: ClockId | null;
+  /** Sisa waktu pada saat turn_at. */
+  white_ms?: number | null;
+  black_ms?: number | null;
+  /** Pemain yang jamnya berjalan, dan sejak kapan (ms); turn_at kosong = jam berhenti. */
+  turn?: Seat | null;
+  turn_at?: number | null;
+  /** Hasil akhir; ruangan lama yang selesai tidak mengisinya. */
+  winner?: Ending['winner'] | null;
+  ended_by?: Ending['by'] | null;
+  /** Akun pemilik kursi; kosong untuk tamu. Nama dan peringkat dicatat saat ia duduk. */
+  white_user?: string | null;
+  black_user?: string | null;
+  white_name?: string | null;
+  black_name?: string | null;
+  white_elo?: number | null;
+  black_elo?: number | null;
+  /** Dihitung untuk peringkat; perubahannya terisi setelah permainan selesai. */
+  rated?: boolean | null;
+  white_delta?: number | null;
+  black_delta?: number | null;
 }
 
+export interface Player { id: string; name: string }
+
+/** Permainan berperingkat antara dua orang yang sama, per 24 jam; mencegah menaikkan peringkat dengan akun sendiri. */
+export const MAX_PAIR_GAMES = 5;
+
 export interface Store {
-  create(room: Pick<Row, 'mode' | 'white_hash' | 'black_hash' | 'white_hero' | 'black_hero' | 'white_lineup' | 'black_lineup' | 'variant'>): Promise<Row>;
+  create(room: Omit<Row, 'id' | 'moves' | 'resigned' | 'version'>): Promise<Row>;
   get(id: string): Promise<Row | null>;
   /** Hanya menyimpan kalau version masih sama; null berarti keduluan permintaan lain. */
   update(id: string, version: number, patch: Partial<Row>): Promise<Row | null>;
+  ratingOf?(user: string, mode: Mode): Promise<number>;
+  /** Jumlah permainan berperingkat kedua akun ini dalam 24 jam terakhir. */
+  pairGames?(a: string, b: string): Promise<number>;
+  /** Menghitung peringkat ruangan yang selesai, tepat satu kali; null kalau tidak ada yang perlu dihitung. */
+  settle?(id: string): Promise<Row | null>;
 }
 
 export interface RoomState {
@@ -42,18 +81,95 @@ export interface RoomState {
   opponentJoined: boolean;
   /** Pemain yang menyerah, kalau ada. */
   resigned: Seat | null;
+  ended: Ending | null;
+  rated?: boolean;
+  /** Pemain yang masuk akun; null untuk tamu. */
+  players?: Record<Seat, { name: string; rating: number; delta: number | null } | null>;
+  /** Sisa waktu saat jawaban ini dibuat; tidak ada kalau ruangannya tanpa jam. */
+  clock?: { w: number; b: number; running: Seat | null };
   version: number;
+}
+
+/** Yang diketahui server di luar isi ruangan. */
+export interface Context {
+  now: number;
+  /** Benar kalau pemain itu sudah cukup lama terputus. */
+  away(id: string, seat: Seat): boolean;
+  /** Akun yang mengirim perintah ini. */
+  user?: Player | null;
 }
 
 export type Result =
   | { status: 200; body: RoomState; changed: boolean }
   | { status: 400 | 403 | 404 | 409; body: { error: string }; changed: false };
 
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+export const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 const fail = (status: 400 | 403 | 404 | 409, error: string): Result => ({ status, body: { error }, changed: false });
 
-const ok = (row: Row, color: Seat, changed: boolean): Result => ({
+const other = (seat: Seat): Seat => (seat === 'w' ? 'b' : 'w');
+const msKey = (seat: Seat) => (seat === 'w' ? 'white_ms' : 'black_ms');
+
+const endingOf = (row: Row): Ending | null =>
+  row.winner && row.ended_by ? { winner: row.winner, by: row.ended_by } : row.resigned ? { winner: other(row.resigned), by: 'resign' } : null;
+
+/** Sisa waktu satu pemain sekarang; bisa negatif. */
+const timeLeft = (row: Row, seat: Seat, now: number) =>
+  (row[msKey(seat)] ?? 0) - (row.turn === seat && row.turn_at ? Math.max(0, now - row.turn_at) : 0);
+
+/** Menghentikan jam dan mencatat hasil akhir. */
+const finish = (row: Row, ending: Ending, now: number): Partial<Row> => ({
+  winner: ending.winner,
+  ended_by: ending.by,
+  ...(row.clock && { white_ms: Math.max(0, Math.round(timeLeft(row, 'w', now))), black_ms: Math.max(0, Math.round(timeLeft(row, 'b', now))), turn_at: null }),
+});
+
+/** Jam setelah satu langkah. Tambahan waktu diberikan saat giliran berpindah, bukan di tengah gerak tambahan. */
+function pressClock(row: Row, seat: Seat, next: Seat, now: number): Partial<Row> {
+  if (!row.clock) return {};
+  const step = next === seat ? 0 : clockMs(row.clock).step;
+  return { [msKey(seat)]: Math.round(timeLeft(row, seat, now)) + step, turn: next, turn_at: now };
+}
+
+/** Waktu habis berarti kalah; catur biasa seri kalau lawannya tinggal Raja. */
+function timeoutOf(row: Row, now: number): Ending | null {
+  if (!row.clock || !row.turn || !row.turn_at || row.winner || timeLeft(row, row.turn, now) > 0) return null;
+  const winner = other(row.turn);
+  if (row.mode === 'normal') {
+    const game = new Chess();
+    for (const san of row.moves) game.move(san);
+    if (game.board().flat().filter((p) => p?.color === winner).length === 1) return { winner: 'draw', by: 'time' };
+  }
+  return { winner, by: 'time' };
+}
+
+/** Kolom akun untuk satu kursi. */
+async function seatPlayer(store: Store, seat: Seat, mode: Mode, user: Player | null | undefined): Promise<Partial<Row>> {
+  if (!user) return {};
+  const elo = (await store.ratingOf?.(user.id, mode)) ?? null;
+  return seat === 'w' ? { white_user: user.id, white_name: user.name, white_elo: elo } : { black_user: user.id, black_name: user.name, black_elo: elo };
+}
+
+/** Menyimpan perubahan; kalau permainannya selesai, peringkatnya langsung dihitung. */
+async function save(store: Store, row: Row, patch: Partial<Row>): Promise<Row | null> {
+  const stored = await store.update(row.id, row.version, { ...patch, version: row.version + 1 });
+  return stored?.winner && stored.rated ? ((await store.settle?.(row.id)) ?? stored) : stored;
+}
+
+/** Dipanggil server secara berkala: menutup ruangan yang waktunya habis tanpa ada yang bertanya. */
+export async function closeOverdue(id: string, store: Store, now: number): Promise<boolean> {
+  const row = await store.get(id);
+  const timeout = row && timeoutOf(row, now);
+  if (timeout) return !!(await save(store, row, finish(row, timeout, now)));
+  return !!(await store.settle?.(id));
+}
+
+const playersOf = (row: Row): RoomState['players'] => ({
+  w: row.white_name ? { name: row.white_name, rating: row.white_elo ?? 0, delta: row.white_delta ?? null } : null,
+  b: row.black_name ? { name: row.black_name, rating: row.black_elo ?? 0, delta: row.black_delta ?? null } : null,
+});
+
+const ok = (row: Row, color: Seat, changed: boolean, now: number): Result => ({
   status: 200,
   changed,
   body: {
@@ -66,6 +182,12 @@ const ok = (row: Row, color: Seat, changed: boolean): Result => ({
     moves: row.moves,
     opponentJoined: Boolean(row.white_hash && row.black_hash),
     resigned: row.resigned ?? null,
+    ended: endingOf(row),
+    rated: !!row.rated,
+    players: playersOf(row),
+    ...(row.clock && {
+      clock: { w: Math.max(0, timeLeft(row, 'w', now)), b: Math.max(0, timeLeft(row, 'b', now)), running: row.turn_at ? (row.turn ?? null) : null },
+    }),
     version: row.version,
   },
 });
@@ -114,7 +236,7 @@ function toAction(input: unknown): Action | null {
   return null;
 }
 
-function moveCustom(row: Row, seat: Seat, input: unknown): { error: string; status: 400 | 409 } | { moves: string[] } {
+function moveCustom(row: Row, seat: Seat, input: unknown): { error: string; status: 400 | 409 } | { moves: string[]; turn: Seat; winner: State['winner'] } {
   let state = start(row);
   for (const saved of row.moves) state = advance(state, JSON.parse(saved) as Action);
   if (state.winner) return { status: 409, error: 'Permainan sudah selesai.' };
@@ -122,11 +244,11 @@ function moveCustom(row: Row, seat: Seat, input: unknown): { error: string; stat
   const action = toAction(input);
   if (!action) return { status: 400, error: 'Langkah tidak valid.' };
   try {
-    apply(state, action);
+    state = apply(state, action);
   } catch {
     return { status: 400, error: 'Langkah tidak sah.' };
   }
-  return { moves: [...row.moves, JSON.stringify(action)] };
+  return { moves: [...row.moves, JSON.stringify(action)], turn: state.turn, winner: state.winner };
 }
 
 /** Sudah ada pemenang atau seri lewat langkah biasa? */
@@ -149,7 +271,7 @@ export async function hashToken(token: string): Promise<string> {
 const seatOf = (row: Row, hash: string): Seat | null =>
   row.white_hash === hash ? 'w' : row.black_hash === hash ? 'b' : null;
 
-export async function handle(input: unknown, store: Store): Promise<Result> {
+export async function handle(input: unknown, store: Store, { now, away, user }: Context = { now: Date.now(), away: () => false }): Promise<Result> {
   const body = (input ?? {}) as Record<string, unknown>;
   const { action, token, id } = body;
   // Token dibuat di browser, jadi permintaan yang diulang tidak mengambil kursi kedua.
@@ -160,52 +282,74 @@ export async function handle(input: unknown, store: Store): Promise<Result> {
     const color: Seat = body.color === 'b' ? 'b' : 'w';
     const mode: Mode = body.mode === 'custom' ? 'custom' : 'normal';
     const mine = seatSetup(body, mode, color);
+    const clock = clockFrom(body.clock);
+    const variant = mode === 'custom' ? variantFrom(body.variant) : 'free';
     const row = await store.create({
       mode,
-      variant: mode === 'custom' ? variantFrom(body.variant) : 'free',
+      variant,
+      ...(await seatPlayer(store, color, mode, user)),
+      // Bidak anime dengan aturan catur biasa bukan ukuran kemampuan mode Anime.
+      rated: body.rated === true && !!user && !!clock && variant !== 'basic',
       white_hero: color === 'w' ? mine.hero : null,
       black_hero: color === 'b' ? mine.hero : null,
       white_lineup: color === 'w' ? mine.lineup : null,
       black_lineup: color === 'b' ? mine.lineup : null,
       white_hash: color === 'w' ? hash : null,
       black_hash: color === 'b' ? hash : null,
+      ...(clock && { clock, white_ms: clockMs(clock).base, black_ms: clockMs(clock).base }),
     });
-    return ok(row, color, false);
+    return ok(row, color, false, now);
   }
 
   if (typeof id !== 'string' || !UUID.test(id)) return fail(404, 'Ruangan tidak ditemukan.');
-  const row = await store.get(id);
+  let row = await store.get(id);
   if (!row) return fail(404, 'Ruangan tidak ditemukan.');
   const seat = seatOf(row, hash);
 
   if (action === 'join') {
-    if (seat) return ok(row, seat, false);
+    if (seat) return ok(row, seat, false, now);
     const empty: Seat | null = !row.white_hash ? 'w' : !row.black_hash ? 'b' : null;
     if (!empty) return fail(403, 'Ruangan sudah penuh.');
     const { hero, lineup } = seatSetup(body, row.mode, empty);
     const patch = empty === 'w' ? { white_hash: hash, white_hero: hero, white_lineup: lineup } : { black_hash: hash, black_hero: hero, black_lineup: lineup };
-    const joined = await store.update(id, row.version, { ...patch, version: row.version + 1 });
-    return joined ? ok(joined, empty, true) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
+    const host = row.white_user ?? row.black_user;
+    const rated = !!row.rated && !!host && !!user && host !== user.id && ((await store.pairGames?.(host, user.id)) ?? 0) < MAX_PAIR_GAMES;
+    const joined = await save(store, row, { ...patch, ...(await seatPlayer(store, empty, row.mode, user)), rated, ...(row.clock && { turn: 'w' as const, turn_at: now }) });
+    return joined ? ok(joined, empty, true, now) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
   }
 
   if (!seat) return fail(403, 'Anda bukan pemain di ruangan ini.');
-  if (action === 'get') return ok(row, seat, false);
 
-  if (action === 'resign') {
+  // Waktu habis dicatat oleh permintaan pertama yang datang sesudahnya; browser kedua pemain bertanya saat jamnya nol.
+  const timeout = timeoutOf(row, now);
+  if (timeout) {
+    row = (await save(store, row, finish(row, timeout, now))) ?? (await store.get(id));
+    if (!row) return fail(404, 'Ruangan tidak ditemukan.');
+  }
+  if (action === 'get') return ok(row, seat, !!timeout, now);
+
+  if (action === 'resign' || action === 'claim') {
     if (!row.white_hash || !row.black_hash) return fail(409, 'Menunggu teman bergabung.');
-    if (row.resigned || isOver(row)) return fail(409, 'Permainan sudah selesai.');
-    const stored = await store.update(id, row.version, { resigned: seat, version: row.version + 1 });
-    return stored ? ok(stored, seat, true) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
+    if (endingOf(row) || isOver(row)) return fail(409, 'Permainan sudah selesai.');
+    if (action === 'claim' && !away(id, other(seat))) return fail(409, 'Lawan masih tersambung.');
+    const patch = action === 'claim'
+      ? finish(row, { winner: seat, by: 'left' }, now)
+      : { resigned: seat, ...finish(row, { winner: other(seat), by: 'resign' }, now) };
+    const stored = await save(store, row, patch);
+    return stored ? ok(stored, seat, true, now) : fail(409, 'Ruangan baru saja berubah, coba lagi.');
   }
 
   if (action === 'move') {
     if (!row.white_hash || !row.black_hash) return fail(409, 'Menunggu teman bergabung.');
-    if (row.resigned) return fail(409, 'Permainan sudah selesai.');
+    if (endingOf(row)) return fail(409, 'Permainan sudah selesai.');
     if (row.mode === 'custom') {
       const result = moveCustom(row, seat, body.move);
       if ('error' in result) return fail(result.status, result.error);
-      const stored = await store.update(id, row.version, { moves: result.moves, version: row.version + 1 });
-      return stored ? ok(stored, seat, true) : fail(409, 'Langkah keduluan, coba lagi.');
+      const stored = await save(store, row, {
+        moves: result.moves,
+        ...(result.winner ? finish(row, { winner: result.winner, by: result.winner === 'draw' ? 'draw' : 'mate' }, now) : pressClock(row, seat, result.turn, now)),
+      });
+      return stored ? ok(stored, seat, true, now) : fail(409, 'Langkah keduluan, coba lagi.');
     }
     // Riwayat diputar ulang supaya aturan pengulangan posisi ikut terhitung.
     const game = new Chess();
@@ -220,8 +364,11 @@ export async function handle(input: unknown, store: Store): Promise<Result> {
     } catch {
       return fail(400, 'Langkah tidak sah.');
     }
-    const saved = await store.update(id, row.version, { moves: game.history(), version: row.version + 1 });
-    return saved ? ok(saved, seat, true) : fail(409, 'Langkah keduluan, coba lagi.');
+    const saved = await save(store, row, {
+      moves: game.history(),
+      ...(game.isGameOver() ? finish(row, game.isCheckmate() ? { winner: seat, by: 'mate' } : { winner: 'draw', by: 'draw' }, now) : pressClock(row, seat, other(seat), now)),
+    });
+    return saved ? ok(saved, seat, true, now) : fail(409, 'Langkah keduluan, coba lagi.');
   }
 
   return fail(400, 'Perintah tidak dikenal.');

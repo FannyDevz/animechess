@@ -1,14 +1,24 @@
 // Pilihan pemain dari menu, disimpan di browser dan dibaca halaman permainan.
+import { clockFrom, type ClockId } from './clocks';
 import { bansFrom, canPick, DEFAULT_LINEUPS, heroOf, lineupFrom, lineupOf, type Hero, type Lineup, type PieceType, type Picks, variantFrom, withoutBans, type Variant } from './custom/characters';
+
+export type Mode = 'normal' | 'custom';
+export const MODE_NAME: Record<Mode, string> = { normal: 'Normal', custom: 'Anime' };
 
 export type Opponent = 'bot' | 'friend' | 'local';
 
 export interface Prefs {
+  /** Mode yang terakhir dipilih di menu. */
+  mode: Mode;
   opponent: Opponent;
   level: number;
   /** Varian mode Custom. */
   variant: Variant;
   color: 'w' | 'b';
+  /** Jam catur untuk ruangan online yang dibuat pemain ini. */
+  clock: ClockId;
+  /** Ruangan online yang dibuat dihitung untuk peringkat, kalau syaratnya terpenuhi. */
+  rated: boolean;
   /** Ban list: karakter yang tidak boleh dipakai siapa pun; hanya berlaku kalau `banOn`. */
   banOn: boolean;
   bans: string[];
@@ -44,10 +54,13 @@ function savedPrefs(): Prefs {
     b: lineupFrom(saved.lineups?.b ?? old('b'), DEFAULT_LINEUPS.b),
   };
   return {
+    mode: saved.mode === 'normal' ? 'normal' : 'custom',
     opponent: saved.opponent === 'friend' || saved.opponent === 'local' ? saved.opponent : 'bot',
     level: [1, 2, 3, 4, 5].includes(saved.level!) ? saved.level! : 3,
     color: saved.color === 'b' ? 'b' : 'w',
     variant: variantFrom(saved.variant),
+    clock: clockFrom(saved.clock, '10+5'),
+    rated: saved.rated === true,
     banOn: saved.banOn === true,
     bans: bansFrom(saved.bans),
     lineups,

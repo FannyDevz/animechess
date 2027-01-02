@@ -1,102 +1,60 @@
-// Landing page: dinding petarung, jurus petarung terpilih, perbandingan mode, dan seluruh roster.
-import { HERO_COLOR, lookKey, poster } from './custom/art';
-import { ROSTER, type Hero, type PieceType, type RosterHero, type RosterKing } from './custom/characters';
-import { MAX_ENERGY } from './custom/engine';
-import { kingSheetOf, passiveName, sheetOf } from './custom/rules/describe';
+// Beranda, profil, dan papan pajangan yang menemani menu di layar lebar.
+import { accountsOn, signedIn, userName } from './account';
+import { portrait, poster } from './custom/art';
+import { DEFAULT_LINEUPS, heroOf, ROSTER, shownAs, type Lineup, type PieceType } from './custom/characters';
 import { tr } from './i18n';
-import { LEVELS } from './levels';
+import { myGames, myRatings } from './ladder';
+import { loadPrefs, MODE_NAME, type Mode } from './prefs';
 
-/** Karakter yang dipamerkan: jenis bidak, jurus Ratu yang dipakai, id roster. */
-const SHOWCASE: [PieceType, Hero, string][] = [
-  ['q', 'penyihir', 'sasuke'], ['q', 'bangkit', 'luffy'], ['q', 'waktu', 'subaru'], ['k', 'penyihir', 'lelouch'],
-  ['r', 'penyihir', 'saitama'], ['b', 'penyihir', 'gojo'], ['n', 'penyihir', 'levi'], ['p', 'penyihir', 'naruto'],
-];
+const BACK_ROW: PieceType[] = ['r', 'n', 'b', 'q', 'k', 'b', 'n', 'r'];
+const GLYPH: Record<PieceType, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
 
-const PIECE_NAME: Record<PieceType, string> = {
-  q: tr('Queen', 'Ratu'), k: tr('King', 'Raja'), r: tr('Rook', 'Benteng'), b: tr('Bishop', 'Gajah'), n: tr('Knight', 'Kuda'), p: tr('Pawn', 'Pion'),
-};
-
-const heroes = (type: PieceType) => ROSTER[type] as readonly (RosterHero | RosterKing)[];
-const TYPES = Object.keys(PIECE_NAME) as PieceType[];
-const heroCount = TYPES.reduce((sum, type) => sum + heroes(type).length, 0);
-
-/** Biaya energi sebagai 15 ruas (biaya jurus tertinggi). */
-const pips = (cost: number) =>
-  `<span class="pips" aria-hidden="true">${Array.from({ length: 15 }, (_, i) => `<i${i < cost ? ' class="on"' : ''}></i>`).join('')}</span>`;
-
-const sentence = (text: string) => text.replace(/\.*$/, '.');
-
-/** Jurus petarung yang sedang dibuka di dinding. */
-export function stage(index: number) {
-  const [type, , id] = SHOWCASE[index];
-  const sheet = type === 'k' ? kingSheetOf(id)! : sheetOf(id, false)!;
-  const skill = (name: string, cost: string, bar: string, text: string) =>
-    `<li><h3>${name}</h3><p class="move-cost">${cost}</p>${bar}<p>${sentence(text)}</p></li>`;
-  const moves = 'ability' in sheet
-    ? skill(sheet.ability.name, tr('No energy', 'Tanpa energi'), '', `${sheet.ability.text}. ${sheet.ability.when}`)
-    : sheet.attacks.map((a) => skill(a.name, a.cost ? `${a.cost} ${tr('energy', 'energi')}` : tr('Free on every capture', 'Gratis tiap menangkap'), pips(a.cost), a.text)).join('');
-  const passives = sheet.passives.map((p) => skill(passiveName(id, false), tr('Passive', 'Pasif'), '', p)).join('');
-  return `<ul class="moves">${moves}${passives}</ul>`;
+/** Papan posisi awal memakai susunan pemain; hanya pajangan, tidak dibaca pembaca layar. */
+export function showBoard(mode: Mode): string {
+  const teams = { w: loadPrefs([]).lineups.w, b: DEFAULT_LINEUPS.b };
+  const idAt = (lineup: Lineup, type: PieceType, col: number) => (type === 'q' || type === 'k' ? lineup[type] : lineup[type][type === 'p' ? col : col < 4 ? 0 : 1]);
+  const cells = Array.from({ length: 64 }, (_, i) => {
+    const [row, col] = [i >> 3, i % 8];
+    const shade = (row + col) % 2 ? 'dark' : 'light';
+    const color = row < 2 ? 'b' : row > 5 ? 'w' : null;
+    if (!color) return `<span class="square ${shade}"></span>`;
+    const type = row === 0 || row === 7 ? BACK_ROW[col] : 'p';
+    const glyph = `${GLYPH[type]}\uFE0E`;
+    const piece = mode === 'normal'
+      ? `<span class="piece ${color === 'w' ? 'white' : 'black'}">${glyph}</span>`
+      : `<span class="portrait ${color === 'w' ? 'white-team' : 'black-team'}">${portrait(shownAs(type, heroOf(teams[color].q), idAt(teams[color], type, col)).image, color)}<span class="badge">${glyph}</span></span>`;
+    return `<span class="square ${shade}">${piece}</span>`;
+  });
+  return `<div class="show-board" aria-hidden="true">${cells.join('')}</div>`;
 }
 
-/** Delapan petarung berjajar; yang dipilih melebar. */
-function wall() {
-  return SHOWCASE.map(([type, look, id], i) => {
-    const who = heroes(type).find((c) => c.id === id)!;
-    return `<button type="button" class="fighter" data-pick="${i}" aria-pressed="${i === 0}" aria-label="${who.name}, ${PIECE_NAME[type]}" style="--hero: ${HERO_COLOR[lookKey(type, look)]}">
-      ${poster(id).replace('loading="lazy"', 'loading="eager"')}
-      <span class="fighter-name"><strong>${who.name}</strong><span>${PIECE_NAME[type]} · ${who.anime}</span></span>
-    </button>`;
-  }).join('');
-}
+const heroCount = Object.values(ROSTER).reduce((sum, list) => sum + list.length, 0);
+const LOGO = '<img src="/logo.png" alt="" width="128" height="128" />';
 
-function modes() {
-  const bot = tr(`Bot, ${LEVELS.length} levels`, `Bot, ${LEVELS.length} level`);
-  const rows: [string, string, string][] = [
-    [tr('Pieces', 'Bidak'), tr('Classic set', 'Bidak klasik'), tr(`${heroCount} anime heroes`, `${heroCount} karakter anime`)],
-    [tr('Your turn', 'Giliranmu'), tr('Move a piece', 'Gerakkan bidak'), tr('Move a piece or use a skill', 'Gerakkan bidak atau pakai jurus')],
-    [tr('Energy', 'Energi'), tr('Not used', 'Tidak dipakai'), tr(`+1 per turn, up to ${MAX_ENERGY}`, `+1 tiap giliran, maksimal ${MAX_ENERGY}`)],
-    [tr('Versus', 'Lawan'), tr(`${bot}, or a friend online`, `${bot}, atau teman online`), tr(`${bot}, a friend online, or on one screen`, `${bot}, teman online, atau satu layar`)],
-  ];
+export function home(): string {
+  const mode = (id: Mode, art: string, note: string) => `<button type="button" class="feature" data-go="${id}">${art}<span><strong>${tr(`${MODE_NAME[id]} Mode`, `Mode ${MODE_NAME[id]}`)}</strong><small>${note}</small></span></button>`;
   return `
-    <table class="versus">
-      <thead><tr><td></td><th scope="col">Normal</th><th scope="col">Custom</th></tr></thead>
-      <tbody>${rows.map(([label, normal, custom]) => `<tr><th scope="row">${label}</th><td>${normal}</td><td>${custom}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td></td>
-        <td><a class="button" href="#vs/normal">${tr('Play Normal', 'Main Normal')}</a></td>
-        <td><a class="button primary" href="#vs/custom">${tr('Play Custom', 'Main Custom')}</a></td></tr></tfoot>
-    </table>`;
+    <h1 class="only-read">${tr('Anime Chess', 'Catur Anime')}</h1>
+    <div class="features">
+      ${mode('custom', poster('sasuke'), tr('Every piece is a fighter with a skill', 'Tiap bidak petarung berjurus'))}
+      ${mode('normal', LOGO, tr('The chess you already know', 'Catur yang sudah Anda kenal'))}
+      <a class="feature wide" href="/katalog.html">${['luffy', 'frieren', 'naruto', 'makima'].map((id) => poster(id)).join('')}<span><strong>${tr('Heroes', 'Karakter')}</strong><small>${tr(`Try the skills of ${heroCount} heroes`, `Coba jurus ${heroCount} karakter`)}</small></span></a>
+    </div>
+    <h3>${tr('Ratings', 'Nilai')}</h3>${myRatings()}
+    <h3>${tr('Recent games', 'Riwayat')}</h3>${myGames(3)}
+    <div class="sticky"><a class="button primary big" href="#main">${tr('Play', 'Main')}</a></div>`;
 }
 
-const roster = () => TYPES.map((type) => `
-  <div class="squad">
-    <h3>${PIECE_NAME[type]} <span>${heroes(type).length}</span></h3>
-    <ul>${heroes(type).map((c) => `<li><a href="/katalog.html#${c.id}" title="${c.name} (${c.anime})">${poster(c.id, c.name)}</a></li>`).join('')}</ul>
-  </div>`).join('');
-
-export function home() {
+export function profile(): string {
+  const { lineups } = loadPrefs([]);
+  const pieces = [...Array<PieceType>(6).fill('p'), 'r', 'q', 'k', 'b', 'n', 'r'] as PieceType[];
+  const king = shownAs('k', heroOf(lineups.w.q), lineups.w.k);
   return `
-    <section class="arena wrap">
-      <div class="arena-head">
-        <h1>${tr('Anime Chess', 'Catur Anime')}</h1>
-        <div class="arena-play">
-          <p>${tr('Chess where every piece is a fighter with a skill. Or just classic chess.', 'Catur dengan tiap bidak sebagai petarung berjurus. Atau catur biasa saja.')}</p>
-          <a class="button primary big" href="#mode">${tr('Play', 'Main')}</a>
-        </div>
-      </div>
-      <div class="lineup" role="group" aria-label="${tr('Choose a fighter to see its skills', 'Pilih petarung untuk melihat jurusnya')}">${wall()}</div>
-      <div id="stage" aria-live="polite">${stage(0)}</div>
-    </section>
-    <section class="home-part wrap">
-      <h2>${tr('Two ways to play', 'Dua cara bermain')}</h2>
-      ${modes()}
-    </section>
-    <section class="home-part wrap">
-      <div class="title-line">
-        <h2>${tr(`${heroCount} fighters to choose from`, `${heroCount} petarung untuk dipilih`)}</h2>
-        <p class="subtitle">${tr('Pick a face to try its skills on the test board.', 'Pilih satu wajah untuk mencoba jurusnya di papan uji.')}</p>
-      </div>
-      ${roster()}
-      <a class="button" href="/katalog.html">${tr('Open the effects catalog', 'Buka katalog efek')}</a>
-    </section>`;
+    <div class="banner-board" aria-hidden="true">${pieces.map((type, i) => `<span class="square ${(i + (i > 5 ? 1 : 0)) % 2 ? 'dark' : 'light'}"><span class="piece white">${GLYPH[type]}\uFE0E</span></span>`).join('')}</div>
+    <div class="me">${poster(king.image)}<h2>${signedIn() ? userName() : tr('Guest', 'Tamu')}</h2></div>
+    ${signedIn()
+      ? `<div class="me-actions"><button type="button" class="button" data-account="1">${tr('Edit name and account', 'Ubah nama dan akun')}</button><button type="button" class="button cancel" data-sign-out="1">${tr('Sign out', 'Keluar')}</button></div>`
+      : accountsOn() ? `<button type="button" class="button primary" data-account="1">${tr('Sign in', 'Masuk')}</button>` : ''}
+    <h3>${tr('Ratings', 'Nilai')}</h3>${myRatings()}
+    <h3>${tr('Recent games', 'Riwayat')}</h3>${myGames(10)}`;
 }

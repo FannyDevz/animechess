@@ -9,15 +9,18 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "server": "node server/index.ts --memory",
+    "server": "node --env-file-if-exists=.env.local server/index.ts --memory",
+    "demo": "node --env-file-if-exists=.env.local scripts/demo.ts",
     "build:server": "vite build --ssr server/index.ts --outDir dist-server"
   },
   "license": "GPL-3.0-or-later",
   "type": "module",
   "dependencies": {
-    "@fontsource/dela-gothic-one": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
     "@fontsource/m-plus-rounded-1c": "^5.3.1",
+    "better-auth": "^1.7.32",
     "chess.js": "^1.4.0",
+    "nodemailer": "^11.4.1",
     "pg": "^8.23.1",
     "stockfish": "^19.0.2",
     "ws": "^8.23.4"

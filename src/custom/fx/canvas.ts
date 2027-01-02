@@ -536,7 +536,7 @@ export function bang(g: CanvasRenderingContext2D, text: string, x: number, y: nu
   g.rotate(o.rot ?? -0.08);
   g.scale(s, s);
   g.globalAlpha = a;
-  g.font = `900 ${o.size}px 'Dela Gothic One', 'M PLUS Rounded 1c', sans-serif`;
+  g.font = `900 ${o.size}px 'Lilita One', 'M PLUS Rounded 1c', sans-serif`;
   g.textAlign = 'center';
   g.textBaseline = 'middle';
   g.lineJoin = 'round';

@@ -4,29 +4,45 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Anime Chess</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/logo.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#080b1f" />
+    <meta name="theme-color" content="#1c0e3d" />
   </head>
   <body>
-    <main class="game">
-      <div id="board" role="group" aria-label="Chess board"></div>
+    <main class="game solo">
+      <section class="play">
+        <div class="player-bar plain" id="bar-b">
+          <span class="player-dot" aria-hidden="true">♚&#xFE0E;</span>
+          <span class="player-name"><strong data-id="Hitam">Black</strong> <small id="who-b"></small><span class="turn-note" aria-hidden="true"></span></span>
+          <span class="clock" id="clock-b" role="timer" hidden></span>
+        </div>
+        <div id="board" role="group" aria-label="Chess board"></div>
+        <div class="player-bar plain" id="bar-w">
+          <span class="player-dot" aria-hidden="true">♚&#xFE0E;</span>
+          <span class="player-name"><strong data-id="Putih">White</strong> <small id="who-w"></small><span class="turn-note" aria-hidden="true"></span></span>
+          <span class="clock" id="clock-w" role="timer" hidden></span>
+        </div>
+      </section>
       <aside>
+        <div class="mode-head"><h1 class="mode" data-id="Mode Normal">Normal Mode</h1><p id="summary"></p>
+          <a class="button" id="change" href="/#level/normal" data-id="Ganti lawan">Change opponent</a></div>
         <p id="status" role="status" aria-live="polite"></p>
-        <h1 class="mode" data-id="Mode Normal">Normal Mode</h1>
-        <p id="summary"></p>
-        <a href="/#level/normal" data-id="Ganti level / lawan">Change level / opponent</a>
-        <div class="end-row">
-          <button id="undo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-          <button id="redo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button>
-          <button id="resign" type="button" class="danger" data-id="Menyerah">Resign</button>
-          <button id="new-game" type="button" data-id="Permainan baru">New game</button>
+        <div class="end-row" hidden>
+          <button id="undo" class="tool" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+          <button id="redo" class="tool" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button>
+          <button id="resign" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h12l-3 4 3 4H6"/></svg><span data-id="Menyerah">Resign</span></button>
+          <button id="new-game" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="long" data-id="Permainan baru">New game</span><span class="short" data-id="Baru">New</span></button>
         </div>
         <div id="share" hidden>
           <label><span data-id="Link undangan">Invite link</span> <input id="link" readonly /></label>
           <button id="copy" type="button" data-id="Salin link">Copy link</button>
         </div>
-        <ol id="history"></ol>
+        <dl id="taken"></dl>
+        <section class="moves" aria-labelledby="moves-title">
+          <h2 id="moves-title" data-id="Riwayat">History</h2>
+          <ol id="history" class="pairs" tabindex="0" aria-labelledby="moves-title"></ol>
+          <p class="fold-empty" data-id="Belum ada langkah.">No moves yet.</p>
+        </section>
         <p class="credit">Bot: <a href="https://github.com/nmrugg/stockfish.js">Stockfish.js</a> (<a href="/engine/Copying.txt">GPLv3</a>)</p>
       </aside>
     </main>
@@ -34,6 +50,7 @@
       <p data-id="Pion naik pangkat jadi:">Promote pawn to:</p>
       <div id="promotion-choices"></div>
     </dialog>
+    <dialog id="result"></dialog>
     <script type="module" src="/src/main.ts"></script>
   </body>
 </html>

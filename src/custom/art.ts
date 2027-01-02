@@ -21,7 +21,7 @@ export function figure(shown: string, round = false): string {
   const image = IMAGES[shown];
   if (!image) return '';
   return round
-    ? `<image href="${image}" width="100" height="100" preserveAspectRatio="xMidYMin slice" style="clip-path: circle(50%)"/>`
+    ? `<image href="${image}" width="100" height="100" preserveAspectRatio="xMidYMin slice" style="clip-path: circle(50px at 50px 50px)"/>`
     : `<image href="${image}" width="100" height="100" preserveAspectRatio="xMidYMax meet"/>`;
 }
 
@@ -35,9 +35,10 @@ export const poster = (shown: string, alt = '') =>
 const svg = (viewBox: string, inner: string) => `<svg viewBox="${viewBox}" aria-hidden="true" focusable="false">${inner}</svg>`;
 
 export function portrait(shown: string, color: Color): string {
-  // Bingkai memakai warna tim, sama dengan bilah pemain dan lampu arena.
-  const [back, ring] = color === 'w' ? ['#dff6ff', 'var(--team-w)'] : ['#ffdfe8', 'var(--team-b)'];
-  return svg('-4 -4 108 108', `<circle cx="50" cy="50" r="50" fill="${back}" style="stroke: ${ring}" stroke-width="8"/>` + figure(shown, true));
+  // Bingkai gading untuk Putih dan tinta untuk Hitam, dengan garis tepi supaya terlihat di kedua warna petak.
+  const [ring, edge] = color === 'w' ? ['#fffaf2', '#3a1d86'] : ['#0d041e', '#c9aef0'];
+  const circle = 'cx="50" cy="50" r="50"';
+  return svg('-7 -7 114 114', `<circle ${circle} fill="${edge}" stroke="${edge}" stroke-width="13"/><circle ${circle} fill="${ring}" stroke="${ring}" stroke-width="8"/>` + figure(shown, true));
 }
 
 /** Tembok hasil transmutasi: pilar batu bersisi dengan urat cahaya biru, serasi dengan efek skill Raja. */

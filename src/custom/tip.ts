@@ -1,5 +1,5 @@
-// Kotak info yang muncul saat karakter disorot (kursor atau fokus keyboard): jurus dan pasifnya.
-// Di layar sentuh dibuka dengan menahan karakter atau bidaknya.
+// Kotak info jurus dan pasif: muncul saat mouse diam 1 detik di karakter atau bidaknya,
+// saat ditahan di layar sentuh, atau saat mendapat fokus keyboard.
 import { tr } from '../i18n';
 import { characterOf, shownAs, type Hero, type PieceType } from './characters';
 import { rarityTag } from './rarity';
@@ -23,7 +23,7 @@ export function tipFor({ type, hero, id, evolved = false, notes = [] }: TipSubje
   const king = id && type === 'k' ? kingSheetOf(id) : null;
   const skill = (name: string, cost: number | string | null, text: string) =>
     `<li><span><b>${name}</b>${cost === null ? '' : `<i>${typeof cost === 'number' ? `${cost} ${tr('energy', 'energi')}` : cost}</i>`}</span>${text}</li>`;
-  const passive = (name: string, text: string) => `<p><b>${tr('Passive', 'Pasif')} · ${name}:</b> ${text}.</p>`;
+  const passive = (name: string, text: string) => `<p class="tip-passive"><b>${tr('Passive', 'Pasif')} · ${name}</b> ${text}.</p>`;
   let body: string;
   if (king) {
     body = `<ul>${skill(king.ability.name, null, `${king.ability.text}. <em>${king.ability.when}.</em>`)}</ul>
@@ -31,10 +31,10 @@ export function tipFor({ type, hero, id, evolved = false, notes = [] }: TipSubje
   } else if (sheet) {
     body = `<ul>${sheet.attacks.map((a, i) => skill(a.name, i === 0 ? tr('auto · free', 'otomatis · gratis') : a.cost, a.text)).join('')}</ul>
       ${sheet.passives.map((p) => passive(passiveName(id, evolved), p)).join('')}
-      ${sheet.evolve ? `<p>${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : ''}`;
+      ${sheet.evolve ? `<p class="tip-evolve">${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : ''}`;
   } else {
     const c = characterOf(type, hero);
-    body = `<ul>${skill(c.skillName, c.cost, c.description)}</ul>${c.passive ? `<p><b>${tr('Passive', 'Pasif')}:</b> ${c.passive}</p>` : ''}`;
+    body = `<ul>${skill(c.skillName, c.cost, c.description)}</ul>${c.passive ? `<p class="tip-passive"><b>${tr('Passive', 'Pasif')}</b> ${c.passive}</p>` : ''}`;
   }
   return `<header><strong>${shown.name}</strong>${rarityTag(id)}<small>${shown.anime}</small></header>${body}
     ${notes.length ? `<p class="tip-note">${notes.join(' ')}</p>` : ''}`;
@@ -64,13 +64,20 @@ function place(el: HTMLElement, at: DOMRect) {
   el.style.top = `${y}px`;
 }
 
+
+/** Cara membuka kotak info di perangkat ini, untuk kalimat petunjuk. */
+export const howToRead = (thing: string) => (matchMedia('(hover: hover)').matches
+  ? tr(`Rest the mouse on ${thing} for 1 second`, `Diamkan mouse di ${thing} selama 1 detik`)
+  : tr(`Hold ${thing}`, `Tahan ${thing}`));
+
+const HOVER_MS = 1000;
 const HOLD_MS = 400;
 const HOLD_SLACK = 10; // jari boleh bergeser sedikit; lebih dari ini berarti menggulir
 
 /** Pasang kotak info pada semua `selector` di dalam `root`, termasuk yang digambar ulang belakangan. */
 export function bindTips(root: HTMLElement, selector: string, content: (target: HTMLElement) => string | null) {
-  const show = (event: Event, className = 'tip') => {
-    const target = (event.target as HTMLElement).closest<HTMLElement>(selector);
+  const targetOf = (event: Event) => (event.target as HTMLElement).closest<HTMLElement>(selector);
+  const show = (target: HTMLElement | null, className = 'tip') => {
     if (!target?.isConnected) return;
     const html = content(target);
     hideTip();
@@ -79,29 +86,47 @@ export function bindTips(root: HTMLElement, selector: string, content: (target: 
     box.className = className;
     box.setAttribute('role', 'tooltip');
     box.innerHTML = html; // dari tipFor: data roster sendiri
-    document.body.append(box);
+    (target.closest('dialog') ?? document.body).append(box); // dialog menutupi sisa halaman
     place(box, target.getBoundingClientRect());
   };
+  let timer = 0;
+  const release = () => clearTimeout(timer);
+
+  // Mouse: harus diam di satu karakter selama 1 detik, supaya tidak mengganggu saat kursor sekadar lewat.
+  let hovered: HTMLElement | null = null;
+  root.addEventListener('pointerover', (event) => {
+    const target = targetOf(event);
+    if (event.pointerType === 'touch' || target === hovered) return;
+    hovered = target;
+    release();
+    if (target) timer = window.setTimeout(() => show(target), HOVER_MS);
+  });
   const leave = (event: PointerEvent | FocusEvent) => {
     // Jari diangkat: kotaknya tetap terbuka supaya bisa dibaca, ditutup oleh sentuhan berikutnya.
     if ('pointerType' in event && event.pointerType === 'touch') return;
-    const target = (event.target as HTMLElement).closest(selector);
-    if (target && !target.contains(event.relatedTarget as Node | null)) hideTip();
+    const target = targetOf(event);
+    if (!target || target.contains(event.relatedTarget as Node | null)) return;
+    if (event.type === 'pointerout') {
+      hovered = null;
+      release();
+    }
+    hideTip();
   };
-  root.addEventListener('pointerover', (event) => event.pointerType !== 'touch' && show(event));
-  root.addEventListener('focusin', (event) => (event.target as HTMLElement).matches(':focus-visible') && show(event));
   root.addEventListener('pointerout', leave);
+  root.addEventListener('focusin', (event) => (event.target as HTMLElement).matches(':focus-visible') && show(targetOf(event)));
   root.addEventListener('focusout', leave);
-  addEventListener('scroll', (event) => event.target !== box && hideTip(), { capture: true, passive: true });
+  addEventListener('scroll', (event) => {
+    if (event.target === box) return;
+    release();
+    hideTip();
+  }, { capture: true, passive: true });
 
-  // Layar sentuh: tahan sebentar menggantikan sorotan kursor.
-  let timer = 0;
+  // Layar sentuh: tahan sebentar.
   let from = { x: 0, y: 0 };
   let touching = false;
   let held = false;
-  const release = () => clearTimeout(timer);
   addEventListener('pointerdown', (event) => {
-    release();
+    release(); // klik juga membatalkan hitungan 1 detik
     held = false;
     touching = event.pointerType === 'touch';
     if (box?.contains(event.target as Node)) return; // kotak yang panjang bisa digulir
@@ -109,11 +134,11 @@ export function bindTips(root: HTMLElement, selector: string, content: (target: 
     if (!touching || !event.isPrimary || !root.contains(event.target as Node)) return;
     from = { x: event.clientX, y: event.clientY };
     timer = window.setTimeout(() => {
-      show(event, 'tip held');
+      show(targetOf(event), 'tip held');
       held = !!box;
     }, HOLD_MS);
   }, true);
-  addEventListener('pointermove', (event) => Math.hypot(event.clientX - from.x, event.clientY - from.y) > HOLD_SLACK && release());
+  addEventListener('pointermove', (event) => touching && Math.hypot(event.clientX - from.x, event.clientY - from.y) > HOLD_SLACK && release());
   addEventListener('pointerup', release);
   addEventListener('pointercancel', release);
   // Mengangkat jari sesudah menahan bukan ketukan: bidak tidak ikut terpilih atau berjalan.
@@ -124,5 +149,5 @@ export function bindTips(root: HTMLElement, selector: string, content: (target: 
     event.stopImmediatePropagation();
   }, true);
   // Menu bawaan browser saat menahan akan membatalkan sentuhannya.
-  root.addEventListener('contextmenu', (event) => touching && (event.target as HTMLElement).closest(selector) && event.preventDefault());
+  root.addEventListener('contextmenu', (event) => touching && targetOf(event) && event.preventDefault());
 }

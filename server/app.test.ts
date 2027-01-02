@@ -2,7 +2,7 @@ import type { AddressInfo } from 'node:net';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { Store } from '../supabase/functions/game/logic.ts';
 import { memoryStore } from '../scripts/memory-store.ts';
-import { createOnline, type LobbyPeers } from '../src/online.ts';
+import { createOnline, type Away, type LobbyPeers } from '../src/online.ts';
 import { createGameServer } from './app.ts';
 import { pgStore } from './store.ts';
 
@@ -29,7 +29,7 @@ describe.each(stores)('server online (%s)', (_name, open) => {
 
   beforeAll(async () => {
     store = await open();
-    server = createGameServer(store, 100);
+    server = createGameServer(store, { beatMs: 100, awayMs: 300 });
     await new Promise<void>((ok) => server.http.listen(0, '127.0.0.1', ok));
     url = `http://127.0.0.1:${(server.http.address() as AddressInfo).port}`;
     online = createOnline(url);
@@ -113,6 +113,34 @@ describe.each(stores)('server online (%s)', (_name, open) => {
     server.wss.clients.forEach((c) => c.terminate());
     await vi.waitFor(() => expect(news).toHaveBeenCalledTimes(2), 3000);
     stop();
+  });
+
+  it('lawan terputus: dikabarkan, kembali dihitung ulang, lalu kemenangan bisa diambil', async () => {
+    localStorage.setItem('setup', JSON.stringify({ clock: '3+2' }));
+    const room = await online.create('w');
+    let seen: Away | undefined;
+    const stopAna = online.watch(room.id, () => {}, () => false, (msg) => (seen = msg));
+    await vi.waitFor(() => expect(seen).toMatchObject({ w: null, b: expect.any(Number), limit: 300 }));
+    await new Promise((ok) => setTimeout(ok, 350)); // menunggu teman tidak dihitung
+    const watchAsBudi = () => {
+      as(budi);
+      const stop = online.watch(room.id, () => {}, () => false);
+      return async () => {
+        await vi.waitFor(() => expect(seen!.b).toBeNull());
+        stop();
+        await vi.waitFor(() => expect(seen!.b).not.toBeNull());
+      };
+    };
+    as(budi);
+    expect((await online.join(room.id)).clock).toMatchObject({ running: 'w', b: 180_000 });
+    as(ana);
+    await expect(online.claim(room.id)).rejects.toThrow();
+    await watchAsBudi()();
+    as(ana);
+    await expect(online.claim(room.id)).rejects.toThrow();
+    await new Promise((ok) => setTimeout(ok, 320));
+    expect((await online.claim(room.id)).ended).toEqual({ winner: 'w', by: 'left' });
+    stopAna();
   });
 
   it('masukan rusak, terlalu besar, atau alamat salah ditolak dengan rapi', async () => {

@@ -1,12 +1,16 @@
 // Modal konfirmasi bersama, pengganti window.confirm.
 import { tr } from './i18n';
 
+/** Bendera menyerah, sama dengan di tombolnya. Digambar sendiri: emoji bendera tidak ada di semua perangkat. */
+export const FLAG = '<svg class="flag" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h12l-3 4 3 4H6"/></svg>';
+
 interface Options {
   title: string;
   text: string;
   confirm: string;
   /** Tombol konfirmasi merah untuk tindakan yang merugikan (menyerah). */
   danger?: boolean;
+  /** Hanya teks atau SVG bawaan aplikasi. */
   icon?: string;
 }
 
@@ -18,7 +22,7 @@ export function confirmDialog({ title, text, confirm, danger = false, icon = 'â
   const mark = document.createElement('span');
   mark.className = 'confirm-icon';
   mark.setAttribute('aria-hidden', 'true');
-  mark.textContent = icon;
+  mark.innerHTML = icon;
   const heading = document.createElement('h2');
   heading.id = 'confirm-title';
   heading.textContent = title;
@@ -28,7 +32,7 @@ export function confirmDialog({ title, text, confirm, danger = false, icon = 'â
   row.className = 'confirm-actions';
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.className = 'confirm-cancel';
+  cancel.className = danger ? '' : 'cancel'; // di dialog berbahaya, merah hanya untuk tindakannya
   cancel.textContent = tr('Cancel', 'Batal');
   const ok = document.createElement('button');
   ok.type = 'button';
@@ -58,18 +62,33 @@ export const confirmResign = () =>
     text: tr('Your opponent will win. This cannot be undone.', 'Lawan akan menang. Ini tidak bisa dibatalkan.'),
     confirm: tr('Yes, resign', 'Ya, menyerah'),
     danger: true,
-    icon: 'ðŸ³',
+    icon: FLAG,
   });
 
 export const confirmNewGame = (online = false) =>
   confirmDialog({
     title: tr('Start a new game?', 'Mulai permainan baru?'),
     text: online
-      ? tr('You will leave this room and create a new one.', 'Anda akan keluar dari ruangan ini dan membuat yang baru.')
+      ? tr('You will leave this game.', 'Anda akan keluar dari permainan ini.')
       : tr('The current game will be discarded.', 'Permainan yang sedang berjalan akan dibuang.'),
     confirm: tr('New game', 'Permainan baru'),
     icon: 'â™Ÿ',
   });
+
+/** Tombol X di pojok kanan atas sebuah modal. */
+export const closeX = (attr = '') => `<button type="button" class="close-x" ${attr} aria-label="${tr('Close', 'Tutup')}"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg></button>`;
+
+/** Lembar baca: jurus dan pasif sebuah karakter. `html` hanya dari data bawaan aplikasi. */
+export function infoDialog(html: string) {
+  const dialog = document.createElement('dialog');
+  dialog.className = 'confirm choose info';
+  dialog.ariaLabel = tr('Details', 'Detail');
+  dialog.innerHTML = closeX() + html;
+  dialog.addEventListener('click', (event) => (event.target === dialog || (event.target as HTMLElement).closest('button')) && dialog.close());
+  dialog.addEventListener('close', () => dialog.remove());
+  document.body.append(dialog);
+  dialog.showModal();
+}
 
 export interface Choice<T> {
   /** Gambar kecil (SVG buatan sendiri) di samping pilihan. */
@@ -98,7 +117,7 @@ export function chooseDialog<T>(title: string, hint: string, choices: Choice<T>[
   list.className = 'choose-list';
   const cancel = document.createElement('button');
   cancel.type = 'button';
-  cancel.className = 'choose-cancel';
+  cancel.className = 'choose-cancel cancel';
   cancel.textContent = tr('Cancel', 'Batal');
   dialog.append(heading, note, list, cancel);
   return new Promise((resolve) => {

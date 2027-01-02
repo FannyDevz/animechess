@@ -3,82 +3,89 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Anime Chess · Custom</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <title>Anime Chess</title>
+    <link rel="icon" href="/logo.png" type="image/png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
-    <meta name="theme-color" content="#080b1f" />
+    <meta name="theme-color" content="#1c0e3d" />
   </head>
   <body>
     <main class="game">
       <section class="play">
         <div class="player-bar" id="bar-b">
           <span class="player-dot black-dot" aria-hidden="true"></span>
-          <span class="player-name"><strong data-id="Hitam">Black</strong> <small id="who-b"></small></span>
+          <span class="player-name"><strong data-id="Hitam">Black</strong> <small id="who-b"></small><span class="turn-note" aria-hidden="true"></span></span>
           <span class="player-energy"><meter id="energy-b" min="0" max="50"></meter><span id="energy-b-text"></span></span>
+          <span class="clock" id="clock-b" role="timer" hidden></span>
         </div>
         <div id="board" role="group" aria-label="Chess board"></div>
         <div class="player-bar" id="bar-w">
           <span class="player-dot white-dot" aria-hidden="true"></span>
-          <span class="player-name"><strong data-id="Putih">White</strong> <small id="who-w"></small></span>
+          <span class="player-name"><strong data-id="Putih">White</strong> <small id="who-w"></small><span class="turn-note" aria-hidden="true"></span></span>
           <span class="player-energy"><meter id="energy-w" min="0" max="50"></meter><span id="energy-w-text"></span></span>
+          <span class="clock" id="clock-w" role="timer" hidden></span>
         </div>
       </section>
       <aside>
         <p id="status" role="status" aria-live="polite"></p>
         <ul id="why" aria-live="polite" hidden></ul>
         <section id="rescue" hidden></section>
-        <p id="summary"></p>
-        <div class="end-row">
-          <button id="undo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button>
-          <button id="redo" type="button" class="icon-button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg></button>
-          <button id="resign" type="button" class="danger" data-id="Menyerah">Resign</button>
-          <button id="new-game" type="button" data-id="Permainan baru">New game</button>
-        </div>
         <button id="king-bar" type="button" class="king-bar" hidden>
           <span class="king-head"><b id="king-name"></b><small id="king-turns"></small></span>
           <span class="king-meter" aria-hidden="true"><i id="king-fill"></i></span>
         </button>
+        <div class="end-row" hidden>
+          <button id="undo" class="tool" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg><span>Undo</span></button>
+          <button id="redo" class="tool" type="button" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 14 5-5-5-5m5 5H10a6 6 0 0 0 0 12h3"/></svg><span>Redo</span></button>
+          <button id="resign" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4m0 0h12l-3 4 3 4H6"/></svg><span data-id="Menyerah">Resign</span></button>
+          <button id="new-game" class="tool" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="long" data-id="Permainan baru">New game</span><span class="short" data-id="Baru">New</span></button>
+        </div>
         <div class="action-row">
           <button id="use-skill" type="button" hidden></button>
           <button id="pass" type="button" data-id="Lewati gerak tambahan" hidden>Skip the extra move</button>
         </div>
-        <p class="touch-hint" data-id="Tahan bidak untuk melihat jurus dan pasifnya.">Hold a piece to see its skills and passive.</p>
         <section id="card" hidden>
-          <div id="card-art"></div>
           <div class="card-head">
-            <strong id="card-name"></strong>
-            <p id="card-move"></p>
+            <div id="card-art"></div>
+            <div><strong id="card-name"></strong><p id="card-move"></p></div>
+            <button id="card-more" type="button" aria-haspopup="dialog" data-id="Detail">Details</button>
           </div>
-          <div class="card-body">
-            <p id="card-skill"></p>
-            <p id="card-passive"></p>
-            <p id="card-note"></p>
-          </div>
+          <p id="card-note"></p>
+          <div id="card-skill"></div>
+          <p id="card-passive"></p>
         </section>
         <div id="share" hidden>
           <label><span data-id="Link undangan">Invite link</span> <input id="link" readonly /></label>
           <button id="copy" type="button" data-id="Salin link">Copy link</button>
         </div>
-        <details class="fold" id="log-fold" open>
-          <summary data-id="Riwayat">History</summary>
-          <ol id="history"></ol>
-        </details>
-        <details class="fold">
-          <summary data-id="Aturan singkat">Quick rules</summary>
-          <ul>
-            <li data-id="Aksi yang membuat Raja bisa dimakan tidak boleh, termasuk menggeser bidak yang melindunginya (bertanda gembok). Skakmat atau Raja termakan berarti kalah; buntu tanpa skak = seri.">You may not do anything that lets your King be captured, including moving a piece that shields it (marked with a lock). Checkmate or losing your King ends the game; having no safe action while not in check is a draw.</li>
-            <li data-id="Berlaku en passant. Seri kalau posisi yang sama muncul tiga kali, atau 50 langkah tiap pihak tanpa tangkapan dan gerak Pion.">En passant applies. The game is drawn if the same position appears three times, or after 50 moves each with no capture or Pawn move.</li>
-            <li data-id="Semua bidak bergerak seperti catur biasa. Tiap giliran: bergerak <em>atau</em> pakai jurus spesial.">All pieces move like normal chess. Each turn: move <em>or</em> use a special skill.</li>
-            <li data-id="Energi +1 tiap giliran, maksimal 50.">+1 energy per turn, up to 50.</li>
-            <li data-id="Bidak anime (kecuali Raja): Serangan 1 otomatis dan gratis setiap menangkap. Serangan 2 dan 3 adalah jurus spesial yang dipilih sendiri di kartu dan butuh energi; jurus yang tidak menangkap dipakai di tempat tanpa bergerak.">Anime pieces (except Kings): Attack 1 triggers automatically and free whenever you capture. Attacks 2 and 3 are special skills you pick on the card and cost energy; skills that do not capture are used in place without moving.</li>
-            <li data-id="Pion anime berevolusi menjadi wujud anime-nya, bukan Benteng.">Anime Pawns evolve into their anime form, not a Rook.</li>
-            <li data-id="Raja anime: Kemampuan Raja tanpa energi, aktif mulai giliran tertentu lalu tiap beberapa giliran. Memakainya menghabiskan giliran.">Anime Kings: a King Ability with no energy cost, ready from a set turn and then every few turns. Using it takes your turn.</li>
-            <li data-id="Pion menangkap serong dan maju 2 petak dari petak awal. Tidak ada en passant.">Pawns capture diagonally and may advance 2 squares from their start square. No en passant.</li>
-            <li data-id="Lambang kecil di potret menunjukkan jenis bidak.">The small badge on a portrait shows the piece type.</li>
-          </ul>
-        </details>
       </aside>
     </main>
+    <dialog id="result"></dialog>
+    <dialog id="info-sheet" class="side-sheet" aria-labelledby="info-title">
+      <header><h2 id="info-title" data-id="Info permainan">Game info</h2><form method="dialog"><button class="close-x" aria-label="Close"><svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" d="m6 6 12 12M18 6 6 18"/></svg></button></form></header>
+      <div class="mode-head"><h1 class="mode" data-id="Mode Anime">Anime Mode</h1><p id="summary"></p></div>
+      <p class="touch-hint"></p>
+      <details class="fold" id="log-fold" open>
+        <summary data-id="Riwayat">History</summary>
+        <ol id="history"></ol>
+        <p class="fold-empty" data-id="Belum ada langkah.">No moves yet.</p>
+      </details>
+      <details class="fold" open>
+        <summary data-id="Aturan singkat">Quick rules</summary>
+        <dl class="rules">
+          <div><dt data-id="Giliran">Your turn</dt><dd data-id="Semua bidak bergerak seperti catur biasa. Tiap giliran: bergerak <em>atau</em> pakai jurus.">Every piece moves like normal chess. Each turn: move <em>or</em> use a skill.</dd></div>
+          <div><dt data-id="Jurus 1">Skill 1</dt><dd data-id="Otomatis dan gratis setiap menangkap lawan.">Automatic and free whenever you capture.</dd></div>
+          <div><dt data-id="Jurus 2 dan 3">Skills 2 and 3</dt><dd data-id="Dipilih di tombol jurus dan memakai energi. Jurus yang tidak menangkap dipakai tanpa berpindah.">Picked on the skill buttons and cost energy. Skills that do not capture are used without moving.</dd></div>
+          <div><dt data-id="Energi">Energy</dt><dd data-id="Bertambah 1 tiap giliran, maksimal 50.">Grows by 1 each turn, up to 50.</dd></div>
+          <div><dt data-id="Kemampuan Raja">King Ability</dt><dd data-id="Tanpa energi. Siap mulai giliran tertentu, lalu tiap beberapa giliran. Memakainya menghabiskan giliran.">Costs no energy. Ready from a set turn, then every few turns. Using it takes your turn.</dd></div>
+          <div><dt data-id="Evolusi">Evolution</dt><dd data-id="Pion anime berubah menjadi wujud evolusinya, bukan naik pangkat.">Anime Pawns turn into their evolved form instead of promoting.</dd></div>
+          <div><dt data-id="Raja terancam">King in danger</dt><dd data-id="Langkah yang membuat Raja bisa dimakan tidak boleh, termasuk menggeser bidak pelindungnya (bertanda gembok).">You may not let your King be captured, including by moving a piece that shields it (marked with a lock).</dd></div>
+          <div><dt data-id="Kalah">Losing</dt><dd data-id="Skakmat, atau Raja termakan.">Checkmate, or your King is captured.</dd></div>
+          <div><dt data-id="Seri">Draw</dt><dd data-id="Buntu tanpa skak, posisi yang sama muncul tiga kali, atau 50 langkah tiap pihak tanpa tangkapan dan gerak Pion.">No safe action while not in check, the same position three times, or 50 moves each with no capture or Pawn move.</dd></div>
+          <div><dt data-id="En passant">En passant</dt><dd data-id="Berlaku seperti catur biasa.">Works as in normal chess.</dd></div>
+          <div><dt data-id="Lambang di potret">Portrait badge</dt><dd data-id="Lambang kecil menunjukkan jenis bidaknya.">The small badge shows the piece type.</dd></div>
+        </dl>
+      </details>
+    </dialog>
     <script type="module" src="/src/custom/main.ts"></script>
   </body>
 </html>

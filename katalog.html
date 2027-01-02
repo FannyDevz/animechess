@@ -4,19 +4,19 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Anime Chess · Catalog</title>
-    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <meta name="theme-color" content="#080b1f" />
+    <link rel="icon" href="/logo.png" type="image/png" />
+    <meta name="theme-color" content="#1c0e3d" />
   </head>
   <body>
     <main class="catalog" data-view="list">
       <div class="side">
       <section class="catalog-list">
-        <h1 data-id="Katalog efek">Effects catalog</h1>
+        <h1 data-id="Karakter">Heroes</h1>
         <p class="subtitle" data-id="Pilih karakter, lalu simulasikan jurus dan efeknya di papan uji. Musuh tidak bergerak sendiri.">Pick a hero, then simulate its skills and effects on the test board. Enemies never move on their own.</p>
         <div class="tabs" id="tabs" role="tablist"></div>
         <input id="search" type="search" data-id-placeholder="Cari karakter" placeholder="Search heroes" />
         <div id="rarity" class="rarity-filter" role="group" aria-label="Rarity"></div>
-        <p class="touch-hint" data-id="Tahan karakter untuk melihat jurus dan pasifnya.">Hold a hero to see its skills and passive.</p>
+        <p class="touch-hint"></p>
         <div id="heroes" class="catalog-heroes"></div>
       </section>
       <aside>
@@ -67,7 +67,7 @@
           </div>
         </div>
         <div data-panel="info">
-          <div id="passives"></div>
+          <dl id="passives"></dl>
         </div>
         <details class="fold"><summary data-id="Riwayat">History</summary><ol id="history"></ol></details>
       </aside>

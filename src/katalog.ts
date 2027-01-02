@@ -2,14 +2,14 @@
 import { addStatus } from './custom/status';
 import { tr } from './i18n';
 import { localizePage } from './i18n-dom';
+import { hideLoader } from './loader';
 import { mountTopbar } from './topbar';
-import { applyTheme } from './theme';
 import './style.css';
 import { imageOf, portrait, WALL_SVG } from './custom/art';
 import { cutIn, cutInMs } from './custom/cutin';
 import { playFx } from './custom/fx';
 import { RARITY_NAME, rarityOf, rarityTag, type Rarity } from './custom/rarity';
-import { bindTips, tipFor } from './custom/tip';
+import { bindTips, howToRead, tipFor } from './custom/tip';
 import { chooseDead, deadChoices } from './custom/donors';
 import { playSkillSfx } from './custom/clips';
 import { passiveDemo, playable } from './custom/passive-demo';
@@ -609,9 +609,11 @@ function render() {
   }
   allyRows();
   byId('play-all').textContent = autoPlaying ? tr('■ Stop', '■ Hentikan') : tr('▶ Play every skill', '▶ Putar semua jurus');
-  byId('passives').innerHTML = (sheet?.passives ?? kingSheet?.passives ?? [])
-    .map((p) => `<p class="passive">${tr('Passive', 'Pasif')} · ${passiveName(hero, evolved)}: ${p}.</p>`)
-    .join('') + (sheet?.evolve ? `<p>${tr('Evolves', 'Evolusi')}: ${sheet.evolve}.</p>` : '') || `<p>${tr('No passive.', 'Tidak ada pasif.')}</p>`;
+  const move = sheet?.move ?? kingSheet?.move;
+  const fact = (label: string, text: string, kind = '') => `<div class="${kind}"><dt>${label}</dt><dd>${text}.</dd></div>`;
+  byId('passives').innerHTML = (move ? fact(tr('Moves', 'Gerak'), move, 'narrow-only') : '')
+    + (passives.map((p) => fact(`${tr('Passive', 'Pasif')} · ${passiveName(hero, evolved)}`, p, 'passive')).join('') || fact(tr('Passive', 'Pasif'), tr('None', 'Tidak ada')))
+    + (sheet?.evolve ? fact(tr('Evolves', 'Evolusi'), sheet.evolve) : '');
 
   document.querySelectorAll<HTMLButtonElement>('[data-tab]').forEach((b) => b.setAttribute('aria-selected', String(b.dataset.tab === tab)));
   document.querySelectorAll<HTMLElement>('[data-panel]').forEach((el) => (el.hidden = el.dataset.panel !== tab));
@@ -694,7 +696,7 @@ function tryAlly(id: number, tier: number) {
 
 function heroList() {
   const query = byId<HTMLInputElement>('search').value.trim().toLowerCase();
-  byId('tabs').innerHTML = KINDS.map(([k, label]) => `<button type="button" role="tab" data-kind="${k}" aria-selected="${k === kind}">${label}</button>`).join('');
+  byId('tabs').innerHTML = KINDS.map(([k, label]) => `<button type="button" role="tab" data-kind="${k}" aria-selected="${k === kind}" aria-label="${label}" title="${label}">${GLYPHS[k]}\uFE0E</button>`).join('');
   const found = (ROSTER[kind] as readonly { id: string; name: string; anime: string }[])
     .filter((c) => !query || `${c.name} ${c.anime}`.toLowerCase().includes(query));
   // Saringan rarity, lengkap dengan jumlahnya.
@@ -716,12 +718,22 @@ function heroList() {
 
 /** Kolom kiri bergantian: daftar karakter, atau detail karakter yang dipilih. */
 let listScroll = 0;
+let pageScroll = 0;
 function showView(view: 'list' | 'detail') {
   const main = document.querySelector<HTMLElement>('main.catalog')!;
   if (view === 'detail') listScroll = byId('heroes').scrollTop;
   main.dataset.view = view;
   if (view === 'list') byId('heroes').scrollTop = listScroll;
   else main.querySelector('aside')!.scrollTop = 0;
+  // Di HP seluruh halaman yang bergulir, bukan daftarnya.
+  if (view === 'detail') pageScroll = scrollY;
+  scrollTo(0, view === 'list' ? pageScroll : 0);
+}
+function backToList() {
+  replay = null;
+  reset();
+  showView('list');
+  byId('heroes').querySelector<HTMLElement>(`[data-hero="${hero}"]`)?.focus({ preventScroll: true });
 }
 
 function pick(id: string) {
@@ -747,15 +759,24 @@ byId('heroes').addEventListener('click', (event) => {
   tab = 'skills';
   pick(id);
   showView('detail');
+  // Tombol Back di HP kembali ke daftar, bukan keluar dari katalog.
+  history.pushState('detail', '', `#${id}`);
   byId('back').focus({ preventScroll: true });
 });
 byId('back').addEventListener('click', () => {
-  replay = null;
-  reset();
-  showView('list');
-  byId('heroes').querySelector<HTMLElement>(`[data-hero="${hero}"]`)?.focus({ preventScroll: true });
+  if (history.state === 'detail') return history.back();
+  history.replaceState(null, '', location.pathname);
+  backToList();
+});
+addEventListener('popstate', () => {
+  const id = location.hash.slice(1);
+  if (!id) return backToList();
+  if (!(ROSTER[kind] as readonly { id: string }[]).some((c) => c.id === id)) return;
+  pick(id);
+  showView('detail');
 });
 byId('search').addEventListener('input', heroList);
+document.querySelector('.touch-hint')!.textContent = `${howToRead(tr('a hero', 'karakter'))} ${tr('to see its skills and passive.', 'untuk melihat jurus dan pasifnya.')}`;
 bindTips(byId('heroes'), '[data-hero]', (el) => tipFor({ type: kind, hero: 'penyihir', id: el.dataset.hero! }));
 byId('rarity').addEventListener('click', (event) => {
   const r = (event.target as HTMLElement).closest<HTMLElement>('[data-filter]')?.dataset.filter as Rarity | 'all' | undefined;
@@ -832,7 +853,6 @@ byId('wait').addEventListener('click', () => {
 });
 byId('reset').addEventListener('click', () => reset());
 
-applyTheme();
 localizePage();
 mountTopbar();
 byId<HTMLInputElement>('search').placeholder = tr('Search heroes', 'Cari karakter');
@@ -844,3 +864,4 @@ for (const [k] of KINDS) {
 }
 heroList();
 reset();
+hideLoader();

@@ -1,8 +1,7 @@
 // Musik latar halaman permainan: satu lagu per mode, diputar berulang dengan fade masuk/keluar.
-import { tr } from '../i18n';
 import battle from '../assets/music/battle-a.mp3';
 import piano from '../assets/music/piano.mp3';
-import { setSound, soundOn } from './sound-prefs';
+import { soundOn } from './sound-prefs';
 
 // Lagu piano direkam jauh lebih pelan daripada lagu pertarungan, jadi volumenya disamakan di sini.
 const TRACKS = { normal: { src: piano, volume: 0.7 }, custom: { src: battle, volume: 0.16 } };
@@ -58,25 +57,11 @@ function stop() {
   setTimeout(() => (!enabled() || document.hidden) && void audio!.suspend(), FADE * 1000);
 }
 
-/** Dipanggil sekali oleh halaman permainan, setelah topbar terpasang. */
+/** Dipanggil sekali oleh halaman permainan. Dinyalakan dan dimatikan lewat Pengaturan. */
 export function mountMusic(mode: keyof typeof TRACKS) {
   track = TRACKS[mode];
-  const button = document.createElement('button');
-  button.type = 'button';
-  button.className = 'lang';
-  button.setAttribute('aria-label', tr('Music', 'Musik'));
-  const draw = () => {
-    button.textContent = enabled() ? '♫' : '♪̸';
-    button.setAttribute('aria-pressed', String(enabled()));
-  };
-  draw();
-  document.querySelector('.topbar .lang')!.before(button);
-  button.addEventListener('click', () => {
-    setSound('music', !enabled());
-    draw();
-    enabled() ? start() : stop();
-  });
+  addEventListener('sound-prefs', () => (enabled() ? start() : stop()));
   // Browser baru mengizinkan suara setelah ada sentuhan.
-  window.addEventListener('pointerdown', (event) => event.target !== button && start(), { once: true, capture: true });
+  window.addEventListener('pointerdown', start, { once: true, capture: true });
   document.addEventListener('visibilitychange', () => (document.hidden ? stop() : audio && start()));
 }

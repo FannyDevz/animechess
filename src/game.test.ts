@@ -43,5 +43,13 @@ describe('status', () => {
     for (const move of ['f3', 'e5', 'g4', 'Qh4#']) game.move(move);
     expect(statusText(game, 'w')).toBe('Checkmate. Bot wins.');
     expect(statusText(game, 'b')).toBe('Checkmate. You win!');
+    expect(statusText(game, 'w', 'local')).toBe('Checkmate. Black wins.');
+  });
+
+  it('dua pemain satu layar: menyebut warna yang jalan', () => {
+    const game = new Chess();
+    expect(statusText(game, 'w', 'local')).toBe("White's turn.");
+    game.move('e4');
+    expect(statusText(game, 'b', 'local')).toBe("Black's turn.");
   });
 });

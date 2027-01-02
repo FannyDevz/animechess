@@ -1,6 +1,7 @@
 import { toEnglish, tr } from './i18n';
 import { checkPath } from './check-path';
-import { localizePage } from './i18n-dom';
+import { localizePage, wasReloaded } from './i18n-dom';
+import { hideLoader } from './loader';
 import { mountTopbar } from './topbar';
 import { mountMusic } from './custom/music';
 import { playMove } from './custom/move-sound';
@@ -10,10 +11,12 @@ import { confirmNewGame, confirmResign } from './confirm';
 import { banner } from './custom/cutin';
 import { createEngine } from './engine';
 import { LEVELS } from './levels';
+import { createMatch, endedText, ratingNote, seatNote } from './match';
 import { online, type RoomState } from './online';
 import { loadPrefs } from './prefs';
-import { statusText } from './status';
-import { applyTheme } from './theme';
+import { isEnded, showResult } from './result';
+import { showTurn, statusText, turnText } from './status';
+import { taken } from './taken';
 import './style.css';
 
 const GLYPHS: Record<PieceSymbol, string> = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
@@ -35,6 +38,10 @@ const linkEl = byId<HTMLInputElement>('link');
 const prefs = loadPrefs();
 const invited = new URLSearchParams(location.search).get('room');
 const isOnline = Boolean(invited) || prefs.opponent === 'friend';
+/** Dua pemain di satu layar: `player` mengikuti giliran, papan tetap dari sisi Putih. */
+const isLocal = !isOnline && prefs.opponent === 'local';
+const rivalKind = isOnline ? 'friend' : isLocal ? 'local' : 'bot';
+const COLOR_NAME: Record<Color, string> = { w: tr('White', 'Putih'), b: tr('Black', 'Hitam') };
 const level = LEVELS.find((l) => l.id === prefs.level)!;
 const search = createEngine();
 const game = new Chess();
@@ -43,15 +50,16 @@ let selected: Square | null = null;
 let lastMove: { from: string; to: string } | null = null;
 let round = 0; // naik setiap permainan baru, untuk membuang jawaban bot yang sudah basi
 let error = '';
-let resignedBy: Color | null = null; // pemain yang menyerah
+/** Selesai bukan lewat langkah: menyerah, waktu habis, atau lawan pergi. */
+let early: RoomState['ended'] = null;
 let room: RoomState | null = null;
 let stopWatching = () => {};
 let sending = false; // langkah sedang dikirim ke server
 let redos: Move[][] = []; // langkah yang dibatalkan lewat Undo, per giliran pemain
 
-/** Undo/redo hanya lawan bot; setelah menyerah tidak bisa dibatalkan. */
-const canUndo = () => !isOnline && !resignedBy && game.history({ verbose: true }).some((m) => m.color === player);
-const canRedo = () => !isOnline && !resignedBy && redos.length > 0;
+/** Undo/redo tidak ada di permainan online; setelah menyerah tidak bisa dibatalkan. */
+const canUndo = () => !isOnline && !early && game.history({ verbose: true }).some((m) => isLocal || m.color === player);
+const canRedo = () => !isOnline && !early && redos.length > 0;
 
 /** Sesudah papan diubah oleh Undo/Redo. */
 function travelled() {
@@ -65,7 +73,7 @@ function travelled() {
   void botTurn();
 }
 
-/** Mundur sampai giliran pemain sebelumnya (balasan bot ikut dibatalkan). */
+/** Mundur sampai giliran pemain sebelumnya (balasan bot ikut dibatalkan); berdua di satu layar cukup satu langkah. */
 function undo() {
   if (!canUndo() || promotionEl.open) return;
   round++; // buang jawaban bot yang masih berjalan
@@ -74,7 +82,7 @@ function undo() {
     const move = game.undo();
     if (!move) break;
     group.unshift(move);
-  } while (game.turn() !== player);
+  } while (!isLocal && game.turn() !== player);
   redos.push(group);
   travelled();
 }
@@ -113,38 +121,42 @@ const checkers = (): Square[] => {
   return king ? game.attackers(king, game.turn() === 'w' ? 'b' : 'w') : [];
 };
 
+const END_TITLE: Record<string, string> = { resign: 'RESIGNED', time: 'TIME OUT', left: 'OPPONENT LEFT' };
+
 /** Pita besar untuk skak, skakmat, dan seri. */
 function announceEvent() {
-  if (resignedBy) {
-    const key = `resign:${resignedBy}`;
-    if (key === announced) return;
-    announced = key;
-    const rival = isOnline ? 'Your friend' : 'Bot';
-    return banner('resign', 'RESIGNED', resignedBy === player ? `${rival} wins` : 'You win!', resignedBy === 'w' ? 'b' : 'w');
+  if (early) {
+    const { by, winner } = early;
+    if (by === announced) return;
+    announced = by;
+    const who = isLocal && winner !== 'draw' ? `${toEnglish(COLOR_NAME[winner])} wins!` : winner === 'draw' ? 'Nobody wins' : winner === player ? 'You win!' : `${isOnline ? 'Your opponent' : 'Bot'} wins`;
+    return banner('resign', END_TITLE[by], who, winner === 'draw' ? 'w' : winner);
   }
   const kind = game.isCheckmate() ? 'mate' : game.isGameOver() ? 'draw' : game.isCheck() ? 'check' : '';
   const key = kind && `${game.history().length}:${kind}`;
   if (!kind || key === announced) return void (announced = key || announced);
   announced = key;
   const loser = game.turn();
-  const winnerName = loser === player ? (isOnline ? 'Your friend wins' : 'Bot wins') : 'You win!';
+  const winnerName = isLocal ? `${toEnglish(COLOR_NAME[loser === 'w' ? 'b' : 'w'])} wins!` : loser === player ? (isOnline ? 'Your opponent wins' : 'Bot wins') : 'You win!';
   const by = `By ${checkers().map((s) => `${toEnglish(NAMES[game.get(s)!.type])} ${s}`).join(' + ')}`;
-  if (kind === 'check') banner('check', 'CHECK!', `${game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger'} · ${by}`, loser === 'w' ? 'b' : 'w');
+  if (kind === 'check') banner('check', 'CHECK!', `${isLocal ? `${toEnglish(COLOR_NAME[loser])} King is in danger` : game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger'} · ${by}`, loser === 'w' ? 'b' : 'w');
   else if (kind === 'mate') banner('mate', 'CHECKMATE!', `${winnerName} · ${by}`, loser === 'w' ? 'b' : 'w');
   else banner('draw', 'DRAW', game.isStalemate() ? 'Stalemate: no legal moves' : 'Nobody wins');
 }
 
 function render() {
+  if (isLocal) player = game.turn();
+  const view = isLocal ? 'w' : player; // sisi yang ada di bawah papan
   soundMove();
   announceEvent();
-  const files = player === 'w' ? 'abcdefgh' : 'hgfedcba';
-  const ranks = player === 'w' ? '87654321' : '12345678';
+  const files = view === 'w' ? 'abcdefgh' : 'hgfedcba';
+  const ranks = view === 'w' ? '87654321' : '12345678';
   const targets = new Set(selected ? game.moves({ square: selected, verbose: true }).map((m) => m.to) : []);
   const king = checkedKing();
   const attackers = checkers();
   const path = king ? checkPath(attackers, king) : [];
   // Saat skak, hanya bidak ini yang bisa menyelamatkan Raja.
-  const rescuers = king && game.turn() === player && !resignedBy && !game.isGameOver() ? new Set(game.moves({ verbose: true }).map((m) => m.from)) : null;
+  const rescuers = king && game.turn() === player && !early && !game.isGameOver() ? new Set(game.moves({ verbose: true }).map((m) => m.from)) : null;
   const focused = (document.activeElement as HTMLElement | null)?.dataset.square;
 
   boardEl.replaceChildren();
@@ -178,40 +190,74 @@ function render() {
     }
   }
 
-  const rival = isOnline ? 'Your friend' : 'Bot';
-  let status = resignedBy
-    ? resignedBy === player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
-    : statusText(game, player, isOnline ? 'friend' : 'bot');
-  if (king && !resignedBy) {
+  const rival = isOnline ? tr('Your opponent', 'Lawan') : 'Bot';
+  let status = early
+    ? isLocal ? tr(`${COLOR_NAME[player]} resigned. ${COLOR_NAME[player === 'w' ? 'b' : 'w']} wins.`, `${COLOR_NAME[player]} menyerah. ${COLOR_NAME[player === 'w' ? 'b' : 'w']} menang.`)
+    : early.by !== 'resign' ? endedText(early, player) : early.winner !== player ? tr(`You resigned. ${rival} wins.`, `Anda menyerah. ${rival} menang.`) : tr(`${rival} resigned. You win!`, `${rival} menyerah. Anda menang!`)
+    : statusText(game, player, rivalKind);
+  if (king && !early) {
     const by = attackers.map((s) => `${NAMES[game.get(s)!.type]} ${s}`).join(' + ');
     if (game.isCheckmate()) status += ` ${tr('Mated by', 'Skakmat oleh')} ${by}.`;
     else status = status.replace(tr('Check!', 'Skak!'), `${tr('Check by', 'Skak oleh')} ${by}!`);
     if (rescuers) status += ` ${selected && !rescuers.has(selected) ? tr('That piece cannot save the King. Pick a glowing one.', 'Bidak itu tidak bisa menyelamatkan Raja. Pilih yang menyala.') : tr('Pick a glowing piece.', 'Pilih bidak yang menyala.')}`;
   }
-  byId('resign').hidden = Boolean(resignedBy) || game.isGameOver() || (isOnline && !room?.opponentJoined);
+  byId('resign').hidden = Boolean(early) || game.isGameOver() || (isOnline && !room?.opponentJoined);
   byId('undo').hidden = byId('redo').hidden = isOnline;
   byId<HTMLButtonElement>('undo').disabled = !canUndo();
   byId<HTMLButtonElement>('redo').disabled = !canRedo();
   if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
   else if (room && !room.opponentJoined) status = tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
-  statusEl.textContent = error || status;
+  statusEl.textContent = error || status + ratingNote(room);
+  const playing = !early && !game.isGameOver() && (!isOnline || !!room?.opponentJoined);
+  showTurn(game.turn(), playing ? turnText(game.turn(), player, rivalKind) : '');
 
-  const colorName = (isOnline ? player : prefs.color) === 'w' ? tr('White', 'Putih') : tr('Black', 'Hitam');
+  const colorName = COLOR_NAME[isOnline ? player : prefs.color];
   byId('summary').textContent = isOnline
-    ? tr(`Playing a friend (online) · You are ${colorName}`, `Lawan teman (online) · Anda ${colorName}`)
-    : tr(`Bot level ${level.id}. ${level.name} · You are ${colorName}`, `Lawan bot level ${level.id}. ${level.name} · Anda ${colorName}`);
-  newGameEl.textContent = isOnline ? tr('Create new room', 'Buat ruangan baru') : tr('New game', 'Permainan baru');
+    ? tr(`Playing online · You are ${colorName}`, `Main online · Anda ${colorName}`) + (room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : '')
+    : isLocal ? tr('2 players, 1 screen', '2 pemain 1 layar')
+    : tr(`Bot level ${level.id} (${level.name}) · You are ${colorName}`, `Lawan bot level ${level.id} (${level.name}) · Anda ${colorName}`);
+  for (const color of ['w', 'b'] as const) {
+    const bar = byId(`bar-${color}`);
+    bar.style.order = color === view ? '2' : '0'; // kita di bawah papan, lawan di atas
+    bar.classList.toggle('to-move', playing && game.turn() === color);
+    byId(`who-${color}`).textContent = seatNote(room, color, isLocal ? '' : color === player ? tr('(you)', '(Anda)') : isOnline ? tr('(opponent)', '(lawan)') : '(bot)');
+  }
+  showResult(early ? early.winner : game.isCheckmate() ? (game.turn() === 'w' ? 'b' : 'w') : game.isGameOver() ? 'draw' : null, isLocal ? null : player);
   newGameEl.disabled = isOnline && !online;
-  shareEl.hidden = !room;
+  shareEl.hidden = !room || room.opponentJoined;
+  document.querySelector<HTMLElement>('.credit')!.hidden = rivalKind !== 'bot';
+  byId('change').hidden = isOnline; // lawan online tidak diganti di tengah permainan
   if (room) linkEl.value = roomUrl(room.id);
   const moves = game.history();
   historyEl.replaceChildren();
   for (let i = 0; i < moves.length; i += 2) {
     const li = document.createElement('li');
-    li.textContent = `${moves[i]}  ${moves[i + 1] ?? ''}`;
+    li.append(...[moves[i], moves[i + 1] ?? ''].map((san) => Object.assign(document.createElement('span'), { textContent: san })));
     historyEl.append(li);
   }
-  historyEl.scrollTop = historyEl.scrollHeight;
+  historyEl.scrollTo(historyEl.scrollWidth, historyEl.scrollHeight); // di HP satu baris ke samping
+  showTaken();
+}
+
+/** Dua baris: yang Anda makan, lalu yang lawan makan, dengan angka keunggulan di pihak yang unggul. */
+function showTaken() {
+  const { by, lead } = taken(game);
+  const me: Color = isLocal ? 'w' : player;
+  byId('taken').replaceChildren(...[me, me === 'w' ? 'b' as const : 'w' as const].map((side) => {
+    const row = document.createElement('div');
+    const label = Object.assign(document.createElement('dt'), { textContent: isLocal ? tr(`${COLOR_NAME[side]} took`, `${COLOR_NAME[side]} makan`) : side === player ? tr('You took', 'Anda makan') : isOnline ? tr('Opponent took', 'Lawan makan') : tr('Bot took', 'Bot makan') });
+    const ahead = side === 'w' ? lead : -lead;
+    if (ahead > 0) label.append(Object.assign(document.createElement('b'), { textContent: `+${ahead}` }));
+    const pieces = document.createElement('dd');
+    const icons = document.createElement('span');
+    icons.role = 'img';
+    icons.ariaLabel = by[side].map((type) => NAMES[type]).join(', ') || tr('nothing yet', 'belum ada');
+    icons.className = by[side].length ? `taken-pieces ${side === 'w' ? 'black' : 'white'}` : '';
+    icons.textContent = by[side].map(glyph).join('') || '–';
+    pieces.append(icons);
+    row.append(label, pieces);
+    return row;
+  }));
 }
 
 /** Petak Benteng yang ikut pada langkah rokade; undefined untuk langkah lain. */
@@ -221,7 +267,7 @@ function castlingRook(move: { flags: string; to: string }): string | undefined {
 }
 
 async function onSquare(square: Square) {
-  if (resignedBy || game.turn() !== player || game.isGameOver() || promotionEl.open) return;
+  if (early || game.turn() !== player || game.isGameOver() || promotionEl.open) return;
   if (isOnline && (!room?.opponentJoined || sending)) return;
 
   // Rokade bisa juga dengan klik Raja lalu Bentengnya sendiri.
@@ -269,7 +315,7 @@ function askPromotion(): Promise<PieceSymbol> {
 }
 
 async function botTurn() {
-  if (resignedBy || game.isGameOver() || game.turn() === player) return;
+  if (early || game.isGameOver() || game.turn() === player) return;
   const thisRound = round;
   try {
     const [move] = await Promise.all([
@@ -286,7 +332,7 @@ async function botTurn() {
 
 function resetBoard() {
   round++;
-  resignedBy = null;
+  early = null;
   game.reset();
   selected = null;
   lastMove = null;
@@ -294,7 +340,27 @@ function resetBoard() {
   error = '';
 }
 
+// Memuat ulang halaman (juga saat ganti bahasa) tidak membuang permainan lawan bot.
+const SAVED = 'game:normal';
+addEventListener('pagehide', () => {
+  if (isOnline || !game.history().length || isEnded()) return sessionStorage.removeItem(SAVED);
+  sessionStorage.setItem(SAVED, JSON.stringify({ color: prefs.color, local: isLocal, level: prefs.level, moves: game.history() }));
+});
+function resume(): boolean {
+  const text = wasReloaded() ? sessionStorage.getItem(SAVED) : null;
+  if (!text) return false;
+  const saved = JSON.parse(text) as { color: Color; local?: boolean; level: number; moves: string[] };
+  if (!!saved.local !== isLocal || saved.color !== prefs.color || saved.level !== prefs.level) return false;
+  for (const san of saved.moves) lastMove = game.move(san);
+  heard = saved.moves.length;
+  render();
+  void botTurn();
+  return true;
+}
+
 function newGame() {
+  // Setelah melawan seseorang, pilih lagi: cari lawan atau teman.
+  if (room?.opponentJoined) return location.assign('/#vs/normal');
   if (isOnline) return void createRoom();
   resetBoard();
   player = prefs.color;
@@ -310,6 +376,7 @@ function leaveRoom() {
   stopWatching();
   stopWatching = () => {};
   room = null;
+  match?.sync(null);
   sending = false;
   history.replaceState(null, '', location.pathname);
 }
@@ -319,18 +386,34 @@ function enterRoom(state: RoomState) {
   player = state.color;
   history.replaceState(null, '', roomUrl(state.id));
   showRoom(state);
-  stopWatching = online!.watch(state.id, () => void refresh(), () => !!resignedBy || game.isGameOver());
+  stopWatching = online!.watch(state.id, () => void refresh(), () => !!early || game.isGameOver(), (msg) => match?.away(msg));
 }
+
+const isEarly = (ended: RoomState['ended']) => !!ended && ['resign', 'time', 'left'].includes(ended.by);
+
+/** Menyerah atau mengambil kemenangan: satu permintaan, lalu papan mengikuti jawaban server. */
+function settle(request: (id: string) => Promise<RoomState>) {
+  const id = room?.id;
+  if (!id || sending) return;
+  sending = true;
+  request(id).then(
+    (state) => { sending = false; if (room?.id === id) showRoom(state); },
+    (e: Error) => { sending = false; error = e.message; render(); },
+  );
+}
+
+const match = isOnline ? createMatch({ flag: () => void refresh(), claim: () => settle(online!.claim) }) : null;
 
 function showRoom(state: RoomState) {
   room = state;
-  resignedBy = state.resigned;
+  match?.sync(state);
   const known = game.history();
   if (state.moves.join() !== known.join()) {
     // Dialog promosi yang masih terbuka jadi tidak berlaku lagi.
     resetBoard();
     for (const san of state.moves) lastMove = game.move(san);
   }
+  early = isEarly(state.ended) ? state.ended : null;
   render();
 }
 
@@ -341,6 +424,7 @@ async function refresh() {
     const state = await online!.get(id);
     // Abaikan jawaban lama yang datang terlambat.
     if (room?.id !== id || sending || state.version < room.version) return;
+    match?.sync(state);
     // Tidak ada perubahan: jangan gambar ulang, supaya klik pemain tidak hilang.
     if (state.version === room.version && !error && state.moves.join() === game.history().join()) return;
     error = '';
@@ -376,6 +460,7 @@ async function openRoom(request: () => Promise<RoomState>) {
   const thisRound = round;
   render();
   statusEl.textContent = tr('Connecting…', 'Menyambungkan…');
+  statusEl.classList.remove('turn-only');
   newGameEl.disabled = true;
   try {
     const state = await request();
@@ -396,23 +481,24 @@ function createRoom() {
 // Jendela promosi harus dijawab, tidak bisa ditutup dengan Esc.
 promotionEl.addEventListener('cancel', (event) => event.preventDefault());
 newGameEl.addEventListener('click', async () => {
-  if (await confirmNewGame(isOnline)) newGame();
+  if (isEnded() || (await confirmNewGame(isOnline))) newGame();
+});
+const changeEl = byId<HTMLAnchorElement>('change');
+if (isLocal) changeEl.href = '/#vs/normal'; // bukan daftar level bot
+changeEl.addEventListener('click', async (event) => {
+  if (isEnded() || !game.history().length) return;
+  event.preventDefault();
+  if (await confirmNewGame()) location.assign(changeEl.href);
 });
 byId('resign').addEventListener('click', async () => {
-  if (resignedBy || game.isGameOver() || !(await confirmResign())) return;
-  if (resignedBy || game.isGameOver()) return; // berakhir selagi modal terbuka
+  if (early || game.isGameOver() || !(await confirmResign())) return;
+  if (early || game.isGameOver()) return; // berakhir selagi modal terbuka
   if (isOnline) {
     if (!room?.opponentJoined || sending) return;
-    const id = room.id;
-    sending = true;
-    online!.resign(id).then(
-      (state) => { sending = false; if (room?.id === id) showRoom(state); },
-      (e: Error) => { sending = false; error = e.message; render(); },
-    );
-    return;
+    return settle(online!.resign);
   }
   round++; // buang jawaban bot yang masih berjalan
-  resignedBy = player;
+  early = { winner: player === 'w' ? 'b' : 'w', by: 'resign' };
   redos = [];
   selected = null;
   render();
@@ -433,7 +519,6 @@ byId('copy').addEventListener('click', async () => {
   byId('copy').textContent = tr('Copied', 'Tersalin');
   setTimeout(() => (byId('copy').textContent = tr('Copy link', 'Salin link')), 1500);
 });
-applyTheme();
 localizePage();
 mountTopbar();
 mountMusic('normal');
@@ -441,4 +526,5 @@ mountMusic('normal');
 player = prefs.color;
 if (invited && online) void openRoom(() => online!.join(invited));
 else if (isOnline) render();
-else newGame();
+else if (!resume()) newGame();
+hideLoader();
