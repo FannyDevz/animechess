@@ -406,6 +406,23 @@ a.setting { text-decoration: none; }
   .friends-page > :not(.friends-main) { padding: 16px; border-radius: var(--r-sm); background: var(--surface); }
   .friends-page > :not(.friends-main) li { padding: 8px 0 0; border-width: 1px 0 0; border-radius: 0; }
 }
+/* Halaman admin */
+.admin { display: grid; gap: 20px; padding: 24px 0 40px; }
+.admin h1 { font-size: clamp(1.9rem, 4vw, 2.6rem); }
+.admin h2 { margin-bottom: 12px; font-size: 1.5rem; }
+.admin > .button { justify-self: start; }
+.admin > p:empty { display: none; }
+/* Tetap terlihat walau tombolnya ada di bawah daftar. */
+.admin :is(#admin-note, #admin-error) { position: sticky; z-index: 5; top: calc(var(--topbar) + 8px); padding: 10px 14px; border: 1px solid var(--accent); border-radius: var(--r-sm); background: var(--raised); font-weight: 800; }
+.admin-filter { display: flex; flex-wrap: wrap; align-items: end; gap: 12px; margin-bottom: 12px; }
+.admin-filter > * { flex: 1 1 240px; max-width: 420px; }
+.admin #count { margin-bottom: 8px; }
+.admin .friends li { align-items: flex-start; }
+.friend-name .banned-note { color: var(--danger); font-weight: 800; }
+.report-list { display: grid; gap: 6px; margin-top: 8px; list-style: none; color: var(--muted); font-size: 0.9rem; font-weight: 500; }
+.friends .report-list li { align-items: center; padding: 0; gap: 0 10px; border: 0; background: none; }
+.report-list a { display: inline-flex; align-items: center; min-height: 44px; color: var(--accent); }
+@media (max-width: 640px) { .admin .acts { width: 100%; } .admin .acts .button { flex: 1; } }
 .add-friend { display: grid; gap: 8px; max-width: 420px; }
 .add-friend label { font-weight: 800; }
 .add-friend input { min-width: 0; padding: 11px 14px; border: var(--line); border-radius: var(--r-sm); background: rgb(13 4 30 / 0.6); color: var(--text); font: 500 1rem var(--body); }
@@ -871,7 +888,7 @@ dialog.confirm.choose.info > .tip-evolve { color: var(--muted); }
 .account .google { display: flex; align-items: center; justify-content: center; gap: 10px; border-color: #747775; background: #fff; color: #1f1f1f; }
 @media (hover: hover) { .account .google:hover { background: #e8eaed; } }
 :is(.account form, .add-friend) input + .button { margin-top: 8px; }
-.account input { width: 100%; min-width: 0; padding: 11px 14px; border: var(--line); border-radius: var(--r-sm); background: rgb(13 4 30 / 0.6); color: var(--text); font: 500 1rem var(--body); }
+.account :is(input, select) { width: 100%; min-width: 0; padding: 11px 14px; border: var(--line); border-radius: var(--r-sm); background: rgb(13 4 30 / 0.6); color: var(--text); font: 500 1rem var(--body); }
 .account-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 6px; }
 .account-delete { color: var(--danger); }
 

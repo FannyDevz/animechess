@@ -8,7 +8,7 @@ import { mountTopbar } from '../topbar';
 import { mountMusic } from './music';
 import { mountReplay } from '../replay';
 import { isEnded, showResult } from '../result';
-import { createMatch, endedText, nameSeats, ratingNote, seatNote } from '../match';
+import { createMatch, asAdmin, endedText, nameSeats, ratingNote, seatNote, watchedEnd } from '../match';
 import { online, type RoomState } from '../online';
 import { activeBans, loadPrefs } from '../prefs';
 import '../style.css';
@@ -458,6 +458,7 @@ function status(): string {
     if (!room.opponentJoined) return tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
   }
   if (replayId && !state.winner) return log.at(-1) ?? tr('Starting position', 'Posisi awal');
+  if (asAdmin && room?.ended && state.winner) return watchedEnd(room);
   if (early && early.by !== 'resign') return endedText(early, myColor());
   if (state.winner === 'draw') {
     return state.drawBy === 'repetition' ? tr('Draw: the same position appeared three times.', 'Seri: posisi yang sama muncul tiga kali.')
@@ -653,7 +654,7 @@ function announceEnd() {
   endShown = key;
   const winner = state.winner;
   const mine = (vsBot() || isOnline) && winner === myColor();
-  const who = winner === 'draw' ? '' : vsBot() || isOnline ? (mine ? 'You win!' : vsBot() ? 'Bot wins' : 'Your opponent wins') : `${toEnglish(COLOR_NAME[winner])} wins!`;
+  const who = winner === 'draw' ? '' : vsBot() || (isOnline && !asAdmin) ? (mine ? 'You win!' : vsBot() ? 'Bot wins' : 'Your opponent wins') : `${toEnglish(COLOR_NAME[winner])} wins!`;
   const side = winner === 'draw' ? 'w' : winner === 'w' ? 'w' : 'b';
   // Pukulan terakhir punya cut-in sendiri; tunggu sampai selesai.
   const from = round; // Undo sebelum pitanya muncul membatalkannya
@@ -897,7 +898,7 @@ function render() {
   byId('resign').hidden = !!replayId || teaching || !!state.winner || (isOnline && !room?.opponentJoined);
   byId('share').hidden = !!replayId || !room || room.opponentJoined;
   if (room) byId<HTMLInputElement>('link').value = `${location.origin}${location.pathname}?room=${room.id}`;
-  if (isOnline) byId('summary').textContent = `${replayId ? tr('Replay', 'Putar ulang') : tr('Playing online', 'Main online')} · ${tr('You are', 'Anda')} ${COLOR_NAME[myColor()]}${room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : ''}`;
+  if (isOnline) byId('summary').textContent = asAdmin ? tr('Replay', 'Putar ulang') : `${replayId ? tr('Replay', 'Putar ulang') : tr('Playing online', 'Main online')} · ${tr('You are', 'Anda')} ${COLOR_NAME[myColor()]}${room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : ''}`;
   for (const color of ['w', 'b'] as const) {
     byId<HTMLMeterElement>(`energy-${color}`).value = state.energy[color];
     // Catur biasa tidak memakai energi.

@@ -3,6 +3,8 @@ import { createServer, type IncomingMessage } from 'node:http';
 import { WebSocketServer, type WebSocket } from 'ws';
 import { closeOverdue, handle, hashToken, MAX_PAIR_GAMES, UUID, viewOf, type Mode, type Player, type Seat, type Store } from '../supabase/functions/game/logic.ts';
 import type { Accounts } from './accounts.ts';
+import { createAdmin } from './admin.ts';
+import type { AdminStore } from './admin-types.ts';
 import { QUEUE_CLOCKS } from '../src/clocks.ts';
 import { findPair, type Seeker } from './queue.ts';
 import { importRating } from './chesscom.ts';
@@ -58,10 +60,14 @@ interface Options {
   limits?: { calls: number; creates: number; sockets: number };
 }
 
-export function createGameServer(store: Store & Ladder & FriendStore, { beatMs = 25_000, awayMs = 60_000, sweepMs = 30_000, pairMs = 2000, graceMs, get = fetch, base = '', accounts = null, limits = { calls: 600, creates: 40, sockets: 200 } }: Options = {}) {
+export function createGameServer(store: Store & Ladder & FriendStore & AdminStore, { beatMs = 25_000, awayMs = 60_000, sweepMs = 30_000, pairMs = 2000, graceMs, get = fetch, base = '', accounts = null, limits = { calls: 600, creates: 40, sockets: 200 } }: Options = {}) {
   const mayCall = limiter(limits.calls, 60_000);
   const mayCreate = limiter(limits.creates, 600_000);
   const friends = accounts && createFriends(store, accounts, graceMs);
+  const admin = accounts && createAdmin(store, accounts, (user) => {
+    friends?.kick(user);
+    for (const { ws, player } of line) if (player?.id === user) ws.close();
+  });
   const mayImport = limiter(10, 600_000); // per akun
   const mayConnect = limiter(limits.sockets, 60_000);
   /** Yang sedang membuka tiap ruangan, dan sejak kapan tiap pemain tidak terlihat. */
@@ -130,7 +136,7 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
       if (!mayCall(ip)) return send(429, { error: 'Terlalu banyak permintaan. Tunggu sebentar.' });
       try {
         const [user, row] = await Promise.all([accounts.userOf(req), UUID.test(replay) ? store.get(replay) : null]);
-        const seat = !user || !row?.winner ? null : row.white_user === user.id ? 'w' : row.black_user === user.id ? 'b' : null;
+        const seat = !user || !row?.winner ? null : row.white_user === user.id ? 'w' : row.black_user === user.id ? 'b' : user.admin ? 'w' : null;
         return seat ? send(200, viewOf(row!, seat, Date.now())) : send(404, { error: 'Permainan tidak ditemukan.' });
       } catch (e) {
         console.error(e);
@@ -146,6 +152,22 @@ export function createGameServer(store: Store & Ladder & FriendStore, { beatMs =
         if (!player) return send(401, { code: 'UNAUTHORIZED' });
         if (req.method === 'GET') return send(200, await friends.list(player));
         const reply = await friends.act(await readBody(req), player);
+        return send(reply.status, reply.body);
+      } catch (e) {
+        console.error(e);
+        return send(500, { code: '' });
+      }
+    }
+    const adminPath = /^\/admin(\/reports)?(?:\?(.*))?$/.exec(path);
+    if ((req.method === 'POST' || req.method === 'GET') && adminPath && accounts && admin) {
+      if (!known && (origin || req.method === 'POST')) return send(403, { code: 'FORBIDDEN' });
+      if (!mayCall(ip)) return send(429, { code: '' });
+      try {
+        const player = await accounts.userOf(req);
+        if (!player) return send(401, { code: 'UNAUTHORIZED' });
+        if (!player.admin) return send(403, { code: 'NOT_ADMIN' });
+        if (req.method === 'GET') return send(200, adminPath[1] ? await admin.reports() : await admin.list(new URLSearchParams(adminPath[2])));
+        const reply = await admin.act(await readBody(req));
         return send(reply.status, reply.body);
       } catch (e) {
         console.error(e);

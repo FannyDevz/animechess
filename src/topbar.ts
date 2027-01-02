@@ -64,7 +64,7 @@ export function mountTopbar() {
 
   const mark = () => {
     const hash = location.hash.slice(1);
-    const now = playing ? '' : location.pathname === '/katalog.html' ? 'karakter' : PAGES.some(([id]) => id === hash) ? hash : /^(perubahan|privasi|ketentuan)$/.test(hash) ? 'lainnya' : hash === 'profil' ? 'profil' : 'home';
+    const now = playing || location.pathname === '/admin.html' ? '' : location.pathname === '/katalog.html' ? 'karakter' : PAGES.some(([id]) => id === hash) ? hash : /^(perubahan|privasi|ketentuan)$/.test(hash) ? 'lainnya' : hash === 'profil' ? 'profil' : 'home';
     for (const link of header.querySelectorAll<HTMLElement>('[data-page]')) link.toggleAttribute('aria-current', link.dataset.page === now);
     // Profil dibuka dari tombol akun, bukan dari bilah menu.
     header.classList.toggle('on-profile', now === 'profil');

@@ -101,6 +101,7 @@ export const privacy = () => textPage(tr('Privacy', 'Privasi'), tr('What the gam
   [tr('What others can see', 'Yang terlihat orang lain'), [
     tr('Everyone: your display name, rating, and number of games in the ranking.', 'Semua orang: nama tampil, nilai, dan jumlah permainan Anda di peringkat.'),
     tr('Friends: whether you are online or playing.', 'Teman: apakah Anda sedang online atau bermain.'),
+    tr('Admins: your display name, ratings, and the reports about you, to act on rule breaking.', 'Admin: nama tampil, nilai, dan laporan tentang Anda, untuk menindak pelanggaran.'),
     tr('Nobody: your email address.', 'Tidak seorang pun: alamat email Anda.'),
   ]],
   [tr('chess.com ratings', 'Nilai chess.com'), [tr('Only if you ask for it, we read your public chess.com profile and store its account number and starting rating.', 'Hanya kalau Anda memintanya, kami membaca profil publik chess.com Anda lalu menyimpan nomor akun dan nilai awalnya.')]],
@@ -126,7 +127,7 @@ export const terms = () => textPage(tr('Terms', 'Ketentuan'), tr('The rules for 
     tr('A display name that insults others or pretends to be someone else.', 'Nama tampil yang menghina atau menyamar sebagai orang lain.'),
   ]],
   [tr('Your account', 'Akun Anda'), [
-    tr('Accounts that break these rules can be removed.', 'Akun yang melanggar bisa dihapus.'),
+    tr('Accounts that break these rules can be banned for a while or for good, or removed.', 'Akun yang melanggar bisa dibanned sementara atau selamanya, atau dihapus.'),
     tr('You can delete your own account at any time.', 'Anda juga bisa menghapus akun sendiri kapan saja.'),
   ]],
   [tr('Characters', 'Karakter'), [tr('Anime characters and their names belong to their own rights holders. This is a fan project, not affiliated with or endorsed by them.', 'Karakter anime dan namanya milik pemegang haknya masing-masing. Ini proyek penggemar, tidak berafiliasi dengan atau didukung oleh mereka.')]],

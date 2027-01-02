@@ -11,7 +11,7 @@ import { confirmNewGame, confirmResign } from './confirm';
 import { banner } from './custom/cutin';
 import { createEngine } from './engine';
 import { LEVELS } from './levels';
-import { createMatch, endedText, nameSeats, ratingNote, seatNote } from './match';
+import { createMatch, asAdmin, endedText, nameSeats, ratingNote, seatNote, watchedEnd } from './match';
 import { online, type RoomState } from './online';
 import { loadPrefs } from './prefs';
 import { mountReplay } from './replay';
@@ -139,7 +139,7 @@ function announceEvent() {
   if (!kind || key === announced) return void (announced = key || announced);
   announced = key;
   const loser = game.turn();
-  const winnerName = isLocal ? `${toEnglish(COLOR_NAME[loser === 'w' ? 'b' : 'w'])} wins!` : loser === player ? (isOnline ? 'Your opponent wins' : 'Bot wins') : 'You win!';
+  const winnerName = isLocal || asAdmin ? `${toEnglish(COLOR_NAME[loser === 'w' ? 'b' : 'w'])} wins!` : loser === player ? (isOnline ? 'Your opponent wins' : 'Bot wins') : 'You win!';
   const by = `By ${checkers().map((s) => `${toEnglish(NAMES[game.get(s)!.type])} ${s}`).join(' + ')}`;
   if (kind === 'check') banner('check', 'CHECK!', `${isLocal ? `${toEnglish(COLOR_NAME[loser])} King is in danger` : game.turn() === player ? 'Your King is in danger' : 'Enemy King is in danger'} · ${by}`, loser === 'w' ? 'b' : 'w');
   else if (kind === 'mate') banner('mate', 'CHECKMATE!', `${winnerName} · ${by}`, loser === 'w' ? 'b' : 'w');
@@ -211,12 +211,13 @@ function render() {
   if (isOnline && !room) status = online ? tr('Create a room, then send the link to your friend.', 'Buat ruangan, lalu kirim linknya ke teman.') : tr('Online mode is not set up. See the README.', 'Mode online belum diatur. Lihat README.');
   else if (room && !room.opponentJoined) status = tr('Waiting for your friend to join…', 'Menunggu teman bergabung…');
   else if (replayId && !early && !game.isGameOver()) status = lastMove ? `${COLOR_NAME[game.turn() === 'w' ? 'b' : 'w']}: ${game.history().at(-1)}` : tr('Starting position', 'Posisi awal');
+  else if (asAdmin && room?.ended) status = watchedEnd(room);
   statusEl.textContent = error || status + (replayId && !early && !game.isGameOver() ? '' : ratingNote(room));
   const playing = !replayId && !early && !game.isGameOver() && (!isOnline || !!room?.opponentJoined);
   showTurn(game.turn(), playing ? turnText(game.turn(), player, rivalKind) : '');
 
   const colorName = COLOR_NAME[isOnline ? player : prefs.color];
-  byId('summary').textContent = replayId ? tr(`Replay · You were ${colorName}`, `Putar ulang · Anda ${colorName}`)
+  byId('summary').textContent = replayId ? asAdmin ? tr('Replay', 'Putar ulang') : tr(`Replay · You were ${colorName}`, `Putar ulang · Anda ${colorName}`)
     : isOnline
     ? tr(`Playing online · You are ${colorName}`, `Main online · Anda ${colorName}`) + (room?.rated ? ` · ${tr('Ranked', 'Peringkat')}` : '')
     : isLocal ? tr('2 players, 1 screen', '2 pemain 1 layar')

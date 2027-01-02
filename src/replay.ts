@@ -1,5 +1,6 @@
 // Tombol putar ulang di samping papan, dipakai kedua mode.
 import { tr } from './i18n';
+import { asAdmin } from './match';
 
 const svg = (path: string) => `<svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="${path}"/></svg>`;
 const ICON = {
@@ -43,7 +44,7 @@ export function mountReplay(total: number, show: (n: number, step: boolean) => n
   const next = button(ICON.next, tr('Next move', 'Langkah berikutnya'), () => jump(at + 1));
   const last = button(ICON.last, tr('Last move', 'Langkah terakhir'), () => jump(total));
   row.append(first, back, play, next, last);
-  const exit = Object.assign(document.createElement('a'), { className: 'button', href: '/#profil', textContent: tr('Back to your games', 'Kembali ke riwayat') });
+  const exit = Object.assign(document.createElement('a'), { className: 'button', href: asAdmin ? '/admin.html' : '/#profil', textContent: asAdmin ? tr('Back to admin', 'Kembali ke admin') : tr('Back to your games', 'Kembali ke riwayat') });
   box.append(text, row, exit);
   document.getElementById('status')!.after(box);
 

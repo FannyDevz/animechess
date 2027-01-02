@@ -1,5 +1,6 @@
 import pg from 'pg';
 import type { Mode, Row, Store } from '../supabase/functions/game/logic.ts';
+import type { AdminStore, OpenReport, Ratings } from './admin-types.ts';
 import type { FriendStore, Link } from './friend-types.ts';
 import { eloDelta, START_RATING, TOP, type Ladder } from './ladder.ts';
 
@@ -83,12 +84,24 @@ create table if not exists reports (
   game_id uuid,
   created_at timestamptz not null default now()
 );
+alter table reports add column if not exists closed boolean not null default false;
+create index if not exists reports_open on reports (target) where not closed;
+create table if not exists bans (
+  user_id text primary key,
+  reason text not null,
+  until timestamptz,
+  created_at timestamptz not null default now()
+);
 create index if not exists ratings_top on ratings (mode, rating desc)`;
 
 const COLUMNS = 'id, mode, moves, white_hash, black_hash, white_hero, black_hero, white_lineup, black_lineup, variant, resigned, version, clock, white_ms, black_ms, turn, turn_at, winner, ended_by, ' +
   'white_user, black_user, white_name, black_name, white_elo, black_elo, rated, white_delta, black_delta, draw_offer, draw_ply, rematch, next_id';
 
-export async function pgStore(connectionString: string): Promise<Store & Ladder & FriendStore & { close(): Promise<void> }> {
+/** Ban yang masih berlaku. */
+const ACTIVE = '(until is null or until > now())';
+const NOT_BANNED = `not exists (select 1 from bans where user_id = r.user_id and ${ACTIVE})`;
+
+export async function pgStore(connectionString: string): Promise<Store & Ladder & FriendStore & AdminStore & { close(): Promise<void> }> {
   const db = new pg.Pool({ connectionString, max: 5, connectionTimeoutMillis: 5000 });
   db.on('error', (e) => console.error(e));
   await db.query(SCHEMA);
@@ -154,11 +167,11 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
       }
     },
     async standings(mode, user) {
-      const top = db.query('select name, rating, games from ratings where mode = $1 and games > 0 order by rating desc, games desc, user_id limit $2', [mode, TOP]);
+      const top = db.query(`select name, rating, games from ratings r where mode = $1 and games > 0 and ${NOT_BANNED} order by rating desc, games desc, user_id limit $2`, [mode, TOP]);
       if (!user) return { top: (await top).rows, me: null, recent: [] };
       const me = db.query(
-        `select name, rating, games, wins, losses, (select count(*)::int + 1 from ratings o where o.mode = r.mode and o.games > 0 and o.rating > r.rating) as rank
-         from ratings r where user_id = $1 and mode = $2`, [user, mode]);
+        `select name, rating, games, wins, losses, (select count(*)::int + 1 from ratings r where r.mode = m.mode and r.games > 0 and r.rating > m.rating and ${NOT_BANNED}) as rank
+         from ratings m where user_id = $1 and mode = $2`, [user, mode]);
       const recent = db.query(
         `select id, case when white_user = $1 then black_name else white_name end as rival,
            case when winner = 'draw' then 'draw' when (winner = 'w') = (white_user = $1) then 'win' else 'loss' end as result,
@@ -209,6 +222,31 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
     async report({ reporter, target, reason, game }) {
       await db.query('insert into reports (reporter, target, reason, game_id) values ($1, $2, $3, $4)', [reporter, target, reason, game]);
     },
+    async bans(user) {
+      const { rows } = await db.query(`select user_id, reason, (extract(epoch from until) * 1000)::float8 as until from bans where ${ACTIVE} and ($1::text is null or user_id = $1)`, [user ?? null]);
+      return new Map(rows.map((r) => [r.user_id, { reason: r.reason, until: r.until }]));
+    },
+    async ban(user, { reason, until }) {
+      await db.query('insert into bans (user_id, reason, until) values ($1, $2, to_timestamp($3::float8 / 1000)) on conflict (user_id) do update set reason = excluded.reason, until = excluded.until, created_at = now()', [user, reason, until]);
+    },
+    async unban(user) {
+      await db.query('delete from bans where user_id = $1', [user]);
+    },
+    async openReports() {
+      // shortcut: 500 laporan terbaru; tambah halaman kalau yang menunggu lebih banyak dari itu.
+      const { rows } = await db.query(`select target, reporter, reason, g.id, g.mode, (extract(epoch from r.created_at) * 1000)::float8 as at
+         from reports r left join games g on g.id = r.game_id and g.winner is not null where not closed order by r.created_at desc limit 500`);
+      return rows.map(({ id, mode, ...r }): OpenReport => ({ ...r, game: id && { id, mode } }));
+    },
+    async closeReports(target) {
+      await db.query('update reports set closed = true where target = $1 and not closed', [target]);
+    },
+    async ratingsOf(users) {
+      const { rows } = await db.query('select user_id, mode, rating from ratings where user_id = any($1)', [users]);
+      const all = new Map<string, Ratings>();
+      for (const r of rows) all.set(r.user_id, { ...all.get(r.user_id), [r.mode]: r.rating });
+      return all;
+    },
     async rename(user, name) {
       await db.query('update ratings set name = $2 where user_id = $1', [user, name]);
     },
@@ -220,6 +258,7 @@ export async function pgStore(connectionString: string): Promise<Store & Ladder 
       await db.query('delete from chesscom where user_id = $1', [user]);
       await db.query('delete from friends where asker = $1 or target = $1', [user]);
       await db.query('delete from blocks where owner = $1 or target = $1', [user]);
+      await db.query('delete from bans where user_id = $1', [user]);
       await db.query('delete from reports where reporter = $1 or target = $1', [user]);
     },
     async overdue(now) {

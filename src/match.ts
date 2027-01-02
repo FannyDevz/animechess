@@ -35,6 +35,14 @@ export const endedText = (ended: NonNullable<RoomState['ended']>, me: Seat): str
   return won ? tr('Your opponent left the game. You win!', 'Lawan meninggalkan permainan. Anda menang!') : tr('You were disconnected for too long. Your opponent wins.', 'Anda terlalu lama terputus. Lawan menang.');
 };
 
+/** Admin memutar ulang permainan orang lain, jadi tidak ada "Anda" atau "lawan". */
+export const asAdmin = new URLSearchParams(location.search).has('admin');
+export function watchedEnd(room: RoomState): string {
+  const { winner, by } = room.ended!;
+  const how = { mate: tr('by checkmate', 'dengan skakmat'), draw: '', resign: tr('by resignation', 'karena lawannya menyerah'), time: tr('on time', 'karena waktu lawannya habis'), left: tr('because the other player left', 'karena lawannya pergi') }[by];
+  return winner === 'draw' ? tr('The game ended in a draw.', 'Permainan berakhir seri.') : tr(`${room.players?.[winner]?.name ?? 'Guest'} won ${how}.`, `${room.players?.[winner]?.name ?? 'Tamu'} menang ${how}.`);
+}
+
 /** Nama akun menggantikan "Putih" dan "Hitam" di bilah pemain. */
 export function nameSeats(room: RoomState | null) {
   for (const seat of SEATS) {
@@ -47,14 +55,14 @@ export function nameSeats(room: RoomState | null) {
 /** Keterangan di samping nama: (Anda) 1200 +12. */
 export function seatNote(room: RoomState | null, seat: Seat, who: string): string {
   const player = room?.players?.[seat];
-  if (!player) return who;
-  return `${who} ${player.rating}${player.delta === null ? '' : ` ${player.delta < 0 ? '\u2212' : '+'}${Math.abs(player.delta)}`}`;
+  if (!player) return asAdmin ? '' : who;
+  return `${asAdmin ? '' : `${who} `}${player.rating}${player.delta === null ? '' : ` ${player.delta < 0 ? '\u2212' : '+'}${Math.abs(player.delta)}`}`;
 }
 
 /** Perubahan nilai pemain di layar ini, untuk kalimat akhir permainan. */
 export function ratingNote(room: RoomState | null): string {
   const me = room?.players?.[room.color];
-  if (!room?.ended || !room.rated || !me || me.delta === null) return '';
+  if (asAdmin || !room?.ended || !room.rated || !me || me.delta === null) return '';
   return tr(` Rating: ${me.rating + me.delta}.`, ` Nilai peringkat: ${me.rating + me.delta}.`);
 }
 

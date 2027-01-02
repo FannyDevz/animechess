@@ -52,6 +52,7 @@ const accounts = await createAccounts({
   origins: ['localhost:*', '127.0.0.1:*', '192.168.*', '10.*'].flatMap((host) => [`http://${host}`, `https://${host}`]),
   secret: 'hanya-untuk-uji-lokal-bukan-rahasia',
   google: GOOGLE_CLIENT_ID && GOOGLE_CLIENT_SECRET ? { clientId: GOOGLE_CLIENT_ID, clientSecret: GOOGLE_CLIENT_SECRET } : undefined,
+  admins: [TESTER, ...(process.env.ADMIN_EMAILS?.split(',') ?? [])],
   ladder: store,
   memory: tables,
   sendCode: async (email, code) => {
@@ -154,6 +155,13 @@ for (const mode of ['normal', 'custom'] as const) {
 }
 
 friends.slice(0, 7).forEach((p, i) => new WebSocket(`ws://${BASE}/live/${i < 4 ? 'online' : 'playing'}`, { origin: ORIGIN, headers: { cookie: p.cookie() } }).on('error', (e) => console.error(e)));
+
+const REPORTS = [[20, 'cheat'], [20, 'cheat'], [20, 'quit'], [31, 'name'], [44, 'rude']] as const;
+for (const [i, [target, reason]] of REPORTS.entries()) {
+  const { recent } = await store.standings('normal', players[target].id);
+  await store.report({ reporter: others[i].id, target: players[target].id, reason, game: recent[i]?.id ?? null });
+}
+await store.ban(players[50].id, { reason: 'Contoh: memakai mesin catur', until: now + 7 * DAY });
 
 filled.set(me.id, fill(me));
 await filled.get(me.id);

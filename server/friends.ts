@@ -53,6 +53,11 @@ export function createFriends(store: FriendStore, accounts: Accounts, graceMs = 
       });
     },
 
+    /** Memutus semua sambungan pemain ini. */
+    kick(user: string) {
+      for (const ws of live.get(user)?.sockets.keys() ?? []) ws.close();
+    },
+
     async list(me: Player): Promise<FriendList> {
       const [links, blocks] = await Promise.all([store.links(me.id), store.blocksOf(me.id)]);
       const blocked = blocks.filter((b) => b.mine);

@@ -21,7 +21,7 @@ const sendCode = env.SMTP_URL && env.MAIL_FROM
 // Tanpa pengaturan akun yang lengkap, permainan tetap jalan dan semua orang bermain sebagai tamu.
 const store = memory ? memoryStore() : await pgStore(env.DATABASE_URL!);
 const accounts = url && origins && secret && (google || sendCode)
-  ? await createAccounts({ url, origins, secret, google, sendCode, ladder: store, database: memory ? undefined : env.DATABASE_URL })
+  ? await createAccounts({ url, origins, secret, google, sendCode, admins: env.ADMIN_EMAILS?.split(','), ladder: store, database: memory ? undefined : env.DATABASE_URL })
   : null;
 
 const { http } = createGameServer(store, {

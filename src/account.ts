@@ -42,6 +42,9 @@ export function errorText(error: unknown): string {
     CHESSCOM_TAKEN: tr('That chess.com account is already used by another player here.', 'Akun chess.com itu sudah dipakai pemain lain di sini.'),
     CHESSCOM_LATE: tr('You already have a Normal rating, so the starting rating can no longer change.', 'Anda sudah punya nilai Normal, jadi nilai awalnya tidak bisa diubah lagi.'),
     CHESSCOM_DOWN: tr('chess.com is not answering. Try again in a moment.', 'chess.com tidak menjawab. Coba lagi sebentar.'),
+    BANNED: tr('This account is banned for breaking the rules. If you think this is a mistake, message us on Instagram.', 'Akun ini dibanned karena melanggar ketentuan. Kalau menurut Anda ini keliru, kirim pesan ke Instagram kami.'),
+    NOT_ADMIN: tr('This account is not an admin.', 'Akun ini bukan admin.'),
+    ADMIN_SAFE: tr('Admins cannot be banned.', 'Admin tidak bisa dibanned.'),
     NAME_TAKEN: tr('Another player already uses that name.', 'Nama itu sudah dipakai pemain lain.'),
     FRIEND_NOT_FOUND: tr('No player has that name. Check the spelling.', 'Tidak ada pemain dengan nama itu. Periksa ejaannya.'),
     FRIEND_SELF: tr('That is your own name.', 'Itu nama Anda sendiri.'),
@@ -121,6 +124,14 @@ export async function mountAccount(tools: Element) {
   button.addEventListener('click', () => (user ? location.assign('/#profil') : openAccount()));
   showUser(session?.user ?? null);
   tools.prepend(button);
+  // Kembali dari Google tanpa berhasil masuk. Server hanya menolak membuat sesi untuk akun yang dibanned.
+  const url = new URL(location.href);
+  const error = url.searchParams.get('error');
+  if (!error) return;
+  url.searchParams.delete('error');
+  url.searchParams.delete('error_description');
+  history.replaceState(null, '', url);
+  openAccount(error === 'unable_to_create_session' ? errorText(new AccountError('BANNED', 403)) : tr('Google sign-in did not finish. Try again.', 'Masuk lewat Google belum berhasil. Coba lagi.'));
 }
 
 async function signOut() {

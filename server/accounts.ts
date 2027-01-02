@@ -9,6 +9,7 @@ import { emailOTP } from 'better-auth/plugins';
 import pg from 'pg';
 import type { IncomingMessage } from 'node:http';
 import { limiter } from './limit.ts';
+import type { AdminStore } from './admin-types.ts';
 import type { Ladder } from './ladder.ts';
 
 export type MemoryTables = Record<string, any[]>;
@@ -25,7 +26,9 @@ export interface AccountConfig {
   memory?: MemoryTables;
   google?: { clientId: string; clientSecret: string };
   sendCode?: (email: string, code: string) => Promise<void>;
-  ladder?: Pick<Ladder, 'rename' | 'forget'>;
+  ladder?: Pick<Ladder, 'rename' | 'forget'> & Pick<AdminStore, 'bans'>;
+  /** Email yang boleh membuka halaman admin. */
+  admins?: string[];
 }
 
 const NAME = /^[\p{L}\p{N}][\p{L}\p{N} _.-]{1,18}[\p{L}\p{N}]$/u;
@@ -47,6 +50,9 @@ export async function createAccounts(config: AccountConfig) {
     if (pool) return (await pool.query('select id from "user" where lower(name) = lower($1)', [name])).rows[0]?.id ?? null;
     return memory.user.find((u) => u.name.toLowerCase() === name.toLowerCase())?.id ?? null;
   };
+  const admins = new Set(config.admins?.map((email) => email.trim().toLowerCase()).filter(Boolean));
+  /** Email yang belum terbukti miliknya tidak memberi hak admin. */
+  const isAdmin = (user: { email: string; emailVerified: boolean }) => user.emailVerified && admins.has(user.email.toLowerCase());
   const freshName = async () => {
     for (;;) {
       const name = `Player ${Math.floor(100_000 + Math.random() * 900_000)}`;
@@ -71,6 +77,16 @@ export async function createAccounts(config: AccountConfig) {
     user: { // Jejak permainan dihapus lebih dulu: kalau gagal, akunnya juga tidak jadi dihapus.
       deleteUser: { enabled: true, beforeDelete: async (user) => config.ladder?.forget(user.id) } },
     databaseHooks: {
+      session: {
+        create: {
+          before: async (session, ctx) => {
+            if (!(await config.ladder?.bans(session.userId))?.size) return;
+            // Lewat Google pemain sedang berpindah halaman: false membawanya kembali ke game dengan keterangan.
+            if (ctx?.path?.startsWith('/callback')) return false;
+            throw new APIError('FORBIDDEN', { code: 'BANNED', message: 'Akun ini dibanned.' });
+          },
+        },
+      },
       user: {
         // Nama asli dan foto dari Google tidak dipakai: pemain memilih nama tampilnya sendiri.
         create: { before: async (user) => ({ data: { ...user, name: await freshName(), image: null } }) },
@@ -126,8 +142,30 @@ export async function createAccounts(config: AccountConfig) {
     async userOf(req: IncomingMessage) {
       if (!req.headers.cookie) return null;
       const session = await auth.api.getSession({ headers: fromNodeHeaders(req.headers) });
-      return session && { id: session.user.id, name: session.user.name };
+      return session && { id: session.user.id, name: session.user.name, admin: isAdmin(session.user) };
     },
+    /** Pemain yang namanya memuat `text`, terbaru lebih dulu. `only`: hanya id ini. */
+    async search({ text, only, skip, take }: { text: string; only: string[] | null; skip: number; take: number }) {
+      type Found = { id: string; name: string; email: string; emailVerified: boolean; createdAt: Date };
+      let found: Found[];
+      let total: number;
+      if (pool) {
+        const where = 'strpos(lower(name), lower($1)) > 0 and ($2::text[] is null or id = any($2))';
+        const [rows, count] = await Promise.all([
+          pool.query(`select id, name, email, "emailVerified", "createdAt" from "user" where ${where} order by "createdAt" desc, id limit $3 offset $4`, [text, only, take, skip]),
+          pool.query(`select count(*)::int as n from "user" where ${where}`, [text, only]),
+        ]);
+        [found, total] = [rows.rows, count.rows[0].n];
+      } else {
+        const all = (memory.user as Found[]).filter((u) => u.name.toLowerCase().includes(text.toLowerCase()) && (!only || only.includes(u.id)))
+          .sort((a, b) => +b.createdAt - +a.createdAt);
+        [found, total] = [all.slice(skip, skip + take), all.length];
+      }
+      return { total, users: found.map((u) => ({ id: u.id, name: u.name, joined: +u.createdAt, admin: isAdmin(u) })) };
+    },
+    signOutAll: async (user: string) => (await auth.$context).internalAdapter.deleteUserSessions(user),
+    /** Mengganti nama yang tidak pantas dengan nama acak; pemainnya bisa memilih lagi. */
+    resetName: async (user: string) => void (await (await auth.$context).internalAdapter.updateUser(user, { name: await freshName() })),
     findByName,
     async namesOf(ids: string[]): Promise<Map<string, string>> {
       const rows = pool ? (await pool.query('select id, name from "user" where id = any($1)', [ids])).rows as { id: string; name: string }[] : memory.user.filter((u) => ids.includes(u.id));

@@ -50,5 +50,5 @@ export default defineConfig({
   // Lewat alamat yang sama dengan halamannya, supaya cookie akun terkirim dan HP di jaringan yang sama ikut bisa.
   server: { https, proxy: { '/server': { target: 'http://127.0.0.1:54321', ws: true } } },
   preview: { https },
-  build: { rollupOptions: { input: { menu: 'index.html', normal: 'normal.html', custom: 'custom.html', katalog: 'katalog.html' } } },
+  build: { rollupOptions: { input: { menu: 'index.html', normal: 'normal.html', custom: 'custom.html', katalog: 'katalog.html', admin: 'admin.html' } } },
 });

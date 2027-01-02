@@ -1,3 +1,4 @@
+import type { AdminStore, Ban, Ratings } from '../server/admin-types.ts';
 import type { FriendStore, Report } from '../server/friend-types.ts';
 import { eloDelta, START_RATING, TOP, type Ladder } from '../server/ladder.ts';
 import type { Mode, Row, Store } from '../supabase/functions/game/logic.ts';
@@ -5,12 +6,14 @@ import type { Mode, Row, Store } from '../supabase/functions/game/logic.ts';
 interface Rating { user: string; mode: Mode; name: string; rating: number; games: number; wins: number; losses: number }
 
 /** Pengganti database untuk tes dan uji lokal; perilakunya harus sama dengan server/store.ts. */
-export function memoryStore(): Required<Store> & Ladder & FriendStore {
+export function memoryStore(): Required<Store> & Ladder & FriendStore & AdminStore {
   const rows = new Map<string, Row & { at: number }>();
   const ratings: Rating[] = [];
   let friends: { asker: string; target: string; accepted: boolean }[] = [];
   let blocks: { owner: string; target: string }[] = [];
-  let reports: Report[] = [];
+  let reports: (Report & { at: number; closed: boolean })[] = [];
+  const bans = new Map<string, Ban>();
+  const banned = (user: string) => bans.has(user) && (bans.get(user)!.until ?? Infinity) > Date.now();
   const chesscom = new Map<number, string>(); // akun chess.com → pemain
   const find = (user: string, mode: Mode) => ratings.find((r) => r.user === user && r.mode === mode);
   const copy = (row: Row & { at: number }): Row => {
@@ -61,7 +64,7 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
       return copy(game);
     },
     async standings(mode, user) {
-      const list = ratings.filter((r) => r.mode === mode && r.games > 0).sort((a, b) => b.rating - a.rating || b.games - a.games || (a.user < b.user ? -1 : 1));
+      const list = ratings.filter((r) => r.mode === mode && r.games > 0 && !banned(r.user)).sort((a, b) => b.rating - a.rating || b.games - a.games || (a.user < b.user ? -1 : 1));
       const mine = ratings.find((r) => r.mode === mode && r.user === user);
       return {
         top: list.slice(0, TOP).map(({ name, rating, games }) => ({ name, rating, games })),
@@ -101,7 +104,27 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
       blocks = blocks.filter((b) => b.owner !== owner || b.target !== target);
     },
     async report(report) {
-      reports.push(report);
+      reports.unshift({ ...report, at: Date.now(), closed: false });
+    },
+    bans: async (user) => new Map([...bans].filter(([id]) => banned(id) && (!user || id === user))),
+    async ban(user, ban) {
+      bans.set(user, ban);
+    },
+    async unban(user) {
+      bans.delete(user);
+    },
+    openReports: async () =>
+      reports.filter((r) => !r.closed).map(({ closed: _, ...r }) => {
+        const game = r.game ? rows.get(r.game) : undefined;
+        return { ...r, game: game?.winner ? { id: game.id, mode: game.mode } : null };
+      }),
+    async closeReports(target) {
+      for (const r of reports) if (r.target === target) r.closed = true;
+    },
+    async ratingsOf(users) {
+      const all = new Map<string, Ratings>();
+      for (const r of ratings) if (users.includes(r.user)) all.set(r.user, { ...all.get(r.user), [r.mode]: r.rating });
+      return all;
     },
     async rename(user, name) {
       for (const r of ratings) if (r.user === user) r.name = name;
@@ -110,6 +133,7 @@ export function memoryStore(): Required<Store> & Ladder & FriendStore {
       friends = friends.filter((f) => f.asker !== user && f.target !== user);
       blocks = blocks.filter((b) => b.owner !== user && b.target !== user);
       reports = reports.filter((r) => r.reporter !== user && r.target !== user);
+      bans.delete(user);
       for (const [id, owner] of chesscom) if (owner === user) chesscom.delete(id);
       for (const g of rows.values()) {
         if (g.white_user !== user && g.black_user !== user) continue;
