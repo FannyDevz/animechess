@@ -1,5 +1,4 @@
 import { tr } from './i18n';
-import { createClient, FunctionsHttpError } from '@supabase/supabase-js';
 import type { Mode, RoomState } from '../supabase/functions/game/logic';
 import type { Action } from './custom/engine';
 import { loadPrefs } from './prefs';
@@ -32,8 +31,7 @@ export interface LobbyPeers {
 export const pickSeat = (current: string | null, guests: readonly string[]): string | null =>
   current && guests.includes(current) ? current : guests[0] ?? null;
 
-const url = import.meta.env.VITE_SUPABASE_URL as string | undefined;
-const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY as string | undefined;
+const server = import.meta.env.VITE_SERVER_URL as string | undefined;
 
 // Server mengirim pesan dalam bahasa Indonesia; terjemahkan di sini supaya fungsi tidak perlu dipasang ulang.
 const SERVER_TEXT: Record<string, string> = {
@@ -53,17 +51,50 @@ const SERVER_TEXT: Record<string, string> = {
 };
 const serverText = (message?: string) => message && tr(SERVER_TEXT[message] ?? message, message);
 
-/** null kalau Supabase belum diatur di .env.local. */
-export const online = url && key ? createOnline(url, key) : null;
+/** null kalau VITE_SERVER_URL belum diatur di .env.local. */
+export const online = server ? createOnline(server.replace(/\/+$/, '')) : null;
 
-function createOnline(url: string, key: string) {
-  const client = createClient(url, key, { auth: { persistSession: false } });
+interface Line { send(msg: object): void; close(): void }
+
+/** WebSocket yang menyambung lagi sendiri, dengan jeda yang makin panjang sampai 15 detik. */
+function connect(url: string, on: { open(): void; message(msg: Record<string, unknown>): void; lost?(): void }): Line {
+  let ws: WebSocket;
+  let wait = 1000;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let closed = false;
+  const dial = () => {
+    ws = new WebSocket(url);
+    ws.onopen = () => {
+      wait = 1000;
+      on.open();
+    };
+    ws.onmessage = (e) => !closed && on.message(JSON.parse(String(e.data)));
+    ws.onclose = () => {
+      if (closed) return;
+      on.lost?.();
+      timer = setTimeout(dial, wait * (0.5 + Math.random() / 2)); // acak, supaya semua pemain tidak menyambung bersamaan
+      wait = Math.min(wait * 2, 15_000);
+    };
+  };
+  dial();
+  return {
+    send: (msg) => void (ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(msg))),
+    close() {
+      closed = true;
+      clearTimeout(timer);
+      ws.close();
+    },
+  };
+}
+
+export function createOnline(url: string) {
+  const live = url.replace(/^http/, 'ws');
 
   async function call(body: Record<string, unknown>): Promise<RoomState> {
-    const { data, error } = await client.functions.invoke('game', { body });
-    if (!error) return data as RoomState;
-    const detail = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
-    throw new Error(serverText(detail?.error) ?? tr('Cannot reach the server.', 'Tidak bisa menghubungi server.'));
+    const res = await fetch(`${url}/game`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) }).catch(() => null);
+    const data = await res?.json().catch(() => null);
+    if (res?.ok && data) return data as RoomState;
+    throw new Error(serverText(data?.error) ?? tr('Cannot reach the server.', 'Tidak bisa menghubungi server.'));
   }
 
   // Token kursi disimpan per ruangan, jadi muat ulang halaman tetap di kursi yang sama.
@@ -111,63 +142,73 @@ function createOnline(url: string, key: string) {
       info: LobbyInfo,
       on: { onPeers(peers: LobbyPeers): void; onStart(msg: { room: string; mode: string; hostColor: 'w' | 'b'; bans?: unknown }): void },
     ): LobbyHandle {
-      let joined = false;
       let seat: string | null = null; // tamu yang menempati kursi; tuan rumah yang menentukan
+      let started: (() => void) | undefined;
       const me = crypto.randomUUID();
-      const channel = client.channel(`lobby:${code}`, { config: { presence: { key: me }, broadcast: { self: false } } });
-      const track = () => void (joined && channel.track({ role, seat, ...info }));
-      channel
-        .on('presence', { event: 'sync' }, () => {
-          const state = channel.presenceState<{ role: string; seat?: string | null } & LobbyInfo>();
-          const host = Object.values(state).flat().find((p) => p.role === 'host');
-          if (role === 'host') {
-            const next = pickSeat(seat, Object.keys(state).filter((k) => state[k][0]?.role === 'guest'));
-            if (next !== seat) {
-              seat = next;
-              track();
-            }
-          } else seat = host?.seat ?? null;
-          const guest = seat ? state[seat]?.at(-1) : undefined;
-          on.onPeers({ host: !!host, guest: !!guest, ready: guest?.ready, full: role === 'guest' && !!seat && seat !== me, settings: host });
-        })
-        .on('broadcast', { event: 'start' }, ({ payload }) => on.onStart(payload))
-        .subscribe((status) => {
-          joined = status === 'SUBSCRIBED';
-          track();
-        });
+      const track = () => line.send({ type: 'track', key: me, info: { role, seat, ...info } });
+      const onPeers = (list: { key: string; info: { role?: string; seat?: string | null } & LobbyInfo }[]) => {
+        const host = list.find((p) => p.info?.role === 'host')?.info;
+        if (role === 'host') {
+          const next = pickSeat(seat, list.filter((p) => p.info?.role === 'guest').map((p) => p.key));
+          if (next !== seat) {
+            seat = next;
+            track();
+          }
+        } else seat = host?.seat ?? null;
+        const guest = seat ? list.find((p) => p.key === seat)?.info : undefined;
+        on.onPeers({ host: !!host, guest: !!guest, ready: guest?.ready, full: role === 'guest' && !!seat && seat !== me, settings: host });
+      };
+      const line = connect(`${live}/lobby/${code}`, {
+        open: track,
+        message(msg) {
+          if (msg.type === 'peers') onPeers(msg.peers as Parameters<typeof onPeers>[0]);
+          else if (msg.type === 'start') on.onStart(msg.payload as Parameters<typeof on.onStart>[0]);
+          else if (msg.type === 'started') started?.();
+        },
+      });
       return {
-        start: (msg) => channel.send({ type: 'broadcast', event: 'start', payload: msg }),
+        // Menunggu server meneruskannya, karena setelah ini halaman berpindah dan sambungannya putus.
+        start: (payload) =>
+          new Promise<void>((resolve, reject) => {
+            const late = setTimeout(() => reject(new Error(tr('Cannot reach the server.', 'Tidak bisa menghubungi server.'))), 5000);
+            started = () => {
+              clearTimeout(late);
+              resolve();
+            };
+            line.send({ type: 'start', payload });
+          }),
         announce(next) {
           info = next;
           track();
         },
-        leave: () => void client.removeChannel(channel),
+        leave: () => line.close(),
       };
     },
 
     /** Memanggil onChange saat ada kabar dari server, sampai `over()` benar. Mengembalikan fungsi untuk berhenti. */
     watch(id: string, onChange: () => void, over: () => boolean) {
-      let live = false;
+      let connected = false;
       let checked = Date.now();
       const check = () => {
         if (document.hidden || over()) return;
         checked = Date.now();
         onChange();
       };
-      const channel = client
-        .channel(`game:${id}`)
-        .on('broadcast', { event: 'changed' }, onChange)
-        .subscribe((status) => {
-          live = status === 'SUBSCRIBED';
-          if (live) onChange(); // kejar langkah yang terlewat saat tersambung ulang
-        });
-      // Tiap panggilan memakan kuota Supabase: 8 detik hanya saat realtime putus, selain itu 1 menit (kalau ada pesan hilang).
-      const timer = setInterval(() => (!live || Date.now() - checked >= 60_000) && check(), 8000);
+      const line = connect(`${live}/game/${id}`, {
+        open() {
+          connected = true;
+          onChange(); // kejar langkah yang terlewat saat tersambung ulang
+        },
+        message: onChange,
+        lost: () => void (connected = false),
+      });
+      // Cadangan: 8 detik saat WebSocket putus, selain itu 1 menit (kalau ada pesan hilang).
+      const timer = setInterval(() => (!connected || Date.now() - checked >= 60_000) && check(), 8000);
       document.addEventListener('visibilitychange', check);
       return () => {
         clearInterval(timer);
         document.removeEventListener('visibilitychange', check);
-        void client.removeChannel(channel);
+        line.close();
       };
     },
   };

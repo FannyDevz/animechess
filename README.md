@@ -18,7 +18,7 @@ npm install
 npm run dev
 ```
 
-Mode lawan bot langsung bisa dipakai. Mode online perlu Supabase.
+Mode lawan bot langsung bisa dipakai. Mode online perlu server di folder `server/`.
 
 ## Cheat (mode Custom)
 
@@ -37,41 +37,37 @@ Mode lawan bot langsung bisa dipakai. Mode online perlu Supabase.
 - Memuat ulang halaman mematikan semua cheat.
 - Tidak tersedia di permainan online.
 
-## Setup Supabase (sekali saja)
+## Server online
 
-1. Buat akun dan proyek di https://supabase.com.
-2. Login dan hubungkan proyek. `PROJECT_REF` adalah kode di URL dashboard.
+Folder `server/` berisi satu server Node.js untuk ruangan, lobi, dan kabar langkah. Datanya di PostgreSQL; tabelnya dibuat sendiri saat server menyala.
+
+Uji lokal tanpa database (ruangan hilang saat server berhenti):
 
 ```bash
-npx supabase login
+npm run server
 ```
 
 ```bash
-npx supabase link --project-ref PROJECT_REF
+npm run dev
 ```
 
-3. Buat tabel dan pasang fungsi pemeriksa langkah.
+Untuk mencoba dua pemain di satu komputer, buka link undangan di jendela privat (incognito).
+
+### Pasang di hosting
+
+1. Bangun servernya, lalu unggah `dist-server/index.js` dan `server/package.json` ke satu folder di luar `public`.
 
 ```bash
-npx supabase db push --remote
+npm run build:server
 ```
 
-```bash
-npx supabase functions deploy game --use-api
-```
+2. Di folder itu jalankan `npm install --omit=dev`, lalu isi `DATABASE_URL` di variabel aplikasi atau file `.env`. Server mendengarkan `127.0.0.1` di `PORT`.
+3. Arahkan satu alamat HTTPS (dengan WebSocket) ke aplikasi itu.
+4. Isi alamat itu di `.env.production`, jalankan `npm run build`, lalu unggah isi `dist/`.
 
-4. Salin `.env.example` menjadi `.env.local`, isi **Project URL** dan **Publishable key** dari dashboard. Jangan pernah mengisi kunci *secret*.
-5. Jalankan ulang `npm run dev`. Untuk mencoba dua pemain di satu komputer, buka link undangan di jendela privat (incognito).
+Tes terhadap PostgreSQL sungguhan: isi `TEST_DATABASE_URL` dengan database kosong, lalu `npm test`.
 
-Di pengaturan Realtime, akses channel publik harus tetap diizinkan.
-
-## Deploy ke Vercel
-
-Impor proyek dengan preset **Vite** (build `npm run build`, output `dist`), lalu tambahkan `VITE_SUPABASE_URL` dan `VITE_SUPABASE_PUBLISHABLE_KEY` di Environment Variables.
-
-## Uji lokal tanpa Supabase
-
-Jalankan `npm run mock`, isi `.env.local` dengan `VITE_SUPABASE_URL=http://127.0.0.1:54321` dan `VITE_SUPABASE_PUBLISHABLE_KEY=apa-saja`, lalu `npm run dev`.
+Folder `supabase/` dan `api/` masih dipakai versi lama yang sedang tayang; aturan ruangannya (`logic.ts`) dipakai bersama.
 
 ## Lain-lain
 

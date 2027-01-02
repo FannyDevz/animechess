@@ -6,3 +6,4 @@ arena.txt
 .cert/
 .DS_Store
 .vitest/
+dist-server/
