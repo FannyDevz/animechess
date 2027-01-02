@@ -120,6 +120,16 @@ Tes terhadap PostgreSQL sungguhan: isi `TEST_DATABASE_URL` dengan database koson
 
 Folder `supabase/` dan `api/` adalah cadangan versi lama. Aturan ruangan (`logic.ts`) masih dipakai server; jangan pasang ulang ke Supabase, karena tabel di sana belum punya kolom jam.
 
+## Aplikasi Android
+
+Halaman yang sama dibungkus Capacitor (`android/`, `capacitor.config.json`). Butuh JDK 21 ke atas, Gradle, dan Android SDK (platform 37); isi `JAVA_HOME` dan `ANDROID_HOME`.
+
+```bash
+npm run apk
+```
+
+Hasilnya `android/app/build/outputs/apk/debug/app-debug.apk`, bertanda tangan debug: untuk dicoba sendiri, bukan untuk Play Store. Server online-nya mengikuti `.env.production`. Login Google disembunyikan di aplikasi, karena Google menolak login dari dalam WebView.
+
 ## Lain-lain
 
 - Tes: `npm test`

@@ -1,0 +1,8 @@
+{
+  "appId": "dev.fanny.anichess",
+  "appName": "AniChess",
+  "webDir": "dist",
+  "backgroundColor": "#1c0e3d",
+  "server": { "hostname": "anichess.fanny.dev" },
+  "plugins": { "SystemBars": { "style": "DARK" } }
+}

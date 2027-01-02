@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">AniChess</string>
+    <string name="title_activity_main">AniChess</string>
+    <string name="package_name">dev.fanny.anichess</string>
+    <string name="custom_url_scheme">dev.fanny.anichess</string>
+</resources>

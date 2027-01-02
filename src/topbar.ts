@@ -1,5 +1,6 @@
 // Navigasi: sidebar di layar lebar; kepala kecil dan bilah bawah di HP. Halaman permainan di HP tanpa bilah bawah.
 import './fonts';
+import { mountBackButton } from './app';
 import { openSettings } from './settings';
 import { mountAccount } from './account';
 import { mountFriends } from './friends';
@@ -75,4 +76,5 @@ export function mountTopbar() {
   mountFriends(playing);
   if (!playing) void mountAccount(header.querySelector('.tools')!);
   mountUiSounds();
+  void mountBackButton(playing);
 }

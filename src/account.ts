@@ -1,4 +1,5 @@
 // Akun pemain: tombol di kepala halaman dan jendela masuk. Bermain tetap bisa tanpa akun.
+import { inApp } from './app';
 import { closeX, confirmDialog } from './confirm';
 import { tr } from './i18n';
 import { server } from './server-url';
@@ -102,6 +103,8 @@ function showUser(next: User | null) {
 export async function mountAccount(tools: Element) {
   const found = server && await fetch(`${server}/methods`).then((r) => (r.ok ? (r.json() as Promise<Methods>) : r.status < 500 ? { google: false, email: false } : null)).catch(() => null);
   if (found) found.email &&= EMAIL_LOGIN;
+  // Google menolak login dari dalam aplikasi Android; di sana bermain sebagai tamu dulu.
+  if (found && inApp) found.google = false;
   const first = !asked;
   asked = true;
   if (!found || (!found.google && !found.email)) {
